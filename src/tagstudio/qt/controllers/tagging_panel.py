@@ -43,14 +43,7 @@ class TaggingPanel(QWidget):
         self.pinned_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
         self.recent_tags = TagCapsuleBox(library, entry_state, tag_lists_state)
         self.recent_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
-        self.setLayout(
-            TaggingPanelView(
-                self.tag_search,
-                self.tag_search.layout().search_layout,
-                self.pinned_tags,
-                self.recent_tags,
-            )
-        )
+        self.setLayout(TaggingPanelView(self.tag_search, self.pinned_tags, self.recent_tags))
         section_splitter = self.layout().section_splitter
         for index, section in enumerate(section_splitter.sections[1:], start=1):
             section_splitter.toggle_collapsed(index)

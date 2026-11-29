@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.collapsible_section import CollapsibleSection
@@ -15,7 +15,6 @@ class TaggingPanelView(QVBoxLayout):
     def __init__(
         self,
         tag_search: QWidget,
-        tag_search_row: QHBoxLayout,
         pinned_tags: QWidget,
         recent_tags: QWidget,
     ) -> None:
@@ -26,10 +25,7 @@ class TaggingPanelView(QVBoxLayout):
         self.section_splitter = SectionSplitter(
             [
                 CollapsibleSection(
-                    rm.tag_search_icon_solid,
-                    Translations["panel.tagging.tag_search"],
-                    tag_search,
-                    caret_row=tag_search_row,
+                    rm.tag_search_icon_solid, Translations["panel.tagging.tag_search"], tag_search
                 ),
                 self._tag_list_section(
                     rm.pinned_tags_icon_solid,

@@ -18,9 +18,7 @@ _TITLE_ICON_SIZE = QSize(16, 16)
 class CollapsibleSection(QWidget):
     """A collapsable panel section."""
 
-    def __init__(
-        self, svg: bytes, title: str, *contents: QWidget, caret_row: QHBoxLayout | None = None
-    ) -> None:
+    def __init__(self, svg: bytes, title: str, *contents: QWidget) -> None:
         super().__init__()
         self.is_collapsed = False
         layout = QVBoxLayout(self)
@@ -32,13 +30,13 @@ class CollapsibleSection(QWidget):
         self._header_layout.setSpacing(HALF_PAD)
         self._svg = svg
         self._icon_label = QLabel()
-        self.collapse_button = self._new_caret_button()
-        self._row_caret_button: QPushButton | None = None
-        if caret_row is not None:
-            caret_row.setSpacing(HALF_PAD)
-            self._row_caret_button = self._new_caret_button()
-            self._row_caret_button.clicked.connect(self.collapse_button.click)
-            caret_row.addWidget(self._row_caret_button)
+        self.collapse_button = QPushButton()
+        self.collapse_button.setFlat(True)
+        self.collapse_button.setStyleSheet(icon_button_style())
+        self.collapse_button.setFixedSize(CHEVRON_SIZE)
+        self.collapse_button.setIconSize(CHEVRON_SIZE)
+        self.collapse_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.collapse_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self._set_icons()
         self._header_layout.addWidget(self._icon_label)
         self._title_label = QLabel(f"<b>{title}</b>")
@@ -46,7 +44,6 @@ class CollapsibleSection(QWidget):
         self._header_layout.addWidget(self._title_label, stretch=1)
         self._header_layout.addWidget(self.collapse_button)
         layout.addLayout(self._header_layout)
-        self._set_title_shown(caret_row is None)
 
         self._contents = QWidget()
         self._contents_max_height = self._contents.maximumHeight()
@@ -74,30 +71,10 @@ class CollapsibleSection(QWidget):
         self.is_collapsed = collapsed
         self._set_collapse_icon()
 
-    def _new_caret_button(self) -> QPushButton:
-        button = QPushButton()
-        button.setFlat(True)
-        button.setStyleSheet(icon_button_style())
-        button.setFixedSize(CHEVRON_SIZE)
-        button.setIconSize(CHEVRON_SIZE)
-        button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        return button
-
-    def _set_title_shown(self, shown: bool) -> None:
-        for widget in (self._icon_label, self._title_label, self.collapse_button):
-            widget.setHidden(not shown)
-
     def fit_contents(self, height: float) -> None:
         """Limit the contents to fit within this section height."""
         section_height = min(round(height), self.height())
-        if self._row_caret_button is None:
-            contents_height = max(0, section_height - self.header_height)
-        else:
-            # Swaps with the title once the field no longer fits
-            is_contents_fit = section_height >= self._contents.minimumSizeHint().height()
-            contents_height = section_height if is_contents_fit else 0
-            self._set_title_shown(not is_contents_fit)
+        contents_height = max(0, section_height - self.header_height)
         self._contents.setMaximumHeight(contents_height)
         self._contents.setHidden(contents_height == 0)
 
@@ -105,7 +82,6 @@ class CollapsibleSection(QWidget):
         # Hide the contents if collapsed and stop limiting their height
         self._contents.setMaximumHeight(self._contents_max_height)
         self._contents.setHidden(self.is_collapsed)
-        self._set_title_shown(self._row_caret_button is None or self.is_collapsed)
 
     def _set_icons(self) -> None:
         pixel_ratio = self._icon_label.devicePixelRatioF()
@@ -122,5 +98,3 @@ class CollapsibleSection(QWidget):
     def _set_collapse_icon(self) -> None:
         icon = self._expand_icon if self.is_collapsed else self._collapse_icon
         self.collapse_button.setIcon(icon)
-        if self._row_caret_button is not None:
-            self._row_caret_button.setIcon(icon)

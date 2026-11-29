@@ -3,7 +3,6 @@
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
-    QHBoxLayout,
     QLineEdit,
     QPushButton,
     QSizePolicy,
@@ -32,9 +31,7 @@ class SearchPanelView(QVBoxLayout):
         self.search_field.setPlaceholderText(placeholder_text)
         self.search_field.setObjectName("search_field")
         self.search_field.setMinimumSize(QSize(0, 32))
-        self.search_layout = QHBoxLayout()
-        self.search_layout.addWidget(self.search_field)
-        self.addLayout(self.search_layout)
+        self.addWidget(self.search_field)
 
         # Scroll area
         self.results_box = InsetScrollBox()
