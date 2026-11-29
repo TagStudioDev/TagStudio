@@ -42,6 +42,14 @@ class TagListsState(QObject):
             self._pinned_tag_ids.add(tag_id)
         else:
             self._pinned_tag_ids.discard(tag_id)
+        self._save_pinned_tags()
+
+    def clear_pinned_tags(self) -> None:
+        """Clear the pinned tags for the current library."""
+        self._pinned_tag_ids.clear()
+        self._save_pinned_tags()
+
+    def _save_pinned_tags(self) -> None:
         self._library_state.pinned_tag_ids = sorted(self._pinned_tag_ids)
         self._library_state.save()
         self._has_unsaved_recent_tags = False
@@ -56,6 +64,13 @@ class TagListsState(QObject):
         ]
         self._library_state.recent_tag_ids = [*tag_ids, *older_tag_ids][:_RECENT_TAGS_LIMIT]
         self._has_unsaved_recent_tags = True
+        self.recent_tags_changed.emit()
+
+    def clear_recent_tags(self) -> None:
+        """Clear the recent tags for the current library."""
+        self._library_state.recent_tag_ids = []
+        self._library_state.save()
+        self._has_unsaved_recent_tags = False
         self.recent_tags_changed.emit()
 
     def load(self) -> None:

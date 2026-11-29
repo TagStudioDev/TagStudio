@@ -4,7 +4,8 @@
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QAction
 
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.tag_cache import CachedTag
@@ -23,6 +24,7 @@ class TagCapsuleBox(CapsuleBox):
     tag_chosen = Signal(int)
     edit_tag_requested = Signal(int)
     search_for_tag = Signal(int)
+    clear_requested = Signal()
 
     def __init__(
         self,
@@ -38,6 +40,11 @@ class TagCapsuleBox(CapsuleBox):
         self._tag_ids: list[int] = []
         entry_state.tags_edited.connect(self._on_tags_edited)
         self.restyle()
+
+        clear_action = QAction(Translations["generic.clear"], self)
+        clear_action.triggered.connect(self.clear_requested.emit)
+        self.addAction(clear_action)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
     @property
     def tag_ids(self) -> list[int]:

@@ -41,8 +41,10 @@ class TaggingPanel(QWidget):
             sort_key=lambda tag: library.tag_display_name(tag).casefold(),
         )
         self.pinned_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
+        self.pinned_tags.clear_requested.connect(tag_lists_state.clear_pinned_tags)
         self.recent_tags = TagCapsuleBox(library, entry_state, tag_lists_state)
         self.recent_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
+        self.recent_tags.clear_requested.connect(tag_lists_state.clear_recent_tags)
         self.setLayout(TaggingPanelView(self.tag_search, self.pinned_tags, self.recent_tags))
         section_splitter = self.layout().section_splitter
         for index, section in enumerate(section_splitter.sections[1:], start=1):
