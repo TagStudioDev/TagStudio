@@ -139,6 +139,7 @@ class MediaPlayer(QGraphicsView):
         self.is_paused = (
             False  # Q MediaPlayer.PlaybackState shows StoppedState when changing tracks
         )
+        self.was_playing_before_scrub = False
 
         self.player.positionChanged.connect(self.player_position_changed)
         self.player.mediaStatusChanged.connect(self.media_status_changed)
@@ -161,6 +162,7 @@ class MediaPlayer(QGraphicsView):
         self.timeline_slider.setSingleStep(1)
         self.timeline_slider.setOrientation(Qt.Orientation.Horizontal)
         self.timeline_slider.setStyleSheet(slider_style)
+        self.timeline_slider.sliderPressed.connect(self.slider_pressed)
         self.timeline_slider.sliderReleased.connect(self.slider_released)
         self.timeline_slider.valueChanged.connect(self.slider_value_changed)
         self.timeline_slider.hide()
@@ -401,23 +403,22 @@ class MediaPlayer(QGraphicsView):
     def load_mute_unmute_icon(self, muted: bool) -> None:
         self.mute_unmute.setIcon(self.mute_icon if muted else self.volume_icon)
 
+    def slider_pressed(self) -> None:
+        self.was_playing_before_scrub = self.player.isPlaying()
+        self.player.pause()
+
     def slider_value_changed(self, value: int) -> None:
         if self.timeline_slider.isSliderDown():
             self.player.setPosition(value)
-            self.player.setPlaybackRate(0.0001)
 
         current = self.format_time(value)
         duration = self.format_time(self.player.duration())
         self.position_label.setText(f"{current} / {duration}")
 
     def slider_released(self) -> None:
-        was_playing = self.player.isPlaying()
         self.player.setPosition(self.timeline_slider.value())
-        self.player.setPlaybackRate(1)  # Restore from slider_value_changed()
-
-        # Setting position causes the player to start playing again
-        if not was_playing:
-            self.player.pause()
+        if self.was_playing_before_scrub:
+            self.player.play()
 
     def player_position_changed(self, position: int) -> None:
         if not self.timeline_slider.isSliderDown():
