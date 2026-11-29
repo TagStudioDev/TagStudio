@@ -363,16 +363,16 @@ class PreviewThumb(QWidget):
             date_modified=self._date_modified,
         )
 
-    def _update_media_player(self, filepath: Path) -> None:
+    def _update_media_player(self, filepath: Path, is_audio: bool) -> None:
         """Display either audio or video."""
-        self.layout().media_player.play(path_on_disk(filepath))
+        self.layout().media_player.play(path_on_disk(filepath), is_audio=is_audio)
 
     def _display_video(self, filepath: Path) -> None:
         """Play a video, loading its stats in the background."""
         self._should_render_on_resize = False
 
         self._switch_preview(_PreviewType.VIDEO)
-        self._update_media_player(filepath)
+        self._update_media_player(filepath, is_audio=False)
         self._render_pool.start(lambda: self._probe_video(filepath))
 
     def _probe_video(self, filepath: Path) -> None:
@@ -394,7 +394,7 @@ class PreviewThumb(QWidget):
             self._render_placeholder(filepath)
         self._render_preview(filepath)
         if start_player:
-            self._update_media_player(filepath)
+            self._update_media_player(filepath, is_audio=True)
 
     def _play_animation(self, data: bytes, size: tuple[int, int]) -> bool:
         """Play an animated image, returning `False` if it's not actually animated."""

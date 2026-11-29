@@ -386,7 +386,7 @@ class MediaPlayer(QGraphicsView):
         self.filepath = None
         self.player.setSource(QUrl())
 
-    def play(self, filepath: Path) -> None:
+    def play(self, filepath: Path, is_audio: bool) -> None:
         """Set the source of the QMediaPlayer and play."""
         self.filepath = filepath
         if not self.is_paused:
@@ -395,7 +395,7 @@ class MediaPlayer(QGraphicsView):
         else:
             self.player.setSource(QUrl.fromLocalFile(self.filepath))
 
-        if self.autoplay.isChecked():
+        if self.autoplay.isChecked() and not (is_audio and self.player.audioOutput().isMuted()):
             self.player.play()
 
     def load_toggle_play_icon(self, playing: bool) -> None:
