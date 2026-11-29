@@ -10,9 +10,9 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVB
 
 from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.styles.color_overlay import svg_color_overlay, theme_foreground_color
-from tagstudio.qt.views.styles.stylesheets import HALF_PAD, header, icon_button_style
+from tagstudio.qt.views.styles.stylesheets import CHEVRON_SIZE, HALF_PAD, icon_button_style
 
-_TITLE_ICON_SIZE = QSize(18, 18)
+_TITLE_ICON_SIZE = QSize(16, 16)
 
 
 class CollapsibleSection(QWidget):
@@ -25,7 +25,7 @@ class CollapsibleSection(QWidget):
         self.is_collapsed = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(HALF_PAD)
+        layout.setSpacing(0)
 
         self._header_layout = QHBoxLayout()
         self._header_layout.setContentsMargins(0, 0, 0, 0)
@@ -41,7 +41,7 @@ class CollapsibleSection(QWidget):
             caret_row.addWidget(self._row_caret_button)
         self._set_icons()
         self._header_layout.addWidget(self._icon_label)
-        self._title_label = QLabel(header(title, 4))
+        self._title_label = QLabel(f"<b>{title}</b>")
         self._title_label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self._header_layout.addWidget(self._title_label, stretch=1)
         self._header_layout.addWidget(self.collapse_button)
@@ -66,7 +66,9 @@ class CollapsibleSection(QWidget):
 
     @property
     def header_height(self) -> int:
-        return max(self._title_label.sizeHint().height(), _TITLE_ICON_SIZE.height())
+        return max(
+            self._title_label.sizeHint().height(), _TITLE_ICON_SIZE.height(), CHEVRON_SIZE.height()
+        )
 
     def set_collapsed(self, collapsed: bool) -> None:
         self.is_collapsed = collapsed
@@ -76,8 +78,8 @@ class CollapsibleSection(QWidget):
         button = QPushButton()
         button.setFlat(True)
         button.setStyleSheet(icon_button_style())
-        button.setFixedSize(_TITLE_ICON_SIZE)
-        button.setIconSize(_TITLE_ICON_SIZE)
+        button.setFixedSize(CHEVRON_SIZE)
+        button.setIconSize(CHEVRON_SIZE)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         return button
@@ -90,7 +92,7 @@ class CollapsibleSection(QWidget):
         """Limit the contents to fit within this section height."""
         section_height = min(round(height), self.height())
         if self._row_caret_button is None:
-            contents_height = max(0, section_height - self.header_height - HALF_PAD)
+            contents_height = max(0, section_height - self.header_height)
         else:
             # Swaps with the title once the field no longer fits
             is_contents_fit = section_height >= self._contents.minimumSizeHint().height()
@@ -111,7 +113,7 @@ class CollapsibleSection(QWidget):
             svg_color_overlay(self._svg, theme_foreground_color(), pixel_ratio, _TITLE_ICON_SIZE)
         )
         self._expand_icon = svg_color_overlay(
-            ResourceManager().chevron_down, theme_foreground_color(), pixel_ratio, _TITLE_ICON_SIZE
+            ResourceManager().chevron_down, theme_foreground_color(), pixel_ratio, CHEVRON_SIZE
         )
         self._collapse_icon = self._expand_icon.transformed(QTransform().scale(1, -1))
         self._collapse_icon.setDevicePixelRatio(self._expand_icon.devicePixelRatio())

@@ -5,32 +5,38 @@
 from functools import partial
 from typing import override
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPaintEvent
 from PySide6.QtWidgets import QSplitter, QSplitterHandle
 
+from tagstudio.core.utils.types import unwrap
 from tagstudio.qt.controllers.collapsible_section import CollapsibleSection
 from tagstudio.qt.controllers.size_animation import SizeAnimation
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD, PAD
-from tagstudio.qt.views.styles.tagstudio_style import set_handle_span, set_shown_at_rest
+from tagstudio.qt.views.styles.tagstudio_style import set_handle_span
 
 
 class _SectionHandle(QSplitterHandle):
-    """A splitter handle with an optional hairline when disabled."""
+    """A splitter handle on the bottom edge of an open section, or between collapsed titles."""
 
     def __init__(self, orientation: Qt.Orientation, splitter: QSplitter) -> None:
         super().__init__(orientation, splitter)
-        self._is_line_shown = True
+        self._is_above_collapsed = False
+
+    @override
+    def sizeHint(self) -> QSize:
+        gap = HALF_PAD if self._is_above_collapsed else 0
+        return QSize(gap, gap)
 
     @override
     def paintEvent(self, arg__1: QPaintEvent) -> None:
-        if self._is_line_shown:
+        if self._is_above_collapsed or (self.isEnabled() and self.underMouse()):
             super().paintEvent(arg__1)
 
-    def set_state(self, resizable: bool, line_shown: bool) -> None:
+    def set_state(self, resizable: bool, is_above_collapsed: bool) -> None:
         self.setEnabled(resizable)
         self.setCursor(Qt.CursorShape.SplitVCursor if resizable else Qt.CursorShape.ArrowCursor)
-        self._is_line_shown = line_shown
+        self._is_above_collapsed = is_above_collapsed
         self.update()
 
 
@@ -41,12 +47,10 @@ class SectionSplitter(QSplitter):
         super().__init__(Qt.Orientation.Vertical)
         self.sections = sections
         self.setChildrenCollapsible(False)
-        self.setHandleWidth(HALF_PAD * 2)
+        self.setHandleWidth(0)
         set_handle_span(self, PAD)
-        set_shown_at_rest(self, shown=False)
         for section in sections:
             self.addWidget(section)
-        self.setStretchFactor(0, 1)
 
         self._animations = [SizeAnimation(section) for section in sections]
         for index, section in enumerate(sections):
@@ -74,21 +78,26 @@ class SectionSplitter(QSplitter):
         others_height = sum(
             s.header_height if s.is_collapsed else s.minimumSizeHint().height() for s in others
         )
-        handles_height = self.handleWidth() * len(others)
-        available_height = self.height() - others_height - handles_height
+        handles_height = sum(self.handle(i).sizeHint().height() for i in range(1, self.count()))
+        available_height = self._fill_height() - others_height - handles_height
         if all(s.is_collapsed for s in others):
             return available_height
         return min(remembered_height, available_height)
 
+    def _fill_height(self) -> int:
+        """The splitter's height once a section is open."""
+        # NOTE: self.height() doesn't return the correct height for the section
+        layout = unwrap(unwrap(self.parentWidget()).layout())
+        return layout.contentsRect().bottom() + 1 - self.y()
+
     def _update_handles(self) -> None:
-        """Disable handles beside collapsed sections, hiding any under an open section."""
-        for index, section in enumerate(self.sections[1:], start=1):
-            above = self.sections[index - 1]
+        """Disable handles without an open section on both sides of them."""
+        for index in range(1, len(self.sections)):
+            above, below = self.sections[:index], self.sections[index:]
             handle = self.handle(index)
             assert isinstance(handle, _SectionHandle)
-            if section.is_collapsed and not above.is_collapsed:
-                handle.set_state(resizable=False, line_shown=False)
-            elif section.is_collapsed or above.is_collapsed:
-                handle.set_state(resizable=False, line_shown=True)
-            else:
-                handle.set_state(resizable=True, line_shown=True)
+            handle.set_state(
+                resizable=not all(s.is_collapsed for s in above)
+                and not all(s.is_collapsed for s in below),
+                is_above_collapsed=above[-1].is_collapsed,
+            )

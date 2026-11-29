@@ -8,7 +8,7 @@ from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.collapsible_section import CollapsibleSection
 from tagstudio.qt.controllers.section_splitter import SectionSplitter
 from tagstudio.qt.resource_manager import ResourceManager
-from tagstudio.qt.views.styles.stylesheets import WIN_PAD
+from tagstudio.qt.views.styles.stylesheets import CAPSULE_BOX_MIN_HEIGHT, WIN_PAD
 
 
 class TaggingPanelView(QVBoxLayout):
@@ -47,5 +47,5 @@ class TaggingPanelView(QVBoxLayout):
         self.addStretch()
 
     def _tag_list_section(self, svg: bytes, title: str, tag_list: QWidget) -> CollapsibleSection:
-        tag_list.setMinimumHeight(72)
+        tag_list.setMinimumHeight(CAPSULE_BOX_MIN_HEIGHT)
         return CollapsibleSection(svg, title, tag_list)

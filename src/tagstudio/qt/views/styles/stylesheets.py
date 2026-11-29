@@ -4,7 +4,7 @@
 
 import platform
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QGuiApplication
 
 from tagstudio.core.library.alchemy.enums import TagColorEnum
@@ -39,12 +39,15 @@ CHECKBOX_SIZE = 20  # Checkboxes and radio buttons
 FLAT_ICON_SIZE = 24  # Icons on flat icon-only buttons, like the mode rail's
 CAPSULE_HEIGHT = 24
 SWATCH_SIZE = 24
+CHEVRON_SIZE = QSize(20, 20)
 
 FADED_OPACITY = 0.3
 
 PAD = 6  # Standard padding value
 HALF_PAD = PAD // 2
 WIN_PAD = 12  # Padding used for window edge margins
+
+CAPSULE_BOX_MIN_HEIGHT = (CAPSULE_HEIGHT * 2) + (PAD * 2) + HALF_PAD  # Tag lists, etc.
 
 # macOS supports tinting the window color with a color picked from the user's wallpaper,
 # which can be shown in Qt by setting the window to transparent.

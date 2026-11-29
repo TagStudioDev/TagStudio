@@ -9,7 +9,7 @@ from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.utils.types import unwrap
 from tagstudio.qt.library_state import LIBRARY_STATE_NAME, LibraryState
 
-_RECENT_TAGS_LIMIT = 20  # TODO: Make a setting
+_RECENT_TAGS_LIMIT = 50  # TODO: Make a setting
 
 
 class TagListsState(QObject):

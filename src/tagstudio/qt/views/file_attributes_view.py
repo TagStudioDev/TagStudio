@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from PySide6.QtCore import QSize, Qt
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QTransform
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
@@ -22,13 +22,13 @@ from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.styles.color_overlay import svg_color_overlay, theme_foreground_color
 from tagstudio.qt.views.styles.palette import UiColor
 from tagstudio.qt.views.styles.stylesheets import (
+    CHEVRON_SIZE,
     HALF_PAD,
     PAD,
     boxed_label_style,
     icon_button_style,
 )
 
-_TOGGLE_ICON_SIZE = 18
 _NAME_FONT_PIXEL_SIZE = 12
 _DETAILS_FONT_PIXEL_SIZE = 11
 
@@ -68,9 +68,9 @@ class FileAttributesView(QVBoxLayout):
         self.toggle_button = QPushButton()
         self.toggle_button.setFlat(True)
         self.toggle_button.setStyleSheet(icon_button_style())
-        self.toggle_button.setFixedWidth(_TOGGLE_ICON_SIZE)
+        self.toggle_button.setFixedWidth(CHEVRON_SIZE.width())
         self.toggle_button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Ignored)
-        self.toggle_button.setIconSize(QSize(_TOGGLE_ICON_SIZE, _TOGGLE_ICON_SIZE))
+        self.toggle_button.setIconSize(CHEVRON_SIZE)
         self.toggle_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.toggle_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.set_toggle_icons()
@@ -166,7 +166,7 @@ class FileAttributesView(QVBoxLayout):
             ResourceManager().chevron_down,
             theme_foreground_color(),
             self.toggle_button.devicePixelRatioF(),
-            QSize(_TOGGLE_ICON_SIZE, _TOGGLE_ICON_SIZE),
+            CHEVRON_SIZE,
         )
         self.collapse_icon = self.expand_icon.transformed(QTransform().scale(1, -1))
         self.collapse_icon.setDevicePixelRatio(self.expand_icon.devicePixelRatio())
