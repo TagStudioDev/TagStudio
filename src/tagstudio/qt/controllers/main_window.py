@@ -245,6 +245,8 @@ class MainWindow(QMainWindow):
         controls.duration_visibility_changed.connect(self.duration_visibility_changed)
         view.content_splitter.splitterMoved.connect(self._update_content_splitter_limit)
         view.content_splitter.splitterMoved.connect(self.update)
+        view.content_splitter.splitterMoved.connect(self._update_open_column_widths)
+        view.side_splitter.splitterMoved.connect(self._update_open_column_widths)
         view.content_splitter.handle(1).installEventFilter(self)
         self._driver.selection.changed.connect(self._corner_handle.queue_update)
         navigator = self._driver.navigator
@@ -308,10 +310,15 @@ class MainWindow(QMainWindow):
     def restore_side_panel(self, app_state: AppState) -> None:
         """Set the side panel and its toggles from the app state."""
         toggles = self.layout().inspector_toggles
+        if app_state.inspector_width is not None:
+            self._open_column_widths[0] = app_state.inspector_width
+        if app_state.tagging_tools_width is not None:
+            self._open_column_widths[1] = app_state.tagging_tools_width
         toggles.set_checked(SidePanelToggle.TAGGING_PANEL, checked=app_state.show_tagging_tools)
         toggles.set_checked(SidePanelToggle.PREVIEW, checked=app_state.show_preview)
         toggles.set_checked(SidePanelToggle.FILE_INFO, checked=app_state.show_file_info)
         toggles.set_checked(SidePanelToggle.TAGS_AND_FIELDS, checked=app_state.show_tags_and_fields)
+        self._animate_side_columns()
         if not app_state.show_inspector:
             self._set_side_panel_open(is_open=False)
 
@@ -323,6 +330,8 @@ class MainWindow(QMainWindow):
         app_state.show_file_info = toggles.is_checked(SidePanelToggle.FILE_INFO)
         app_state.show_tags_and_fields = toggles.is_checked(SidePanelToggle.TAGS_AND_FIELDS)
         app_state.show_tagging_tools = toggles.is_checked(SidePanelToggle.TAGGING_PANEL)
+        app_state.inspector_width = self._open_column_widths[0]
+        app_state.tagging_tools_width = self._open_column_widths[1]
 
     def _on_inspector_toggled(self, index: int, shown: bool) -> None:
         toggles = self.layout().inspector_toggles
@@ -351,9 +360,7 @@ class MainWindow(QMainWindow):
         columns = (view.inspector, view.tagging_panel)
         if self._columns_animation.state() != QAbstractAnimation.State.Running:
             self._column_widths = [float(c.width()) if c.isVisible() else 0.0 for c in columns]
-            for index, width in enumerate(self._column_widths):
-                if width > 0:
-                    self._open_column_widths[index] = round(width)
+            self._update_open_column_widths()
         self._columns_animation.stop()
         self._column_start_widths = self._column_widths
         self._column_end_widths = [
@@ -419,6 +426,13 @@ class MainWindow(QMainWindow):
         view.inspector.setMinimumWidth(0)
         view.inspector.setMaximumWidth(self._no_max_width)
         view.tagging_panel.setMaximumWidth(self._no_max_width)
+
+    def _update_open_column_widths(self) -> None:
+        """Remember the widths of the Inspector and tagging tools."""
+        view = self.layout()
+        for index, column in enumerate((view.inspector, view.tagging_panel)):
+            if column.isVisible():
+                self._open_column_widths[index] = column.width()
 
     def _toggle_tagging_panel(self) -> None:
         """Toggle the tagging panel and focus its tag search when it opens."""
