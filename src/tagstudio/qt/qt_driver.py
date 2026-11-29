@@ -338,6 +338,7 @@ class QtDriver(BaseDriver, QObject):
             self.main_window.restoreGeometry(
                 QByteArray.fromBase64(self.app_state.window_geometry.encode())
             )
+        self.main_window.restore_side_panel(self.app_state)
         self.main_window.show()
         self.main_window.raise_()
         self.main_window.activateWindow()
@@ -547,6 +548,7 @@ class QtDriver(BaseDriver, QObject):
         """Save Library on Application Exit."""
         logger.info("[QtDriver] Shutting down application...")
         self.app_state.window_geometry = self.main_window.saveGeometry().toBase64().toStdString()
+        self.main_window.record_side_panel(self.app_state)
         self.app_state.save()
         self.close_library(is_shutdown=True)
 

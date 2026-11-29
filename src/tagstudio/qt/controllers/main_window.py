@@ -38,6 +38,7 @@ from tagstudio.core.library.library_settings import ShowLabelOption
 from tagstudio.core.query_lang.util import ParsingError
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
+from tagstudio.qt.app_state import AppState
 from tagstudio.qt.controllers.browsing_area import BrowsingArea
 from tagstudio.qt.controllers.inspector import Inspector
 from tagstudio.qt.controllers.menu_bar import MenuBar
@@ -121,7 +122,7 @@ class MainWindow(QMainWindow):
         self._side_handle_width = self.layout().side_splitter.handleWidth()
         self._no_max_width = self.layout().tagging_panel.maximumWidth()
         self._is_side_open = True
-        self._side_width = 0
+        self._side_width = self.layout().side_panel.sizeHint().width()
         self._side_total_width = 0.0
         self._side_animation = self._panel_animation()
         self._side_animation.valueChanged.connect(self._set_side_total_width)
@@ -304,6 +305,25 @@ class MainWindow(QMainWindow):
         QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
         self.update()
 
+    def restore_side_panel(self, app_state: AppState) -> None:
+        """Set the side panel and its toggles from the app state."""
+        toggles = self.layout().inspector_toggles
+        toggles.set_checked(SidePanelToggle.TAGGING_PANEL, checked=app_state.show_tagging_tools)
+        toggles.set_checked(SidePanelToggle.PREVIEW, checked=app_state.show_preview)
+        toggles.set_checked(SidePanelToggle.FILE_INFO, checked=app_state.show_file_info)
+        toggles.set_checked(SidePanelToggle.TAGS_AND_FIELDS, checked=app_state.show_tags_and_fields)
+        if not app_state.show_inspector:
+            self._set_side_panel_open(is_open=False)
+
+    def record_side_panel(self, app_state: AppState) -> None:
+        """Record the side panel and its toggles in the app state."""
+        toggles = self.layout().inspector_toggles
+        app_state.show_inspector = self._is_side_open
+        app_state.show_preview = toggles.is_checked(SidePanelToggle.PREVIEW)
+        app_state.show_file_info = toggles.is_checked(SidePanelToggle.FILE_INFO)
+        app_state.show_tags_and_fields = toggles.is_checked(SidePanelToggle.TAGS_AND_FIELDS)
+        app_state.show_tagging_tools = toggles.is_checked(SidePanelToggle.TAGGING_PANEL)
+
     def _on_inspector_toggled(self, index: int, shown: bool) -> None:
         toggles = self.layout().inspector_toggles
         is_inspector_open = any(toggles.is_checked(i) for i in range(SidePanelToggle.TAGGING_PANEL))
@@ -340,7 +360,7 @@ class MainWindow(QMainWindow):
             float(self._open_column_widths[0]) if self._is_inspector_open else 0.0,
             float(self._open_column_widths[1]) if self._is_tagging_open else 0.0,
         ]
-        if self._is_inspector_open and self._is_tagging_open:
+        if self._is_inspector_open and self._is_tagging_open and self.isVisible():
             room = (
                 sum(view.content_splitter.sizes())
                 - view.central_content.minimumSizeHint().width()
@@ -354,7 +374,7 @@ class MainWindow(QMainWindow):
         self._set_column_widths(self._column_start_widths)
         for column in columns:
             column.setHidden(False)
-        if not self.isVisible():
+        if not view.side_panel.isVisible():
             self._set_column_widths(self._column_end_widths)
             self._finish_columns_animation()
             return
@@ -384,6 +404,7 @@ class MainWindow(QMainWindow):
         view.tagging_panel.setMaximumWidth(tagging_width)
         view.side_splitter.refresh()
         side_width = inspector_width + handle_width + tagging_width + WIN_PAD
+        self._side_width = side_width
         view.content_splitter.setSizes(
             [sum(view.content_splitter.sizes()) - side_width, side_width]
         )
@@ -418,6 +439,12 @@ class MainWindow(QMainWindow):
         view = self.layout()
         self._is_side_open = is_open
         view.side_panel_button.setChecked(is_open)
+        if not self.isVisible():
+            view.side_panel.setHidden(not is_open)
+            self._set_central_content_insets(
+                self._side_width + self._content_handle_width if is_open else 0
+            )
+            return
         unwrap(view.side_panel.layout()).setEnabled(False)
         if self._side_animation.state() != QAbstractAnimation.State.Running:
             is_visible = view.side_panel.isVisible()
@@ -434,10 +461,6 @@ class MainWindow(QMainWindow):
         end = float(self._side_width + self._content_handle_width if is_open else 0)
         self._set_side_total_width(self._side_total_width)
         view.side_panel.setHidden(False)
-        if not self.isVisible():
-            self._set_side_total_width(end)
-            self._finish_side_animation()
-            return
         with QSignalBlocker(self._side_animation):
             self._side_animation.setStartValue(self._side_total_width)
             self._side_animation.setEndValue(end)
@@ -455,6 +478,12 @@ class MainWindow(QMainWindow):
         view.content_splitter.setSizes(
             [sum(view.content_splitter.sizes()) - side_width, side_width]
         )
+        self._set_central_content_insets(rounded_width)
+        self.update()
+
+    def _set_central_content_insets(self, rounded_width: int) -> None:
+        """Set the right insets of the search bar, browsing controls, and banners."""
+        view = self.layout()
         search_bar_layout = view.search_bar.layout()
         search_bar_layout.setContentsMargins(
             WIN_PAD, 0, max(0, _CLOSED_SEARCH_BAR_INSET - rounded_width), 0
@@ -466,7 +495,6 @@ class MainWindow(QMainWindow):
         view.browsing_area.banners.setContentsMargins(
             WIN_PAD, 0, max(0, WIN_PAD - rounded_width), 0
         )
-        self.update()
 
     def _finish_side_animation(self) -> None:
         view = self.layout()

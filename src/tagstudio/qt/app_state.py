@@ -30,6 +30,11 @@ class AppState(BaseDataFile):
     dismissed_update: str | None = None
     last_version_opened: str | None = None
     window_geometry: str | None = None
+    show_inspector: bool = True
+    show_preview: bool = True
+    show_file_info: bool = True
+    show_tags_and_fields: bool = True
+    show_tagging_tools: bool = False
 
     def add_recent_library(self, library_dir: Path) -> None:
         """Add or move a library to the front of the recent libraries list."""
