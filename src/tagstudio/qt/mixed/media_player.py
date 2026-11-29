@@ -18,7 +18,7 @@ from PySide6.QtGui import (
     QPen,
     QResizeEvent,
 )
-from PySide6.QtMultimedia import QAudioOutput, QMediaDevices, QMediaPlayer
+from PySide6.QtMultimedia import QAudioOutput, QMediaDevices, QMediaPlayer, QtAudio
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (
     QGraphicsScene,
@@ -136,7 +136,6 @@ class MediaPlayer(QGraphicsView):
         # Player
         self.player = QMediaPlayer()
         self.player.setAudioOutput(QAudioOutput(QMediaDevices().defaultAudioOutput(), self.player))
-        self.player.audioOutput().setVolume(self.driver.app_state.media_volume)
         self.is_paused = (
             False  # Q MediaPlayer.PlaybackState shows StoppedState when changing tracks
         )
@@ -208,8 +207,9 @@ class MediaPlayer(QGraphicsView):
         self.volume_slider = ClickableSlider()
         self.volume_slider.setOrientation(Qt.Orientation.Horizontal)
         self.volume_slider.setMaximum(100)
-        self.volume_slider.setValue(round(self.player.audioOutput().volume() * 100))
+        self.volume_slider.setValue(round(self.driver.app_state.media_volume * 100))
         self.volume_slider.valueChanged.connect(self.volume_slider_changed)
+        self.volume_slider_changed(self.volume_slider.value())
         self.volume_slider.setStyleSheet(slider_style)
         self.volume_slider.setSizePolicy(retain_policy)
         self.volume_slider.hide()
@@ -466,8 +466,15 @@ class MediaPlayer(QGraphicsView):
         self._update_controls(event.size())
 
     def volume_slider_changed(self, position: int) -> None:
-        self.player.audioOutput().setVolume(position / 100)
-        self.driver.app_state.media_volume = position / 100
+        volume = position / 100
+        self.player.audioOutput().setVolume(
+            QtAudio.convertVolume(
+                volume,
+                QtAudio.VolumeScale.LogarithmicVolumeScale,
+                QtAudio.VolumeScale.LinearVolumeScale,
+            )
+        )
+        self.driver.app_state.media_volume = volume
 
 
 class VideoPreview(QGraphicsVideoItem):
