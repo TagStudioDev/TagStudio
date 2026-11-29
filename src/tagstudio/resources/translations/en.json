@@ -362,6 +362,7 @@
     "settings.dont_create_items_on_enter": "Don't Create New Items on Enter",
     "settings.edit_field_on_add": "Edit Fields After Adding",
     "settings.edit_tag_on_create": "Edit Tags After Creating",
+    "settings.enable_media_player": "Enable Media Player",
     "settings.filepath.label": "Filepath Visibility",
     "settings.filepath.option.full": "Show Full Paths",
     "settings.filepath.option.name": "Show Filenames Only",

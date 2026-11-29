@@ -60,6 +60,7 @@ class AppSettings(BaseDataFile):
 
     language: str = "en"
     open_last_loaded_on_startup: bool = True
+    enable_media_player: bool = True
     autoplay: bool = True
     loop: bool = True
     show_filepath: ShowFilepathOption = ShowFilepathOption.DEFAULT

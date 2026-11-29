@@ -111,7 +111,12 @@ class SettingsModal(ModalContent):
         view.invert_suggest_box_scroll_checkbox.setChecked(
             driver.app_settings.invert_suggest_box_scroll
         )
+        view.enable_media_player_checkbox.setChecked(driver.app_settings.enable_media_player)
         view.autoplay_checkbox.setChecked(driver.app_settings.autoplay)
+        view.autoplay_checkbox.setEnabled(driver.app_settings.enable_media_player)
+        view.autoplay_label.setEnabled(driver.app_settings.enable_media_player)
+        view.enable_media_player_checkbox.toggled.connect(view.autoplay_checkbox.setEnabled)
+        view.enable_media_player_checkbox.toggled.connect(view.autoplay_label.setEnabled)
 
         for k in SettingsModal.theme_map:
             view.theme_combobox.addItem(Translations[SettingsModal.theme_map[k]], k)
@@ -186,6 +191,7 @@ class SettingsModal(ModalContent):
         return {
             "language": view.language_combobox.currentData(),
             "open_last_loaded_on_startup": view.open_last_lib_checkbox.isChecked(),
+            "enable_media_player": view.enable_media_player_checkbox.isChecked(),
             "autoplay": view.autoplay_checkbox.isChecked(),
             "show_filepath": view.filepath_combobox.currentData(),
             "theme": view.theme_combobox.currentData(),
@@ -243,6 +249,7 @@ class SettingsModal(ModalContent):
         driver.app_settings.open_last_loaded_on_startup = app_settings[
             "open_last_loaded_on_startup"
         ]
+        driver.app_settings.enable_media_player = app_settings["enable_media_player"]
         driver.app_settings.autoplay = app_settings["autoplay"]
         driver.app_settings.show_filepath = app_settings["show_filepath"]
         driver.app_settings.theme = app_settings["theme"]

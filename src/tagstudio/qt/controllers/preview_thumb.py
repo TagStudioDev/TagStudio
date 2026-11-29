@@ -5,6 +5,7 @@
 import io
 import math
 import time
+from collections.abc import Callable
 from enum import Enum, auto
 from functools import partial
 from pathlib import Path
@@ -444,14 +445,19 @@ class PreviewThumb(QWidget):
             stats.width, stats.height = animation_data[1]
             self.stats_updated.emit(filepath, stats)
 
-    def _display_image(self, filepath: Path, is_new_file: bool) -> None:
+    def _display_image(
+        self,
+        filepath: Path,
+        is_new_file: bool,
+        get_stats: Callable[[Path], FileAttributeData] | None = None,
+    ) -> None:
         """Renders the given file as an image, no matter its media type."""
         self._switch_preview(_PreviewType.IMAGE)
         if is_new_file:
             self._render_placeholder(filepath)
-        self._render_pool.start(
-            lambda: self.stats_updated.emit(filepath, self._get_image_stats(filepath))
-        )
+        if get_stats is None:
+            get_stats = self._get_image_stats
+        self._render_pool.start(lambda: self.stats_updated.emit(filepath, get_stats(filepath)))
         self._render_preview(filepath)
 
     def hide_preview(self) -> None:
@@ -610,10 +616,16 @@ class PreviewThumb(QWidget):
 
         # Video
         if MediaTypes.contains("video", ext, SEARCH):
-            self._display_video(filepath)
+            if self._driver.app_settings.enable_media_player:
+                self._display_video(filepath)
+            else:
+                self._display_image(filepath, is_new_file, get_stats=self._get_video_stats)
         # Audio
         elif MediaTypes.contains("audio", ext, SEARCH):
-            self._display_audio(filepath, is_new_file)
+            if self._driver.app_settings.enable_media_player:
+                self._display_audio(filepath, is_new_file)
+            else:
+                self._display_image(filepath, is_new_file, get_stats=self._get_duration_stats)
         # Animated Images
         elif MediaTypes.contains("image.animated", ext, SEARCH):
             self._display_animated_image(filepath, is_new_file)

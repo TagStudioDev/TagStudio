@@ -45,10 +45,11 @@ def _create_form_layout(page: QWidget) -> QFormLayout:
     return form_layout
 
 
-def _add_row(form_layout: QFormLayout, label: str, field: QWidget) -> None:
-    """Add a setting's row to a settings page."""
+def _add_row(form_layout: QFormLayout, label: str, field: QWidget) -> QWidget:
+    """Add a setting's row to a settings page and return its label."""
     field.setFixedHeight(_ROW_HEIGHT)
     form_layout.addRow(label, field)
+    return form_layout.labelForField(field)
 
 
 def _field_with_preview(field: QWidget, preview: QWidget) -> QWidget:
@@ -151,9 +152,19 @@ class SettingsModalView(QVBoxLayout):
             self.tag_click_action_combobox,
         )
 
+        # Enable Media Player
+        self.enable_media_player_checkbox = QCheckBox()
+        _add_row(
+            form_layout,
+            Translations["settings.enable_media_player"],
+            self.enable_media_player_checkbox,
+        )
+
         # Autoplay
         self.autoplay_checkbox = QCheckBox()
-        _add_row(form_layout, Translations["settings.autoplay"], self.autoplay_checkbox)
+        self.autoplay_label = _add_row(
+            form_layout, Translations["settings.autoplay"], self.autoplay_checkbox
+        )
         return page
 
     def _build_search_box_settings(self) -> QWidget:
