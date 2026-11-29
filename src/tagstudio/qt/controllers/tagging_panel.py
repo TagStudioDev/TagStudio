@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QWidget
 
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.i18n.translations import Translations
+from tagstudio.qt.app_state import AppState
 from tagstudio.qt.controllers.tag_capsule_box import TagCapsuleBox
 from tagstudio.qt.controllers.tag_search_panel import TagSearchPanel
 from tagstudio.qt.entry_state import EntryState
@@ -58,6 +59,32 @@ class TaggingPanel(QWidget):
         """Focus the tag search field if its section is expanded."""
         if not self.layout().section_splitter.sections[0].is_collapsed:
             self.tag_search.focus_search_box(select_all=True)
+
+    def restore_state(self, app_state: AppState) -> None:
+        """Set the sections' heights and whether they're expanded from the app state."""
+        self.layout().section_splitter.restore(
+            collapsed=[
+                not app_state.tag_search_expanded,
+                not app_state.pinned_tags_expanded,
+                not app_state.recent_tags_expanded,
+            ],
+            open_heights=[
+                app_state.tag_search_height,
+                app_state.pinned_tags_height,
+                app_state.recent_tags_height,
+            ],
+        )
+
+    def record_state(self, app_state: AppState) -> None:
+        """Record the sections' heights and whether they're expanded in the app state."""
+        sections = self.layout().section_splitter.sections
+        heights = self.layout().section_splitter.open_heights
+        app_state.tag_search_expanded = not sections[0].is_collapsed
+        app_state.pinned_tags_expanded = not sections[1].is_collapsed
+        app_state.recent_tags_expanded = not sections[2].is_collapsed
+        app_state.tag_search_height = heights[0]
+        app_state.pinned_tags_height = heights[1]
+        app_state.recent_tags_height = heights[2]
 
     def _show_pinned_tags(self) -> None:
         """Show the pinned tags."""

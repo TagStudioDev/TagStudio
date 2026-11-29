@@ -61,9 +61,6 @@ class SizeAnimation(QVariantAnimation):
 
     def collapse_to(self, height: int) -> None:
         """Collapse to this height."""
-        if self.state() != QAbstractAnimation.State.Running:
-            is_visible = self._widget.window().isVisible()
-            self._shown_height = self._widget.height() if is_visible else self.full_height()
         self._animate_to_end(height, height)
 
     def expand_to(self, height: int) -> None:

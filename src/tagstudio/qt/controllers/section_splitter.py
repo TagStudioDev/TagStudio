@@ -6,7 +6,7 @@ from functools import partial
 from typing import override
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QPaintEvent
+from PySide6.QtGui import QPaintEvent, QResizeEvent
 from PySide6.QtWidgets import QSplitter, QSplitterHandle
 
 from tagstudio.core.utils.types import unwrap
@@ -52,15 +52,43 @@ class SectionSplitter(QSplitter):
         for section in sections:
             self.addWidget(section)
 
+        self._open_heights = [section.sizeHint().height() for section in sections]
         self._animations = [SizeAnimation(section) for section in sections]
         for index, section in enumerate(sections):
             section.collapse_button.clicked.connect(partial(self.toggle_collapsed, index))
             self._animations[index].height_set.connect(section.fit_contents)
             self._animations[index].finished.connect(section.finish_contents)
+            self._animations[index].finished.connect(self._update_open_heights)
+        self.splitterMoved.connect(self._update_open_heights)
 
     @override
     def createHandle(self) -> _SectionHandle:
         return _SectionHandle(self.orientation(), self)
+
+    @override
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._update_open_heights()
+
+    @property
+    def open_heights(self) -> list[int]:
+        return self._open_heights
+
+    def restore(self, collapsed: list[bool], open_heights: list[int | None]) -> None:
+        """Collapse or expand each section and set the heights they open to."""
+        for index, height in enumerate(open_heights):
+            if height is not None:
+                self._open_heights[index] = height
+        for index, section in enumerate(self.sections):
+            if section.is_collapsed != collapsed[index]:
+                self.toggle_collapsed(index)
+                section.finish_contents()
+        self.setSizes(
+            [
+                section.header_height if section.is_collapsed else height
+                for section, height in zip(self.sections, self._open_heights, strict=True)
+            ]
+        )
 
     def toggle_collapsed(self, index: int) -> None:
         section = self.sections[index]
@@ -70,7 +98,7 @@ class SectionSplitter(QSplitter):
         if section.is_collapsed:
             animation.collapse_to(section.header_height)
         else:
-            animation.expand_to(self._expanded_height(section, animation.full_height()))
+            animation.expand_to(self._expanded_height(section, self._open_heights[index]))
 
     def _expanded_height(self, section: CollapsibleSection, remembered_height: int) -> int:
         """The height a section expands to, filling the splitter if it's the only one open."""
@@ -89,6 +117,12 @@ class SectionSplitter(QSplitter):
         # NOTE: self.height() doesn't return the correct height for the section
         layout = unwrap(unwrap(self.parentWidget()).layout())
         return layout.contentsRect().bottom() + 1 - self.y()
+
+    def _update_open_heights(self) -> None:
+        """Remember the heights of the expanded sections."""
+        for index, section in enumerate(self.sections):
+            if section.isVisible() and not section.is_collapsed:
+                self._open_heights[index] = section.height()
 
     def _update_handles(self) -> None:
         """Disable handles without an open section on both sides of them."""

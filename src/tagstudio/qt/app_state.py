@@ -39,6 +39,12 @@ class AppState(BaseDataFile):
     tagging_tools_width: int | None = None
     preview_height: int | None = None
     file_info_expanded: bool = True
+    tag_search_expanded: bool = True
+    pinned_tags_expanded: bool = False
+    recent_tags_expanded: bool = False
+    tag_search_height: int | None = None
+    pinned_tags_height: int | None = None
+    recent_tags_height: int | None = None
 
     def add_recent_library(self, library_dir: Path) -> None:
         """Add or move a library to the front of the recent libraries list."""
