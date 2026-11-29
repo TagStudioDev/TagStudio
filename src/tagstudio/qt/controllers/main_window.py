@@ -319,6 +319,7 @@ class MainWindow(QMainWindow):
         toggles.set_checked(SidePanelToggle.FILE_INFO, checked=app_state.show_file_info)
         toggles.set_checked(SidePanelToggle.TAGS_AND_FIELDS, checked=app_state.show_tags_and_fields)
         self._animate_side_columns()
+        self.inspector.restore_state(app_state)
         if not app_state.show_inspector:
             self._set_side_panel_open(is_open=False)
 
@@ -332,6 +333,7 @@ class MainWindow(QMainWindow):
         app_state.show_tagging_tools = toggles.is_checked(SidePanelToggle.TAGGING_PANEL)
         app_state.inspector_width = self._open_column_widths[0]
         app_state.tagging_tools_width = self._open_column_widths[1]
+        self.inspector.record_state(app_state)
 
     def _on_inspector_toggled(self, index: int, shown: bool) -> None:
         toggles = self.layout().inspector_toggles

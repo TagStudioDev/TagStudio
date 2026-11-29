@@ -26,6 +26,7 @@ from tagstudio.core.library.alchemy.fields import (
 from tagstudio.core.utils.ffmpeg_status import FfmpegStatus, FfprobeStatus
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations, field_type_name
+from tagstudio.qt.app_state import AppState
 from tagstudio.qt.controllers.edit_text import EditText
 from tagstudio.qt.controllers.file_attributes import FileAttributeData
 from tagstudio.qt.controllers.modal import Modal
@@ -393,6 +394,16 @@ class Inspector(QWidget):
         else:
             self._preview_height_limit = max(self._preview_height_limit or 0, content_height)
         self._fit_preview_height()
+
+    def restore_state(self, app_state: AppState) -> None:
+        """Set the preview area's height and collapsed file info state from the app state."""
+        self._preview_height_limit = app_state.preview_height
+        self.layout().file_attrs.set_expanded(app_state.file_info_expanded)
+
+    def record_state(self, app_state: AppState) -> None:
+        """Record the preview area's height and collapsed file info state in the app state."""
+        app_state.preview_height = self._preview_height_limit
+        app_state.file_info_expanded = self.layout().file_attrs.is_expanded
 
     def set_preview_shown(self, shown: bool) -> None:
         self._preview_animation.set_shown(shown, self._preview_height())

@@ -64,7 +64,7 @@ class FileAttributes(QWidget):
         self._details_animation = SizeAnimation(self.layout().details)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Maximum)
         self._connect_callbacks()
-        self._set_expanded(expanded=True)
+        self.set_expanded(expanded=True)
         self.update_stats()
 
     @override
@@ -196,9 +196,13 @@ class FileAttributes(QWidget):
         view.details.setHidden(True)
 
     def _toggle_details(self) -> None:
-        self._set_expanded(not self._is_expanded)
+        self.set_expanded(not self._is_expanded)
 
-    def _set_expanded(self, expanded: bool) -> None:
+    @property
+    def is_expanded(self) -> bool:
+        return self._is_expanded
+
+    def set_expanded(self, expanded: bool) -> None:
         view = self.layout()
         self._is_expanded = expanded
         view.toggle_button.setIcon(view.collapse_icon if expanded else view.expand_icon)

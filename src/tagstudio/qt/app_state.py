@@ -37,6 +37,8 @@ class AppState(BaseDataFile):
     show_tagging_tools: bool = False
     inspector_width: int | None = None
     tagging_tools_width: int | None = None
+    preview_height: int | None = None
+    file_info_expanded: bool = True
 
     def add_recent_library(self, library_dir: Path) -> None:
         """Add or move a library to the front of the recent libraries list."""
