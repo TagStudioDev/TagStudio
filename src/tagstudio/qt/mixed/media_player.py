@@ -136,6 +136,7 @@ class MediaPlayer(QGraphicsView):
         # Player
         self.player = QMediaPlayer()
         self.player.setAudioOutput(QAudioOutput(QMediaDevices().defaultAudioOutput(), self.player))
+        self.player.audioOutput().setVolume(self.driver.app_state.media_volume)
         self.is_paused = (
             False  # Q MediaPlayer.PlaybackState shows StoppedState when changing tracks
         )
@@ -206,7 +207,8 @@ class MediaPlayer(QGraphicsView):
 
         self.volume_slider = ClickableSlider()
         self.volume_slider.setOrientation(Qt.Orientation.Horizontal)
-        self.volume_slider.setValue(int(self.player.audioOutput().volume() * 100))
+        self.volume_slider.setMaximum(100)
+        self.volume_slider.setValue(round(self.player.audioOutput().volume() * 100))
         self.volume_slider.valueChanged.connect(self.volume_slider_changed)
         self.volume_slider.setStyleSheet(slider_style)
         self.volume_slider.setSizePolicy(retain_policy)
@@ -242,7 +244,7 @@ class MediaPlayer(QGraphicsView):
         self.loop = loop_action
         self.toggle_loop()
 
-        self.player.audioOutput().setMuted(True)
+        self.player.audioOutput().setMuted(self.driver.app_state.media_muted)
 
     def set_video_output(self, video: QGraphicsVideoItem):
         self.player.setVideoOutput(video)
@@ -364,6 +366,7 @@ class MediaPlayer(QGraphicsView):
 
     def muted_changed(self, muted: bool) -> None:
         self.load_mute_unmute_icon(muted)
+        self.driver.app_state.media_muted = muted
 
     def has_video_changed(self, video_available: bool) -> None:
         if not self.video_preview:
@@ -464,6 +467,7 @@ class MediaPlayer(QGraphicsView):
 
     def volume_slider_changed(self, position: int) -> None:
         self.player.audioOutput().setVolume(position / 100)
+        self.driver.app_state.media_volume = position / 100
 
 
 class VideoPreview(QGraphicsVideoItem):

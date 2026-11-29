@@ -45,6 +45,8 @@ class AppState(BaseDataFile):
     tag_search_height: int | None = None
     pinned_tags_height: int | None = None
     recent_tags_height: int | None = None
+    media_volume: float = 1.0
+    media_muted: bool = True
 
     def add_recent_library(self, library_dir: Path) -> None:
         """Add or move a library to the front of the recent libraries list."""
