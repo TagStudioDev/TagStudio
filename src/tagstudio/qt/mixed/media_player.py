@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.clickable_slider import ClickableSlider
 from tagstudio.qt.views.styles.color_overlay import svg_color_overlay
+from tagstudio.qt.views.styles.palette import Palette
 
 if typing.TYPE_CHECKING:
     from tagstudio.qt.qt_driver import QtDriver
@@ -63,36 +64,36 @@ class MediaPlayer(QGraphicsView):
         self.mute_icon = svg_color_overlay(rm.mute_icon, white, ratio, icon_size)
         self.volume_icon = svg_color_overlay(rm.volume_icon, white, ratio, icon_size)
 
-        slider_style = """
-            QSlider {
+        slider_style = f"""
+            QSlider {{
                 background: transparent;
                 margin-right: 6px;
-            }
+            }}
 
-            QSlider::add-page:horizontal {
+            QSlider::add-page:horizontal {{
                 background: #65000000;
                 border-radius: 3px;
                 border-style: solid;
                 border-width: 1px;
                 border-color: #65444444;
-            }
+            }}
 
-            QSlider::sub-page:horizontal {
-                background: #88FFFFFF;
+            QSlider::sub-page:horizontal {{
+                background: {Palette.accent().name()};
                 border-radius: 3px;
-            }
+            }}
 
-            QSlider::groove:horizontal {
+            QSlider::groove:horizontal {{
                 background: transparent;
                 height: 6px;
-            }
+            }}
 
-            QSlider::handle:horizontal {
+            QSlider::handle:horizontal {{
                 background: #FFFFFF;
                 width: 12px;
                 margin: -3px 0;
                 border-radius: 6px;
-            }
+            }}
         """
 
         fixed_policy = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
