@@ -10,6 +10,7 @@ import structlog
 from humanfriendly import format_timespan  # pyright: ignore[reportUnknownVariableType]
 from PySide6.QtCore import (
     QAbstractAnimation,
+    QCoreApplication,
     QEasingCurve,
     QEvent,
     QObject,
@@ -300,6 +301,7 @@ class MainWindow(QMainWindow):
         view.side_panel.setHidden(enabled or not self._is_side_open)
         view.side_panel_button.setHidden(enabled)
         view.browsing_area.toggle_landing_page(enabled)
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
         self.update()
 
     def _on_inspector_toggled(self, index: int, shown: bool) -> None:
