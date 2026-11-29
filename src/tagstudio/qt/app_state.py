@@ -29,6 +29,7 @@ class AppState(BaseDataFile):
     recent_libraries: list[Path] = Field(default_factory=list)
     dismissed_update: str | None = None
     last_version_opened: str | None = None
+    window_geometry: str | None = None
 
     def add_recent_library(self, library_dir: Path) -> None:
         """Add or move a library to the front of the recent libraries list."""

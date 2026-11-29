@@ -23,6 +23,7 @@ import semver
 import structlog
 from humanfriendly import format_size  # pyright: ignore[reportUnknownVariableType]
 from PySide6.QtCore import (
+    QByteArray,
     QDeadlineTimer,
     QEvent,
     QObject,
@@ -333,6 +334,10 @@ class QtDriver(BaseDriver, QObject):
         # self.main_window = loader.load(home_path)
         self.main_window = MainWindow(self)
         self.main_window.setWindowTitle(self.base_title)
+        if self.app_state.window_geometry is not None:
+            self.main_window.restoreGeometry(
+                QByteArray.fromBase64(self.app_state.window_geometry.encode())
+            )
         self.main_window.show()
         self.main_window.raise_()
         self.main_window.activateWindow()
@@ -541,6 +546,8 @@ class QtDriver(BaseDriver, QObject):
     def shutdown(self):
         """Save Library on Application Exit."""
         logger.info("[QtDriver] Shutting down application...")
+        self.app_state.window_geometry = self.main_window.saveGeometry().toBase64().toStdString()
+        self.app_state.save()
         self.close_library(is_shutdown=True)
 
         logger.info("[QtDriver] Ending thumbnail threads...")
