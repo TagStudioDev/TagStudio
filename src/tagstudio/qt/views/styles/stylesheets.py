@@ -244,7 +244,7 @@ def banner_close_button_style() -> str:
 
     return f"""
     QPushButton#bannerCloseButton {{
-        font-size: 24pt;
+        font-size: 24px;
         padding-bottom: 4px;
         background: transparent;
         color: rgba{text_color.toTuple()};
@@ -280,7 +280,7 @@ def banner_close_button_progress_style() -> str:
 
     return f"""
     QPushButton#bannerCloseButton {{
-        font-size: 24pt;
+        font-size: 24px;
         padding-bottom: 4px;
         background: transparent;
         color: rgba{text_color.toTuple()};
