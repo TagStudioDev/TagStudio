@@ -28,7 +28,9 @@ def norm_str(
     # See: https://unicode.org/reports/tr15/
     normalized = string if string.isascii() else unicodedata.normalize(form, string)
     if not case_sensitive:
-        normalized = normalized.casefold()
+        # NOTE: Windows is case-insensitive but allows for some different case forms,
+        # such as filenames with "ß" and "ss", which would be combined under casefold().
+        normalized = normalized.lower()
     return normalized
 
 

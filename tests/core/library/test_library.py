@@ -130,6 +130,19 @@ def test_path_cache_self_maintained_by_update_entry_path(library: Library):
     assert cache.get("new_location.txt") == entry_id
 
 
+def test_path_cache_sharp_s_and_ss_not_duplicates(library: Library):
+    """Paths differing by "ß" vs. "ss" must not be treated as duplicates when case-insensitive."""
+    library.is_fs_case_sensitive = False
+    library.add_entries(
+        [
+            Entry(path=Path("Straße.jpg"), fields=[]),
+            Entry(path=Path("Strasse.jpg"), fields=[]),
+        ]
+    )
+    library.get_or_build_path_cache()
+    assert library.duplicate_path_entry_ids == []
+
+
 def test_cancelled_path_cache_build_not_kept(library: Library):
     """A cancelled `get_or_build_path_cache()` must leave the path cache unbuilt."""
     checks: list[None] = []
