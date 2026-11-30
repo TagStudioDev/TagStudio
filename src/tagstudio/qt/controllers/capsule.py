@@ -81,19 +81,27 @@ class Capsule(QWidget):
 
         self.layout().button.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
         self._edit_action: QAction | None = None
+        # TODO: Determine if the QIcon icons are acceptable on all platforms, or if we should use
+        # our own custom icons. Or custom icons with fallbacks for people who really want that.
         if has_edit:
             self._edit_action = self._add_action(Translations["generic.edit"], self.on_edit)
+            self._edit_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailMessageNew))
+            self._edit_action.setIconVisibleInMenu(True)
         if search_label:
             search_action = self._add_action(search_label, self.on_search)
             search_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.SystemSearch))
             search_action.setIconVisibleInMenu(True)
         self._pin_action: QAction | None = None
         if has_pin:
+            self._add_separator()
             self._pin_action = QAction(Translations["generic.pin"], self)
             self._pin_action.triggered.connect(lambda: self.on_pin.emit(not self._is_pinned))
+            self._pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
+            self._pin_action.setIconVisibleInMenu(True)
             self.layout().button.addAction(self._pin_action)
         self._delete_action: QAction | None = None
         if has_delete:
+            self._add_separator()
             self._delete_action = self._add_action(
                 Translations["generic.delete_from_library"], self.on_delete
             )
@@ -114,6 +122,13 @@ class Capsule(QWidget):
         action.triggered.connect(signal.emit)
         self.layout().button.addAction(action)
         return action
+
+    def _add_separator(self) -> None:
+        button = self.layout().button
+        if button.actions():
+            separator = QAction(self)
+            separator.setSeparator(True)
+            button.addAction(separator)
 
     def _on_button_clicked(self) -> None:
         if self._is_clickable:
