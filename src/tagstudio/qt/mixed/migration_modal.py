@@ -683,14 +683,14 @@ class JsonMigrationModal(QObject):
     def check_name_parity(self) -> bool:
         """Check if all JSON tag names match the new SQL tag names."""
 
-        def sanitize(value):
-            """Return value or convert a "not" value into None."""
-            return value if value else None
+        def sanitize(value: str | None) -> str | None:
+            """Return the trimmed value, or `None` if it's empty."""
+            return (value or "").strip() or None
 
         for tag in self.sql_lib.tags:
             tag_id = tag.id  # Tag IDs start at 0
-            sql_name: str = unwrap(sanitize(tag.name))
-            json_name: str = unwrap(sanitize(self.json_lib.get_tag(tag_id).name))
+            sql_name = sanitize(tag.name)
+            json_name = sanitize(self.json_lib.get_tag(tag_id).name)
 
             logger.info(
                 "[Name Parity]",
@@ -713,9 +713,9 @@ class JsonMigrationModal(QObject):
     def check_shorthand_parity(self) -> bool:
         """Check if all JSON shorthands match the new SQL shorthands."""
 
-        def sanitize(value):
-            """Return value or convert a "not" value into None."""
-            return value if value else None
+        def sanitize(value: str | None) -> str | None:
+            """Return the trimmed value, or None if it's empty."""
+            return (value or "").strip() or None
 
         for tag in self.sql_lib.tags:
             tag_id = tag.id  # Tag IDs start at 0

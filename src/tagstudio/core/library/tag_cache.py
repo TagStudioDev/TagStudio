@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from tagstudio.core.library.alchemy.enums import MAX_SQL_VARIABLES
 from tagstudio.core.library.alchemy.joins import CategoryExclusion, TagParent
 from tagstudio.core.library.alchemy.models import Tag, TagAlias, TagColorGroup
+from tagstudio.core.utils.normalization import norm_str
 
 logger = structlog.get_logger(__name__)
 
@@ -39,8 +40,8 @@ class CachedTag(NamedTuple):
 
 class TagCacheData(NamedTuple):
     tags: dict[int, CachedTag]
-    names: dict[int, str]  # Casefolded names
-    joined_aliases: dict[int, str]  # Casefolded shorthands and aliases, joined as single strings
+    names: dict[int, str]  # Normalized names (casefolded, stripped, NFC)
+    joined_aliases: dict[int, str]  # Normalized shorthands and aliases, joined as single strings
     children: dict[int, tuple[int, ...]]
 
 
@@ -97,7 +98,7 @@ class TagCache:
         last. An empty query returns every tag.
         """
         data = self.load()
-        query = query.casefold()
+        query = _norm_tag_text(query)
 
         def sorted_by_name(tag_ids: Iterable[int]) -> list[int]:
             return sorted(tag_ids, key=lambda tag_id: data.names[tag_id])
@@ -107,7 +108,7 @@ class TagCache:
 
         # TODO: Look into ignoring spaces and punctuation, possibly with an option to override that
         display_names = {
-            tag_id: _display_name(data, tag.name, tag.disambiguation_id).casefold()
+            tag_id: _norm_tag_text(_display_name(data, tag.name, tag.disambiguation_id))
             for tag_id, tag in data.tags.items()
             if tag.disambiguation_id is not None
         }
@@ -117,15 +118,13 @@ class TagCache:
         descendants = _with_descendants(data, matches) - matches
         # TODO: Rank with tunable weights for things like exact matches, aliases, parents, etc.
         ranked = sorted_by_name(matches) + sorted_by_name(descendants)
-        if not query.strip():
-            return ranked
 
         starting_with_query = [
             tag_id
             for tag_id in ranked
             if display_names.get(tag_id, data.names[tag_id]).startswith(query)
         ]
-        starting_with_query.sort(key=lambda tag_id: len(data.tags[tag_id].name))
+        starting_with_query.sort(key=lambda tag_id: len(data.names[tag_id]))
         starting_ids = set(starting_with_query)
         return starting_with_query + [tag_id for tag_id in ranked if tag_id not in starting_ids]
 
@@ -139,7 +138,7 @@ class TagCache:
         Case-insensitive. Spaces and underscores are interchangeable.
         """
         data = self.load()
-        name = name.casefold().replace(" ", "_")
+        name = _norm_tag_text(name).replace(" ", "_")
         tag_ids = {tag_id for tag_id, text in data.names.items() if text.replace(" ", "_") == name}
         tag_ids.update(
             tag_id
@@ -271,10 +270,12 @@ def _add_tags(data: TagCacheData, tags: dict[int, CachedTag]) -> None:
     data.tags.update(tags)
     children: dict[int, list[int]] = {}
     for tag_id, tag in tags.items():
-        data.names[tag_id] = tag.name.casefold()
-        alias_names = (tag.shorthand, *tag.aliases) if tag.shorthand else tag.aliases
+        data.names[tag_id] = _norm_tag_text(tag.name)
+        alias_names = [
+            text for name in (tag.shorthand or "", *tag.aliases) if (text := _norm_tag_text(name))
+        ]
         if alias_names:
-            data.joined_aliases[tag_id] = _SEPARATOR.join(alias_names).casefold()
+            data.joined_aliases[tag_id] = _SEPARATOR.join(alias_names)
         for parent_id in tag.parent_ids:
             children.setdefault(parent_id, []).append(tag_id)
     for parent_id, child_ids in children.items():
@@ -299,3 +300,12 @@ def _display_name(data: TagCacheData, name: str, disambiguation_id: int | None) 
     if disambiguation_tag is None:
         return "<NO DISAM TAG>"
     return f"{name} ({disambiguation_tag.shorthand or disambiguation_tag.name})"
+
+
+def _norm_tag_text(text: str) -> str:
+    """Return tag text as compared in searches (trimmed, casefolded, and NFC-normalized).
+
+    NOTE: NFC is used for tag text (and not NFD, like paths) because those are the characters
+    typed by keyboards.
+    """
+    return norm_str(text.strip().casefold(), case_sensitive=True, form="NFC")

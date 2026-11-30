@@ -120,7 +120,7 @@ class SearchPanel[T](ModalContent):
 
     def on_search_query_submitted(self, query: str) -> None:
         # Focus search field if no query
-        if not query:
+        if not query.strip():
             self.layout().search_field.setFocus()
             window = self.window()
             if isinstance(window, Modal):

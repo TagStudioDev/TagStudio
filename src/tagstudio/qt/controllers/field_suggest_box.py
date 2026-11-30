@@ -95,11 +95,11 @@ class FieldSuggestBox(SuggestBox[BaseFieldTemplate]):
     def _update_hint_icon(self) -> None:
         if self._is_shift_held:
             self.set_hint_icon(self._rm.hint_field_create)
-        elif self.layout().search_field.text() and len(self._search_results) > 0:
+        elif self._has_query() and len(self._search_results) > 0:
             self.set_hint_icon(self._rm.hint_field_add)
         elif self._is_query_invalid():
             self.set_hint_icon(self._rm.hint_field_issue)
-        elif self.layout().search_field.text():
+        elif self._has_query():
             self.set_hint_icon(self._rm.hint_field_create)
         else:
             self.set_hint_icon(None)

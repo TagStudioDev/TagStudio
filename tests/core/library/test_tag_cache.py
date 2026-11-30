@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: MIT
 
 
+import unicodedata
+
 from pytest import MonkeyPatch
 
 from tagstudio.core.constants import TAG_ARCHIVED
@@ -19,19 +21,21 @@ def found_names(library: Library, query: str) -> list[str]:
     return [tag.name for tag in found_tags(library, query)]
 
 
-def cached_tags(name: str) -> dict[int, CachedTag]:
-    tag = CachedTag(
-        id=1,
-        name=name,
-        shorthand=None,
-        aliases=(),
-        color=None,
-        disambiguation_id=None,
-        is_category=False,
-        parent_ids=(),
-        exclusion_ids=(),
-    )
-    return {1: tag}
+def cached_tags(*names: str) -> dict[int, CachedTag]:
+    return {
+        tag_id: CachedTag(
+            id=tag_id,
+            name=name,
+            shorthand=None,
+            aliases=(),
+            color=None,
+            disambiguation_id=None,
+            is_category=False,
+            parent_ids=(),
+            exclusion_ids=(),
+        )
+        for tag_id, name in enumerate(names, start=1)
+    }
 
 
 def test_tag_search_lists_names_starting_with_the_query_first_shortest_first(library: Library):
@@ -40,6 +44,25 @@ def test_tag_search_lists_names_starting_with_the_query_first_shortest_first(lib
     assert library.add_tag(Tag(name="Cat"))
 
     assert found_names(library, "cat") == ["Cat", "Cattle", "Bobcat"]
+
+
+def test_tag_search_ignores_leading_spaces_in_stored_names(monkeypatch: MonkeyPatch):
+    """Tag names must ignore leading spaces when ranking in searches."""
+    tags = cached_tags("  Cat", "Cats", "Bobcat", " Zzzcat")
+    cache = TagCache(None)
+    monkeypatch.setattr(cache, "_read_cached_tags", lambda tag_ids: tags)
+
+    assert [tags[tag_id].name for tag_id in cache.search("cat")] == [
+        "  Cat",
+        "Cats",
+        "Bobcat",
+        " Zzzcat",
+    ]
+
+
+def test_tag_search_ignores_spaces_around_the_query(library: Library):
+    assert found_names(library, " bar ") == ["bar", "subbar"]
+    assert library.search_tags("  ") == library.search_tags("")
 
 
 def test_tag_search_lists_descendants_after_matches(library: Library):
@@ -54,6 +77,13 @@ def test_tag_search_casefolds_sharp_s(library: Library):
     assert library.add_tag(Tag(name="Straße"))
 
     assert found_names(library, "strasse") == ["Straße"]
+
+
+def test_tag_search_matches_nfd_names_with_nfc_queries(library: Library):
+    name = unicodedata.normalize("NFD", "Café")
+    assert library.add_tag(Tag(name=name))
+
+    assert found_names(library, unicodedata.normalize("NFC", "café")) == [name]
 
 
 def test_tag_search_matches_shorthands(library: Library):
@@ -108,6 +138,39 @@ def test_tag_ids_by_name_match_names_mixing_spaces_and_underscores(library: Libr
     assert tag
 
     assert library.get_tag_ids_by_name("foo_bar_baz") == {tag.id}
+
+
+def test_tag_ids_by_name_ignore_spaces_around_the_name(library: Library):
+    assert library.get_tag_ids_by_name(" bar ") == {2000}
+
+
+def test_tag_ids_by_name_ignore_spaces_around_stored_names(monkeypatch: MonkeyPatch):
+    tags = cached_tags(" Anatomy ")
+    cache = TagCache(None)
+    monkeypatch.setattr(cache, "_read_cached_tags", lambda tag_ids: tags)
+
+    assert cache.tag_ids_by_name("anatomy") == {1}
+
+
+def test_tag_ids_by_name_ignore_spaces_around_stored_shorthands_and_aliases(
+    monkeypatch: MonkeyPatch,
+):
+    tag = CachedTag(
+        id=1,
+        name="Anatomy",
+        shorthand=" Ana ",
+        aliases=(" Body ",),
+        color=None,
+        disambiguation_id=None,
+        is_category=False,
+        parent_ids=(),
+        exclusion_ids=(),
+    )
+    cache = TagCache(None)
+    monkeypatch.setattr(cache, "_read_cached_tags", lambda tag_ids: {tag.id: tag})
+
+    assert cache.tag_ids_by_name("ana") == {tag.id}
+    assert cache.tag_ids_by_name("body") == {tag.id}
 
 
 def test_tag_search_matches_aliases(library: Library):

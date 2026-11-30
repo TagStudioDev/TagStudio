@@ -1624,6 +1624,9 @@ class Library:
         aliases: Iterable[TagAlias] | None = None,
         exclusion_ids: list[int] | set[int] | None = None,
     ) -> Tag | None:
+        tag.name = tag.name.strip()
+        if tag.shorthand is not None:
+            tag.shorthand = tag.shorthand.strip()
         with Session(self.engine, expire_on_commit=False) as session:
             try:
                 session.add(tag)

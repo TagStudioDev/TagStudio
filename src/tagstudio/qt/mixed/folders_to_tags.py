@@ -47,7 +47,8 @@ class BranchData:
 def add_folders_to_tree(library: Library, tree: BranchData, items: tuple[str, ...]) -> BranchData:
     branch = tree
     parent_tag = None
-    for folder in items:
+    for item in items:
+        folder = item.strip()
         if folder not in branch.dirs:
             new_tag = Tag(name=folder, parent_tags=({parent_tag} if parent_tag else None))
             library.add_tag(new_tag)
@@ -65,9 +66,10 @@ def folders_to_tags(library: Library, entry_state: EntryState):
     def add_tag_to_tree(items: list[Tag]):
         branch = tree
         for tag in items:
-            if tag.name not in branch.dirs:
-                branch.dirs[tag.name] = BranchData()
-            branch = branch.dirs[tag.name]
+            name = tag.name.strip()
+            if name not in branch.dirs:
+                branch.dirs[name] = BranchData()
+            branch = branch.dirs[name]
 
     for tag in library.tags:
         reversed_tag = reverse_tag(library, tag, None)
@@ -108,13 +110,15 @@ def generate_preview_data(library: Library) -> BranchData:
     def add_tag_to_tree(items: list[Tag]):
         branch = tree
         for tag in items:
-            if tag.name not in branch.dirs:
-                branch.dirs[tag.name] = BranchData(tag=tag)
-            branch = branch.dirs[tag.name]
+            name = tag.name.strip()
+            if name not in branch.dirs:
+                branch.dirs[name] = BranchData(tag=tag)
+            branch = branch.dirs[name]
 
     def _add_folders_to_tree(items: Sequence[str]) -> BranchData:
         branch = tree
-        for folder in items:
+        for item in items:
+            folder = item.strip()
             if folder not in branch.dirs:
                 new_tag = Tag(name=folder)
                 branch.dirs[folder] = BranchData(tag=new_tag)

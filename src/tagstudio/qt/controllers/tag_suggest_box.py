@@ -134,7 +134,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
             self.set_hint_icon(self._rm.hint_tag_add)
         elif self._is_query_invalid():
             self.set_hint_icon(self._rm.hint_tag_issue)
-        elif self.layout().search_field.text():
+        elif self._has_query():
             self.set_hint_icon(self._rm.hint_tag_create)
         else:
             self.set_hint_icon(None)

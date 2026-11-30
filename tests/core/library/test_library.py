@@ -195,6 +195,17 @@ def test_add_tag_adds_nothing_on_failure(library: Library):
     assert "Cat" not in {tag.name for tag in library.tags}
 
 
+def test_add_tag_trims_name_shorthand_and_aliases(library: Library):
+    tag = unwrap(
+        library.add_tag(Tag(name=" Anatomy ", shorthand=" Ana "), aliases={TagAlias(name=" Body ")})
+    )
+
+    saved = unwrap(library.get_tag(tag.id))
+    assert saved.name == "Anatomy"
+    assert saved.shorthand == "Ana"
+    assert saved.alias_strings == ["Body"]
+
+
 def test_tag_self_parent(library: Library, generate_tag: Callable[..., Tag]):
     # tag already exists
     assert library.add_tag(generate_tag("foo", id=1000)) is None

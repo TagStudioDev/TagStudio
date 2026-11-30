@@ -214,8 +214,8 @@ class SuggestBox[T](QWidget):
 
     def _on_search_query_submitted(self, query: str, always_create: bool = False) -> None:
         # Focus search field if no query
-        if not query:
-            self.done.emit(query)
+        if not query.strip():
+            self.done.emit("")
             return
         elif not self.isHidden():
             self.layout().search_field.setFocus()
@@ -251,13 +251,17 @@ class SuggestBox[T](QWidget):
             and _item_id(self._search_results[self._selection_index]) in self.added
         )
 
+    def _has_query(self) -> bool:
+        """Return whether the search field has text other than whitespace."""
+        return bool(self.layout().search_field.text().strip())
+
     def _is_query_invalid(self) -> bool:
         """If the query is invalid, for example if "Item Creation on Enter" is toggled off."""
         return bool(
             self._app_settings.dont_create_items_on_enter
             and not self._is_shift_held
             and not self._search_results
-            and self.layout().search_field.text()
+            and self._has_query()
         )
 
     def _update_hint_icon(self) -> None:
@@ -331,7 +335,7 @@ class SuggestBox[T](QWidget):
     def _editing_finished_callback(self) -> None:
         # Only trigger when the search field is clicked off of and there's no query.
         # NOTE: The search field is already cleared by this point when pressing enter.
-        if self.layout().search_field.text() == "" and not self.layout().search_field.hasFocus():
+        if not self._has_query() and not self.layout().search_field.hasFocus():
             self.done.emit("")
 
     def _create_item_from_modal(self, edit_item_panel: ModalContent) -> None:  # pyright: ignore[reportUnusedParameter]
