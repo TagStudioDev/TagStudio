@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-import re
 from typing import TYPE_CHECKING, override
 
 import structlog
 from sqlalchemy import ColumnElement, and_, distinct, false, func, literal, or_, select
 from sqlalchemy.sql.operators import ilike_op
 
+from tagstudio.core.library.alchemy.db import PathType
 from tagstudio.core.library.alchemy.fields import DatetimeField, TextField
 from tagstudio.core.library.alchemy.joins import TagEntry
 from tagstudio.core.library.alchemy.models import Entry
@@ -83,10 +83,8 @@ class SQLBoolExpressionBuilder(BaseVisitor[ColumnElement[bool]]):
                 logger.info("ConstraintType.Path", ilike=False, glob=True)
                 return Entry.path.op("GLOB")(node.value)
             else:
-                logger.info(
-                    "ConstraintType.Path", ilike=False, glob=False, re=re.escape(node.value)
-                )
-                return Entry.path.regexp_match(re.escape(node.value))
+                logger.info("ConstraintType.Path", ilike=False, glob=False)
+                return func.instr(Entry.path, literal(node.value, PathType)) > 0
         elif node.type == ConstraintType.MediaType:
             key = (
                 MediaTypes.get_group_key_from_name(

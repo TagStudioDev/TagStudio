@@ -554,6 +554,13 @@ def test_path_search_like(library: Library):
     assert len(results.ids) == 0
 
 
+def test_path_search_like_with_space_and_dot(library: Library):
+    library.add_entries([Entry(path=Path("Well/Big Show.jpg"), fields=[])])
+    results = library.search_library(BrowsingState.from_path("Big Show.jpg"), page_size=500)
+    assert results.total_count == 1
+    assert len(results.ids) == 1
+
+
 def test_path_search_default_with_sep(library: Library):
     results = library.search_library(BrowsingState.from_path("one/two"), page_size=500)
     assert results.total_count == 1
