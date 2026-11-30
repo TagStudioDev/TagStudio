@@ -461,6 +461,7 @@
     "tag.placeholder": "Tag",
     "tag.properties": "Properties",
     "tag.remove": "Delete Tag",
+    "tag.remove_from_entry": "Remove From Entry",
     "tag.search_for_tag": "Search for Tag",
     "tag.shorthand": "Shorthand",
     "tag.tag_name_required": "Tag Name (Required)",

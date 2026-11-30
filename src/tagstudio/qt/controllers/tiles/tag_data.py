@@ -66,6 +66,7 @@ class TagData(TileData):
                 has_pin=True,
                 has_delete=True,
                 search_label=Translations["tag.search_for_tag"],
+                remove_label=Translations["tag.remove_from_entry"],
                 is_tag=True,
             )
             capsule.set_text(self._lib.tag_display_name(tag))

@@ -52,6 +52,7 @@ class Capsule(QWidget):
         has_pin: bool = False,
         has_delete: bool = False,
         search_label: str | None = None,
+        remove_label: str | None = None,
         is_tag: bool = False,
         is_stretched: bool = False,
         is_dashed: bool = False,
@@ -99,6 +100,11 @@ class Capsule(QWidget):
             self._pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
             self._pin_action.setIconVisibleInMenu(True)
             self.layout().button.addAction(self._pin_action)
+        if remove_label:
+            self._add_separator()
+            remove_action = self._add_action(remove_label, self.on_remove)
+            remove_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
+            remove_action.setIconVisibleInMenu(True)
         self._delete_action: QAction | None = None
         if has_delete:
             self._add_separator()
