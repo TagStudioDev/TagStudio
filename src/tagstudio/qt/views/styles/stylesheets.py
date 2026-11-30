@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
+import math
 import platform
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor, QGuiApplication
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication
 
 from tagstudio.core.library.alchemy.enums import TagColorEnum
 from tagstudio.core.library.alchemy.models import TagColorGroup
@@ -38,6 +39,8 @@ MED_HEIGHT = 30  # Height for medium-sized widgets (all line edits, some buttons
 CHECKBOX_SIZE = 20  # Checkboxes and radio buttons
 FLAT_ICON_SIZE = 24  # Icons on flat icon-only buttons, like the mode rail's
 CAPSULE_HEIGHT = 24
+CAPSULE_FONT_SIZE = 13
+CAPSULE_FONT_WEIGHT = QFont.Weight.DemiBold
 SWATCH_SIZE = 24
 CHEVRON_SIZE = QSize(20, 20)
 
@@ -108,17 +111,23 @@ def capsule_text_style(
 ) -> str:
     """Style used for Capsule text."""
     side_padding = 4 + (3 if is_pill else 0)
+    # Set the font baseline depending on the metrics instead of a constant value
+    font = QFont()
+    font.setPixelSize(CAPSULE_FONT_SIZE)
+    font.setWeight(CAPSULE_FONT_WEIGHT)
+    metrics = QFontMetricsF(font)
+    bottom_padding = math.floor(metrics.ascent() - metrics.descent() - metrics.capHeight())
     return f"""
     QPushButton{{
         background: transparent;
         color: rgba{text_color.toTuple()};
-        font-weight: 600;
+        font-weight: {CAPSULE_FONT_WEIGHT.value};
         border: 2px solid transparent;
         border-radius: {RADIUS}px;
-        font-size: 13px;
+        font-size: {CAPSULE_FONT_SIZE}px;
         padding-right: {side_padding if right_padding is None else right_padding}px;
         padding-left: {side_padding if left_padding is None else left_padding}px;
-        padding-bottom: {2 if platform.system() == "Windows" else 1}px;
+        padding-bottom: {bottom_padding}px;
     }}
     QPushButton::pressed{{
         color: rgba{pressed_text_color.toTuple()};
