@@ -52,16 +52,17 @@ class Palette(metaclass=Singleton):
 
     @staticmethod
     def accent() -> QColor:
-        # NOTE: As of PySide 6.8.0.1, the QPalette.ColorRole.Accent role no longer works on Windows.
+        # NOTE: As of PySide 6.8.0.1, the QPalette.ColorRole.Accent role no longer works on Windows,
+        # and as of PySide 6.11.2 (and earlier to a point) it doesn't work on KDE either.
         # The QPalette.ColorRole.Highlight does for some reason, but is faded on macOS.
 
         if not Palette._palette:
             logger.error("[Style] No QPalette set!")
             return QColor.fromString(get_ui_color(ColorType.PRIMARY, UiColor.BLUE))
         role = (
-            QPalette.ColorRole.Highlight
-            if platform.system() == "Windows"
-            else QPalette.ColorRole.Accent
+            QPalette.ColorRole.Accent
+            if platform.system() == "Darwin"
+            else QPalette.ColorRole.Highlight
         )
 
         color = QPalette.color(Palette._palette, role)
