@@ -2,15 +2,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-import math
 import typing
 
 import structlog
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QSplitter, QVBoxLayout, QWidget
 
-from tagstudio.core.constants import FFMPEG_HELP_URL
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.field_suggest_box import FieldSuggestBox
 from tagstudio.qt.controllers.file_attributes import FileAttributes
@@ -18,15 +15,7 @@ from tagstudio.qt.controllers.preview_thumb import PreviewThumb
 from tagstudio.qt.controllers.return_button import ReturnButton
 from tagstudio.qt.controllers.tag_suggest_box import TagSuggestBox
 from tagstudio.qt.controllers.tiles.tile_list import TileList
-from tagstudio.qt.resource_manager import ResourceManager
-from tagstudio.qt.views.styles.stylesheets import (
-    HALF_PAD,
-    MED_HEIGHT,
-    PAD,
-    RADIUS,
-    WIN_PAD,
-    preview_warning_style,
-)
+from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT, PAD, RADIUS, WIN_PAD
 
 if typing.TYPE_CHECKING:
     from tagstudio.qt.qt_driver import QtDriver
@@ -35,11 +24,10 @@ logger = structlog.get_logger(__name__)
 
 
 class InspectorView(QVBoxLayout):
-    def __init__(self, driver: QtDriver, pixel_ratio: float) -> None:
+    def __init__(self, driver: QtDriver) -> None:
         super().__init__()
         self.setContentsMargins(0, 0, 0, WIN_PAD)
         self.setSpacing(PAD)
-        rm = ResourceManager()
 
         self.field_search_box = FieldSuggestBox(
             driver.lib, driver.app_settings, Translations["home.search_or_create_fields"]
@@ -60,33 +48,6 @@ class InspectorView(QVBoxLayout):
         preview_layout = QVBoxLayout(self.preview_section)
         preview_layout.setContentsMargins(0, 0, 0, 0)
         preview_layout.setSpacing(PAD)
-
-        # Warning Banner (Missing FFmpeg, etc.)
-        self.warning_banner = QWidget()
-        self.warning_banner.setObjectName("ffmpeg_widget")
-        ffmpeg_warning_layout = QHBoxLayout(self.warning_banner)
-        ffmpeg_warning_layout.setContentsMargins(HALF_PAD, HALF_PAD, HALF_PAD, HALF_PAD)
-        self.warning_banner.setStyleSheet(preview_warning_style())
-        ffmpeg_warning_label = QLabel(
-            Translations.format(
-                "preview.missing_module.multimedia",
-                module=f'<a href="{FFMPEG_HELP_URL}">FFmpeg</a>',
-            )
-        )
-        ffmpeg_warning_label.setWordWrap(True)
-        ffmpeg_warning_label.linkActivated.connect(
-            lambda x: QDesktopServices.openUrl(FFMPEG_HELP_URL)
-        )
-        warning_icon = QLabel()
-        warning_icon_pixmap = rm.alert.scaled(
-            math.floor(20 * pixel_ratio), math.floor(20 * pixel_ratio)
-        )
-        warning_icon_pixmap.setDevicePixelRatio(pixel_ratio)
-        warning_icon.setPixmap(warning_icon_pixmap)
-        ffmpeg_warning_layout.addWidget(warning_icon)
-        ffmpeg_warning_layout.addWidget(ffmpeg_warning_label)
-        ffmpeg_warning_layout.setStretch(1, 1)
-        self.warning_banner.hide()
 
         # File Information
         info_section = QWidget()
@@ -123,7 +84,6 @@ class InspectorView(QVBoxLayout):
 
         # Finalize Layout
         preview_layout.addWidget(self.preview_thumb)
-        info_layout.addWidget(self.warning_banner)
         info_layout.addWidget(self.file_attrs)
         info_layout.addWidget(self.containers, stretch=1)
         info_layout.addStretch()

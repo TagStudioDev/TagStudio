@@ -114,16 +114,9 @@ class AboutModalView(QVBoxLayout):
         self.optional_modules_layout.setSpacing(4)
         self.optional_modules_layout.setLabelAlignment(Qt.AlignmentFlag.AlignRight)
 
-        self.ffmpeg_path_content = ClickableLabel()
-        self.ffprobe_path_content = ClickableLabel()
         self.ripgrep_path_content = ClickableLabel()
-        # NOTE: Don't localize these module names
-        for title, content in (
-            ("FFmpeg", self.ffmpeg_path_content),
-            ("FFprobe", self.ffprobe_path_content),
-            ("ripgrep", self.ripgrep_path_content),
-        ):
-            self.optional_modules_layout.addRow(QLabel(title), content)
+        # NOTE: Don't localize this module name
+        self.optional_modules_layout.addRow(QLabel("ripgrep"), self.ripgrep_path_content)
 
         self.parent_optional_modules_layout.addWidget(self.optional_modules_label)
         self.parent_optional_modules_layout.addWidget(self.optional_modules_widget)
@@ -157,8 +150,6 @@ class AboutModalView(QVBoxLayout):
             self.version_content,
             self.db_version_content,
             self.config_path_content,
-            self.ffmpeg_path_content,
-            self.ffprobe_path_content,
             self.ripgrep_path_content,
         ):
             label.setStyleSheet(form_content_style(boxed_text_background_color()))

@@ -9,7 +9,6 @@ from typing import override
 from PySide6.QtCore import QEvent, Qt
 
 from tagstudio.core.constants import VERSION
-from tagstudio.core.utils.ffmpeg_status import FfmpegStatus, FfprobeStatus
 from tagstudio.core.utils.ripgrep_status import RipgrepStatus
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
@@ -30,7 +29,6 @@ class AboutModal(ModalContent):
         self.setLayout(AboutModalView())
         view = self.layout()
 
-        red = get_ui_color(ColorType.PRIMARY, UiColor.RED)
         green = get_ui_color(ColorType.PRIMARY, UiColor.GREEN)
         amber = get_ui_color(ColorType.PRIMARY, UiColor.AMBER)
 
@@ -52,8 +50,6 @@ class AboutModal(ModalContent):
         missing = Translations["generic.missing"]
         found = Translations["about.module.found"]
         for content, version, location, missing_color in (
-            (view.ffmpeg_path_content, FfmpegStatus.version(), FfmpegStatus.which(), red),
-            (view.ffprobe_path_content, FfprobeStatus.version(), FfprobeStatus.which(), red),
             (view.ripgrep_path_content, RipgrepStatus.version(), RipgrepStatus.which(), amber),
         ):
             status = f'<span style="color:{missing_color}">{missing}</span>'

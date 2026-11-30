@@ -15,8 +15,8 @@ readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "audioop-lts~=0.2.2",
+    "av~=19.0",
     "chardet~=5.2",
-    "ffmpeg-python~=0.2",
     "humanfriendly==10.*",
     "mutagen~=1.47",
     "numpy~=2.2",

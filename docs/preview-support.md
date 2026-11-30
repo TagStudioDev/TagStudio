@@ -47,36 +47,36 @@ Images will generate thumbnails the first time they are viewed or since the last
 
 ### :material-movie-open: Videos
 
-Video thumbnails will default to the closest viable frame from the middle of the video. Both thumbnail generation and video playback in the Inspector requires [FFmpeg](install.md#optional-dependencies) installed on your system.
+Video thumbnails will default to the closest viable frame from the middle of the video.
 
-| Filetype              | Extensions              | Dependencies |
-| --------------------- | ----------------------- | :----------: |
-| 3GP                   | `.3gp`                  |    FFmpeg    |
-| AVI                   | `.avi`                  |    FFmpeg    |
-| AVIF                  | `.avif`                 |    FFmpeg    |
-| FLV                   | `.flv`                  |    FFmpeg    |
-| HEVC                  | `.hevc`                 |    FFmpeg    |
-| Matroska              | `.mkv`                  |    FFmpeg    |
-| MP4                   | `.mp4` , `.m4p`         |    FFmpeg    |
-| MPEG Transport Stream | `.ts`                   |    FFmpeg    |
-| QuickTime             | `.mov`, `.movie`, `.qt` |    FFmpeg    |
-| WebM                  | `.webm`                 |    FFmpeg    |
-| WMV                   | `.wmv`                  |    FFmpeg    |
+| Filetype              | Extensions              |
+| --------------------- | ----------------------- |
+| 3GP                   | `.3gp`                  |
+| AVI                   | `.avi`                  |
+| AVIF                  | `.avif`                 |
+| FLV                   | `.flv`                  |
+| HEVC                  | `.hevc`                 |
+| Matroska              | `.mkv`                  |
+| MP4                   | `.mp4` , `.m4p`         |
+| MPEG Transport Stream | `.ts`                   |
+| QuickTime             | `.mov`, `.movie`, `.qt` |
+| WebM                  | `.webm`                 |
+| WMV                   | `.wmv`                  |
 
 ### :material-sine-wave: Audio
 
-Audio thumbnails will default to embedded cover art (if any) and fallback to generated waveform thumbnails. Audio file playback is supported in the Inspector if you have [FFmpeg](install.md#optional-dependencies) installed on your system. Audio waveforms are currently not cached.
+Audio thumbnails will default to embedded cover art (if any) and fallback to generated waveform thumbnails. Audio file playback is supported in the Inspector.
 
-| Filetype            | Extensions               | Dependencies |
-| ------------------- | ------------------------ | :----------: |
-| AAC                 | `.aac`, `.m4a`           |    FFmpeg    |
-| AIFF                | `.aiff`, `.aif`, `.aifc` |    FFmpeg    |
-| Apple Lossless[^2]  | `.alac`, `.aac`          |    FFmpeg    |
-| FLAC                | `.flac`                  |    FFmpeg    |
-| MP3                 | `.mp3`                   |    FFmpeg    |
-| Ogg                 | `.ogg`                   |    FFmpeg    |
-| WAVE                | `.wav`, `.wave`          |    FFmpeg    |
-| Windows Media Audio | `.wma`                   |    FFmpeg    |
+| Filetype            | Extensions               |
+| ------------------- | ------------------------ |
+| AAC                 | `.aac`, `.m4a`           |
+| AIFF                | `.aiff`, `.aif`, `.aifc` |
+| Apple Lossless[^2]  | `.alac`, `.aac`          |
+| FLAC                | `.flac`                  |
+| MP3                 | `.mp3`                   |
+| Ogg                 | `.ogg`                   |
+| WAVE                | `.wav`, `.wave`          |
+| Windows Media Audio | `.wma`                   |
 
 ### :material-file-chart: Documents
 

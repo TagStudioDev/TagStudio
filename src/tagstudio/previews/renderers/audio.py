@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: MIT
 
 
-import subprocess
 from io import BytesIO
 from pathlib import Path
 from typing import override
 
 import numpy as np
 import structlog
+from av.filter import Graph
 from mutagen import flac, id3, mp4
 from mutagen._util import MutagenError
 from PIL import ImageDraw
@@ -17,9 +17,6 @@ from PIL.Image import new as new_image
 from PIL.Image import open as open_image
 
 from tagstudio.core.media_types import MediaTypes
-from tagstudio.core.utils.ffmpeg_status import FfmpegStatus
-from tagstudio.core.utils.silent_subprocess import silent_run
-from tagstudio.core.utils.types import unwrap
 from tagstudio.previews.base_preview import RENDER, BasePreview
 from tagstudio.previews.effects import apply_overlay_color
 from tagstudio.previews.enums import Theme
@@ -133,13 +130,27 @@ class AudioPreview(BasePreview):
 
         try:
             bar_count: int = 32 if is_small else 64
-            command = [unwrap(FfmpegStatus.which()), "-nostdin", "-v", "error", "-i", str(filepath)]
-            command += ["-vn", "-ac", "1", "-ar", str(_WAVEFORM_SAMPLE_RATE), "-f", "s16le", "-"]
-            ffmpeg = silent_run(
-                command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, close_fds=False
-            )
-            ffmpeg.check_returncode()
-            data = np.frombuffer(buffer=ffmpeg.stdout, dtype="<i2")
+            # Build an FFmpeg filter graph to process the audio data for waveform rendering
+            graph = Graph()
+            graph.link_nodes(
+                graph.add("amovie", filename=str(filepath)),  # Audio stream
+                graph.add(
+                    "aformat",
+                    sample_fmts="s16",  # 16-bit samples
+                    channel_layouts="mono",
+                    sample_rates=str(_WAVEFORM_SAMPLE_RATE),
+                ),
+                # Only pull a frame every x samples to stop the threads from hogging the GIL
+                graph.add("asetnsamples", nb_out_samples=str(_WAVEFORM_SAMPLE_RATE), pad="0"),
+                graph.add("abuffersink"),
+            ).configure()
+            frame_samples: list[np.ndarray] = []
+            while True:
+                try:
+                    frame_samples.append(graph.pull().to_ndarray()[0])
+                except EOFError:
+                    break
+            data = np.concatenate(frame_samples)
             # Bars are twice as wide as the gaps between them, with double gaps at the edges
             bar_margin: float = size_scaled / (bar_count * 3 + 3)
             line_width: float = bar_margin * 2

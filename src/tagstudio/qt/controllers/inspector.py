@@ -23,7 +23,6 @@ from tagstudio.core.library.alchemy.fields import (
     TextField,
     TextFieldTemplate,
 )
-from tagstudio.core.utils.ffmpeg_status import FfmpegStatus, FfprobeStatus
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations, field_type_name
 from tagstudio.qt.app_state import AppState
@@ -78,7 +77,7 @@ class Inspector(QWidget):
             self,
         )
 
-        self.setLayout(InspectorView(driver=driver, pixel_ratio=self.devicePixelRatio()))
+        self.setLayout(InspectorView(driver=driver))
         self._preview_animation = SizeAnimation(self.layout().preview_section)
         self._file_info_animation = SizeAnimation(self.layout().file_attrs)
         self._tags_fields_animation = SizeAnimation(self.layout().containers)
@@ -100,7 +99,6 @@ class Inspector(QWidget):
 
         # Previews
         self.layout().preview_thumb.stats_updated.connect(self._thumb_stats_updated_callback)
-        self.layout().preview_thumb.check_ffmpeg.connect(self._toggle_ffmpeg_warning)
         self.layout().preview_thumb.aspect_ratio_changed.connect(self._fit_preview_height)
         self.layout().preview_splitter.splitterMoved.connect(self._on_preview_splitter_moved)
 
@@ -252,13 +250,6 @@ class Inspector(QWidget):
 
     def _add_tag_to_selected(self, tag_id: int) -> None:
         self.layout().containers.add_tags_to_selected(tag_id)
-
-    def _toggle_ffmpeg_warning(self, enable_warning: bool = True) -> None:
-        if enable_warning and (not FfmpegStatus.which() or not FfprobeStatus.which()):
-            self.layout().warning_banner.show()
-            return
-
-        self.layout().warning_banner.hide()
 
     def update_from_selection(self, update_preview: bool = True) -> None:
         """Update the panel widgets with the selected entries' newest data from the Library.

@@ -4,23 +4,32 @@
 
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import NamedTuple
 
-import ffmpeg
+import av
 import structlog
+from av.error import FFmpegError
+from av.stream import Disposition
 from PIL import Image, ImageSequence
 
 from tagstudio.core.media_types import MediaTypes
 from tagstudio.core.query_lang.file_groups import SEARCH
 from tagstudio.core.utils.normalization import path_on_disk
 from tagstudio.core.utils.stat import get_date_modified
-from tagstudio.previews.vendored.probe import probe
 
 logger = structlog.get_logger(__name__)
 
 
-def probe_file(filepath: Path) -> dict[str, Any] | None:
-    """Return ffprobe's output for a file, or `None` if it can't be probed.
+class ProbeResult(NamedTuple):
+    """A media file's duration in seconds and its readable streams."""
+
+    duration: float | None
+    has_video_stream: bool
+    has_audio_stream: bool
+
+
+def probe_file(filepath: Path) -> ProbeResult | None:
+    """Return a file's duration and readable streams, or `None` if it can't be probed.
 
     Results are cached by path and date modified timestamp.
     """
@@ -34,39 +43,43 @@ def probe_file(filepath: Path) -> dict[str, Any] | None:
 
 
 @lru_cache(maxsize=256)
-def _cached_probe(filepath: Path, _mod_time: float) -> dict[str, Any] | None:
+def _cached_probe(filepath: Path, _mod_time: float) -> ProbeResult | None:
     try:
-        return probe(filepath, timeout=10)
-    except ffmpeg.Error:
+        with av.open(str(filepath), timeout=10) as container:
+            duration = None if container.duration is None else container.duration / av.time_base
+            # NOTE: Streams without a codec context have no decoder
+            videos = [s for s in container.streams.video if s.codec_context is not None]
+            audios = [s for s in container.streams.audio if s.codec_context is not None]
+            if any(s.codec_context.codec_tag in ["drma", "drms", "drmi"] for s in videos + audios):
+                return ProbeResult(duration, has_video_stream=False, has_audio_stream=False)
+            return ProbeResult(
+                duration,
+                has_video_stream=any(not s.disposition & Disposition.attached_pic for s in videos),
+                has_audio_stream=bool(audios),
+            )
+    except FFmpegError:
         return None
 
 
-def _readable_streams(filepath: Path) -> list[dict[str, Any]]:
-    """Return a file's streams, or an empty list if it can't be probed or is DRM-protected."""
-    filepath = path_on_disk(filepath)
-    streams: list[dict[str, Any]] = (probe_file(filepath) or {}).get("streams", [])
-    if any(stream.get("codec_tag_string") in ["drma", "drms", "drmi"] for stream in streams):
-        return []
-    return streams
-
-
-def get_video_stream(filepath: Path) -> dict[str, Any] | None:
-    """Return a file's first readable video stream, skipping embedded cover art."""
-    filepath = path_on_disk(filepath)
-    return next(
-        (
-            stream
-            for stream in _readable_streams(filepath)
-            if stream.get("codec_type") == "video"
-            and not stream.get("disposition", {}).get("attached_pic")
-        ),
-        None,
-    )
+def get_video_size(filepath: Path) -> tuple[int, int] | None:
+    """Return a readable video's width and height."""
+    if not is_readable_video(filepath):
+        return None
+    try:
+        with av.open(str(path_on_disk(filepath)), timeout=10) as container:
+            frame = next(container.decode(video=0), None)
+    except FFmpegError:
+        return None
+    if frame is None:
+        return None
+    is_sideways = frame.rotation % 180 != 0
+    return (frame.height, frame.width) if is_sideways else (frame.width, frame.height)
 
 
 def has_audio_stream(filepath: Path) -> bool:
     """Return whether a file has a readable audio stream."""
-    return any(stream.get("codec_type") == "audio" for stream in _readable_streams(filepath))
+    probe = probe_file(filepath)
+    return probe is not None and probe.has_audio_stream
 
 
 def is_readable_video(filepath: Path | str) -> bool:
@@ -78,7 +91,8 @@ def is_readable_video(filepath: Path | str) -> bool:
     Args:
         filepath (Path | str): The filepath of the video to check.
     """
-    return get_video_stream(Path(filepath)) is not None
+    probe = probe_file(Path(filepath))
+    return probe is not None and probe.has_video_stream
 
 
 def _is_audio_or_video(ext: str) -> bool:
@@ -119,8 +133,8 @@ def _cached_duration(filepath: Path, _mod_time: float) -> float | None:
     ext = filepath.suffix.lower()
     try:
         if _is_audio_or_video(ext):
-            format_info = (probe_file(filepath) or {}).get("format", {})
-            return float(format_info["duration"]) if "duration" in format_info else None
+            probe = probe_file(filepath)
+            return probe.duration if probe else None
         if MediaTypes.contains("image.animated", ext, SEARCH):
             with Image.open(filepath) as image:
                 if getattr(image, "is_animated", False):

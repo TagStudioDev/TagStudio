@@ -51,7 +51,6 @@ from tagstudio.core.library.alchemy.models import Entry
 from tagstudio.core.library.ignore import Ignore
 from tagstudio.core.library.library_settings import ShowLabelOption
 from tagstudio.core.library.sync import LibrarySyncEngine
-from tagstudio.core.utils.ffmpeg_status import FfmpegStatus, FfprobeStatus
 from tagstudio.core.utils.module_status import ModuleStatus
 from tagstudio.core.utils.ripgrep_status import RipgrepStatus
 from tagstudio.core.utils.types import unwrap
@@ -1338,8 +1337,6 @@ class QtDriver(BaseDriver, QObject):
     def log_optional_modules(self) -> None:
         """Logs the status of optional modules."""
         status_classes: list[tuple[str, type[ModuleStatus]]] = [
-            ("FFmpeg", FfmpegStatus),
-            ("FFprobe", FfprobeStatus),
             ("ripgrep", RipgrepStatus),
         ]
 

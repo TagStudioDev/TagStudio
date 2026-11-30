@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: MIT
 
 {
-  ffmpeg-headless,
   lib,
   pipewire,
   python3Packages,
@@ -46,8 +45,8 @@ python3Packages.buildPythonApplication {
   dependencies =
     with python3Packages;
     [
+      av
       chardet_5
-      ffmpeg-python
       humanfriendly
       mutagen
       numpy
@@ -88,10 +87,7 @@ python3Packages.buildPythonApplication {
     "--suffix"
     "PATH"
     ":"
-    (lib.makeBinPath [
-      ffmpeg-headless
-      ripgrep
-    ])
+    (lib.makeBinPath [ ripgrep ])
   ]
   ++ lib.optionals stdenv.hostPlatform.isLinux [
     "--suffix"

@@ -151,7 +151,7 @@ For detailed instructions, installation help, and instructions for developing fo
 
 ### Third-Party Dependencies
 
-For video thumbnails and playback, you'll also need [FFmpeg](https://ffmpeg.org/download.html) installed on your system. If you encounter any issues with this, please reference our [FFmpeg Help](/docs/help/ffmpeg.md) guide. For faster library scanning and refreshing, it's also recommended you install [ripgrep](https://github.com/BurntSushi/ripgrep).
+For faster library scanning and refreshing, it's recommended you install [ripgrep](https://github.com/BurntSushi/ripgrep).
 
 <!-- prettier-ignore -->
 > [!CAUTION]

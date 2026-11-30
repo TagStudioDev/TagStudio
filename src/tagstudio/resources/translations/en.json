@@ -342,7 +342,6 @@
     "panel.toggle": "Toggle Panel",
     "preview.ignored": "Ignored",
     "preview.missing_module.jxl": "{module} is required for JPEG XL previews",
-    "preview.missing_module.multimedia": "{module} is required for multimedia playback",
     "preview.multiple_selection": "<b>{count}</b> Items Selected",
     "preview.no_selection": "No Items Selected",
     "preview.unlinked": "Unlinked",

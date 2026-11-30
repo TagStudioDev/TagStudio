@@ -28,7 +28,7 @@ from tagstudio.core.utils.normalization import path_on_disk
 from tagstudio.core.utils.types import unwrap
 from tagstudio.previews.media_probe import (
     get_duration,
-    get_video_stream,
+    get_video_size,
     has_audio_stream,
     is_readable_video,
 )
@@ -63,7 +63,6 @@ class PreviewThumb(QWidget):
 
     _animation_loaded = Signal(Path, object)
     _video_probed = Signal(Path, object, object)
-    check_ffmpeg = Signal(bool)
     aspect_ratio_changed = Signal()
     stats_updated = Signal(Path, FileAttributeData)
 
@@ -298,11 +297,9 @@ class PreviewThumb(QWidget):
             view.media_player.show()
             view.setCurrentWidget(view.media_player_page)
             view.media_player_page.raise_()
-            self.check_ffmpeg.emit(True)  # noqa: FBT003
         else:
             view.media_player.stop()
             view.media_player.hide()
-            self.check_ffmpeg.emit(False)  # noqa: FBT003
 
         if preview in [_PreviewType.IMAGE, _PreviewType.AUDIO]:
             view.button_wrapper.show()
@@ -593,14 +590,9 @@ class PreviewThumb(QWidget):
     def _get_video_stats(self, filepath: Path) -> FileAttributeData:
         """Get a video's dimensions and duration."""
         stats = self._get_duration_stats(filepath)
-        video = get_video_stream(filepath)
-        if video and video.get("width") and video.get("height"):
-            rotation = int(video.get("tags", {}).get("rotate", 0))
-            for side_data in video.get("side_data_list", []):
-                rotation = int(side_data.get("rotation", rotation))
-            is_sideways = rotation % 180 != 0
-            stats.width = video["height"] if is_sideways else video["width"]
-            stats.height = video["width"] if is_sideways else video["height"]
+        size = get_video_size(filepath)
+        if size:
+            stats.width, stats.height = size
         return stats
 
     def display_file(self, filepath: Path, date_modified: float | None = None) -> None:

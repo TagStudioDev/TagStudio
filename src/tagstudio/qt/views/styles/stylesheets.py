@@ -196,15 +196,6 @@ def inset_container_style(object_name: str = "") -> str:
     """
 
 
-def preview_warning_style() -> str:
-    return f"""
-    QWidget#ffmpeg_widget {{
-        background: {get_ui_color(ColorType.DARK_ACCENT, UiColor.RED)};
-        border-radius: {RADIUS}px;
-        }}
-    """
-
-
 def info_popover_text_style() -> str:
     """Style used for headers inside info popovers, given as a CSS `<style>` tag.
 
