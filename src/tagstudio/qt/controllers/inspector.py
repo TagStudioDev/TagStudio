@@ -12,7 +12,7 @@ from warnings import catch_warnings
 import structlog
 from PySide6 import QtCore
 from PySide6.QtCore import QSize, Signal
-from PySide6.QtGui import QResizeEvent, QShortcut
+from PySide6.QtGui import QHideEvent, QResizeEvent, QShortcut
 from PySide6.QtWidgets import QSplitter, QWidget
 
 from tagstudio.core.library.alchemy.fields import (
@@ -436,6 +436,12 @@ class Inspector(QWidget):
         if self._preview_outdated and self.width() > 0:
             self._preview_outdated = False
             self.update_from_selection()
+
+    @override
+    def hideEvent(self, event: QHideEvent) -> None:
+        if not event.spontaneous():
+            self._set_item_mode(None)
+        super().hideEvent(event)
 
     @override
     def layout(self) -> InspectorView:

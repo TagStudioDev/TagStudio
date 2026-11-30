@@ -30,7 +30,7 @@ from PySide6.QtGui import (
     QPainter,
     QPaintEvent,
 )
-from PySide6.QtWidgets import QMainWindow, QWidget
+from PySide6.QtWidgets import QApplication, QLineEdit, QMainWindow, QWidget
 
 from tagstudio.core.library.alchemy.enums import SortingModeEnum
 from tagstudio.core.library.alchemy.library import SearchResult
@@ -639,6 +639,9 @@ class MainWindow(QMainWindow):
         elif event.button() == Qt.MouseButton.BackButton:
             self.navigation_requested.emit(-1)
         else:
+            focused = QApplication.focusWidget()
+            if isinstance(focused, QLineEdit):
+                focused.clearFocus()
             super().mousePressEvent(event)
 
     @override

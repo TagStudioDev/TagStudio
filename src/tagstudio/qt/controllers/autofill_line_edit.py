@@ -16,12 +16,14 @@ class AutofillLineEdit(QLineEdit):
     shift_return_pressed = Signal()
     holding_shift = Signal(bool)
     index_updated = Signal(int)
+    focus_lost = Signal(object)  # Focus reason
 
     @override
     def focusOutEvent(self, arg__1: QtGui.QFocusEvent) -> None:
         if (parent := self.parentWidget()) is not None:
             parent.update()
-        return super().focusOutEvent(arg__1)
+        super().focusOutEvent(arg__1)
+        self.focus_lost.emit(arg__1.reason())
 
     @override
     def focusInEvent(self, arg__1: QtGui.QFocusEvent) -> None:

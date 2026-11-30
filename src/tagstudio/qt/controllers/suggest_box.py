@@ -6,7 +6,7 @@ from typing import Any, override
 
 import structlog
 from PySide6.QtCore import QEvent, QThreadPool, Signal
-from PySide6.QtGui import QAction, QPainter, QPaintEvent, QPixmap, QShowEvent, Qt
+from PySide6.QtGui import QAction, QMouseEvent, QPainter, QPaintEvent, QPixmap, QShowEvent, Qt
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
 from tagstudio.core.library.alchemy.library import Library
@@ -117,7 +117,7 @@ class SuggestBox[T](QWidget):
 
     def _connect_callbacks(self) -> None:
         self.layout().search_field.textChanged.connect(self._on_search_query_changed)
-        self.layout().search_field.editingFinished.connect(self._editing_finished_callback)
+        self.layout().search_field.focus_lost.connect(self._on_focus_lost)
         self.layout().search_field.return_pressed.connect(
             lambda: self._on_search_query_submitted(self.layout().search_field.text())
         )
@@ -332,10 +332,10 @@ class SuggestBox[T](QWidget):
     def _set_item_widget(self, item: T | None, index: int) -> None:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError()
 
-    def _editing_finished_callback(self) -> None:
-        # Only trigger when the search field is clicked off of and there's no query.
-        # NOTE: The search field is already cleared by this point when pressing enter.
-        if not self._has_query() and not self.layout().search_field.hasFocus():
+    def _on_focus_lost(self, reason: Qt.FocusReason) -> None:
+        if reason in {Qt.FocusReason.ActiveWindowFocusReason, Qt.FocusReason.PopupFocusReason}:
+            return
+        if not self._has_query():
             self.done.emit("")
 
     def _create_item_from_modal(self, edit_item_panel: ModalContent) -> None:  # pyright: ignore[reportUnusedParameter]
@@ -365,6 +365,11 @@ class SuggestBox[T](QWidget):
     @override
     def layout(self) -> SuggestBoxView:
         return super().layout()  # pyright: ignore[reportReturnType]
+
+    @override
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self.layout().search_field.setFocus(Qt.FocusReason.MouseFocusReason)
+        event.accept()
 
     @override
     def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
