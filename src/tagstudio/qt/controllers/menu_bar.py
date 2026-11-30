@@ -99,6 +99,7 @@ class MenuBar(QMenuBar):
 
         # Settings
         self.settings_action = QAction(Translations["menu.settings"], self)
+        self.settings_action.setMenuRole(QAction.MenuRole.PreferencesRole)
         self.file_menu.addAction(self.settings_action)
 
         # Open Library on Start
@@ -283,6 +284,7 @@ class MenuBar(QMenuBar):
         self.help_menu = QMenu(Translations["menu.help"], self)
 
         self.about_action = QAction(Translations["menu.help.about"], self)
+        self.about_action.setMenuRole(QAction.MenuRole.AboutRole)
         self.help_menu.addAction(self.about_action)
 
         self.changelog_action = QAction(Translations["menu.help.changelog"], self)
