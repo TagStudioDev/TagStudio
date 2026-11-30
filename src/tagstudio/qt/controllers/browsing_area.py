@@ -50,6 +50,7 @@ class BrowsingArea(QWidget):
 
     def toggle_landing_page(self, enabled: bool) -> None:
         view = self.layout()
+        view.banners.setHidden(enabled)
         if enabled:
             view.thumb_grid.scroll_area.setHidden(True)
             view.landing_page.setHidden(False)
