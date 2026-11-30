@@ -163,6 +163,7 @@ class BrowsingControlsView(QHBoxLayout):
     def _add_view_action(self, svg: bytes, key: str, is_available: bool = False) -> None:
         action = self.view_options_menu.addAction(Translations[key])
         self._view_actions.append((action, svg))
+        action.setIconVisibleInMenu(True)
         action.setCheckable(True)
         action.setChecked(is_available)
         action.setEnabled(is_available)
