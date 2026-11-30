@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, override
 import structlog
 from PySide6.QtCore import Signal
 
+from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
 from tagstudio.core.library.alchemy.enums import BrowsingState
 from tagstudio.core.library.tag_cache import CachedTag
 from tagstudio.core.utils.types import unwrap
@@ -63,12 +64,14 @@ class TagData(TileData):
                 has_edit=True,
                 has_remove=True,
                 has_pin=True,
+                has_delete=True,
                 search_label=Translations["tag.search_for_tag"],
                 is_tag=True,
             )
             capsule.set_text(self._lib.tag_display_name(tag))
             capsule.set_color_group(tag.color)
             capsule.set_icon(tag_icon(tag.id))
+            capsule.set_delete_enabled(tag.id not in range(RESERVED_TAG_START, RESERVED_TAG_END))
             capsule.on_click.connect(lambda t=tag: self._on_click(t))
             capsule.on_context_menu.connect(
                 lambda capsule=capsule, t=tag: capsule.set_pinned(
@@ -78,6 +81,7 @@ class TagData(TileData):
             capsule.on_pin.connect(
                 lambda is_pinned, t=tag: self._driver.tag_lists_state.set_pinned(t.id, is_pinned)
             )
+            capsule.on_delete.connect(lambda t=tag: self._driver.delete_tag_callback(t.id))
             capsule.on_remove.connect(lambda t=tag: self._on_remove(t))
             capsule.on_edit.connect(lambda t=tag: self._on_edit(t))
             capsule.on_search.connect(lambda t=tag: self._on_search(t))

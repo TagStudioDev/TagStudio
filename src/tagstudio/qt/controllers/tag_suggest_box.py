@@ -10,6 +10,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtGui import QAction, QShowEvent
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
+from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.alchemy.models import Tag
 from tagstudio.core.library.tag_cache import CachedTag
@@ -22,6 +23,7 @@ from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.modal_content import ModalContent
 from tagstudio.qt.controllers.suggest_box import SuggestBox
 from tagstudio.qt.controllers.underlined_widget import UnderlinedWidget
+from tagstudio.qt.entry_state import EntryState
 from tagstudio.qt.tag_lists_state import TagListsState
 from tagstudio.qt.views.styles.tag_icons import tag_icon
 
@@ -30,16 +32,19 @@ logger = structlog.get_logger(__name__)
 
 class TagSuggestBox(SuggestBox[CachedTag]):
     search_for_tag = Signal(int)
+    delete_tag_requested = Signal(int)
 
     def __init__(
         self,
         library: Library,
         app_settings: AppSettings,
+        entry_state: EntryState,
         tag_lists_state: TagListsState,
         placeholder_text: str = "",
     ) -> None:
         super().__init__(library, app_settings, placeholder_text)
         self._tag_lists_state = tag_lists_state
+        entry_state.tags_edited.connect(self._on_tags_edited)
 
         # Context Menu Actions
         self._edit_on_create_action = QAction(Translations["settings.edit_tag_on_create"], self)
@@ -66,6 +71,9 @@ class TagSuggestBox(SuggestBox[CachedTag]):
     def _toggle_sort_added_last(self, checked: bool) -> None:
         self._app_settings.sort_added_tags_last = checked
         self._app_settings.save()
+        self._on_search_query_changed(self.layout().search_field.text())
+
+    def _on_tags_edited(self, tag_ids: set[int]) -> None:  # pyright: ignore[reportUnusedParameter]
         self._on_search_query_changed(self.layout().search_field.text())
 
     @override
@@ -172,6 +180,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
         capsule.set_text(self._lib.tag_display_name(item))
         capsule.set_color_group(item.color)
         capsule.set_icon(tag_icon(item.id))
+        capsule.set_delete_enabled(item.id not in range(RESERVED_TAG_START, RESERVED_TAG_END))
 
         # Select first item
         underlined_widget.toggle_underline(index != 0)
@@ -180,6 +189,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
         with catch_warnings(record=True):
             capsule.on_click.disconnect()
             capsule.on_context_menu.disconnect()
+            capsule.on_delete.disconnect()
             capsule.on_edit.disconnect()
             capsule.on_pin.disconnect()
             capsule.on_search.disconnect()
@@ -191,6 +201,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
         capsule.on_pin.connect(
             lambda is_pinned, tag_id=item.id: self._tag_lists_state.set_pinned(tag_id, is_pinned)
         )
+        capsule.on_delete.connect(lambda tag_id=item.id: self.delete_tag_requested.emit(tag_id))
         capsule.on_edit.connect(lambda edit_tag=item: self._on_item_edit(edit_tag))
         capsule.on_click.connect(lambda tag=item: self._on_item_chosen(tag))
         capsule.on_search.connect(lambda tag_id=item.id: self.search_for_tag.emit(tag_id))
@@ -233,6 +244,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
                     has_edit=True,
                     has_remove=True,
                     has_pin=True,
+                    has_delete=True,
                     search_label=Translations["tag.search_for_tag"],
                     is_tag=True,
                 )

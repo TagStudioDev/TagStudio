@@ -54,7 +54,7 @@ def test_capsule_actions_replaced_correctly(qtbot: QtBot, library: Library):
     capsule: Capsule = panel.get_item_widget(0)
 
     should_replace_actions = {
-        capsule: ["on_click()", "on_edit()", "on_remove()", "on_search()"],
+        capsule: ["on_click()", "on_delete()", "on_edit()", "on_remove()", "on_search()"],
     }
 
     # Ensure each action has been set

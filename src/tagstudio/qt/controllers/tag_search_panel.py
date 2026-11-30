@@ -8,11 +8,9 @@ from warnings import catch_warnings
 import structlog
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QHideEvent, QShowEvent
-from PySide6.QtWidgets import QMessageBox
 
 from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
 from tagstudio.core.library.alchemy.library import Library
-from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers import edit_tag_panel  # Module import due to circular import
 from tagstudio.qt.controllers.capsule import Capsule
@@ -29,7 +27,7 @@ logger = structlog.get_logger(__name__)
 
 class TagSearchPanel(SearchPanel[int]):
     search_for_tag = Signal(int)
-    remove_tag_requested = Signal(int)
+    delete_tag_requested = Signal(int)
     _tags_edited = Signal(set)
 
     def __init__(
@@ -39,6 +37,7 @@ class TagSearchPanel(SearchPanel[int]):
         is_chooser: bool = True,
         view: SearchPanelView | None = None,
         tag_lists_state: TagListsState | None = None,
+        has_delete: bool = False,
     ):
         super().__init__(
             view=view or SearchPanelView(Translations["home.search_tags"], is_chooser=is_chooser),
@@ -47,6 +46,7 @@ class TagSearchPanel(SearchPanel[int]):
         )
         self._lib = library
         self._tag_lists_state = tag_lists_state
+        self._has_delete = has_delete
         self.layout().create_from_query_button.set_is_tag(True)
         self._tags_edited.connect(self._on_tags_edited)
         self.restyle()
@@ -112,30 +112,7 @@ class TagSearchPanel(SearchPanel[int]):
         if item in range(RESERVED_TAG_START, RESERVED_TAG_END):
             return
 
-        tag = self._lib.get_cached_tag(item)
-        if tag is None:
-            return
-
-        message_box = QMessageBox(
-            QMessageBox.Icon.Warning,
-            Translations["tag.remove"],
-            Translations.format("tag.confirm_delete", tag_name=self._lib.tag_display_name(tag)),
-            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
-        )
-        unwrap(message_box.button(QMessageBox.StandardButton.Ok)).setText(
-            Translations["generic.delete_alt"]
-        )
-        unwrap(message_box.button(QMessageBox.StandardButton.Cancel)).setText(
-            Translations["generic.cancel_alt"]
-        )
-        message_box.setDefaultButton(QMessageBox.StandardButton.Cancel)
-
-        result = message_box.exec()
-
-        if result != QMessageBox.StandardButton.Ok:
-            return
-
-        self.remove_tag_requested.emit(item)
+        self.delete_tag_requested.emit(item)
 
     @override
     def _on_item_chosen(self, item: int) -> None:
@@ -156,14 +133,15 @@ class TagSearchPanel(SearchPanel[int]):
         capsule.set_text(self._lib.tag_display_name(tag))
         capsule.set_color_group(tag.color)
         capsule.set_icon(tag_icon(item))
-        capsule.has_remove = not self._is_chooser and item not in range(
-            RESERVED_TAG_START, RESERVED_TAG_END
-        )
+        is_reserved = item in range(RESERVED_TAG_START, RESERVED_TAG_END)
+        capsule.has_remove = not self._is_chooser and not is_reserved
+        capsule.set_delete_enabled(not is_reserved)
 
         # Disconnect previous callbacks
         with catch_warnings(record=True):
             capsule.on_click.disconnect()
             capsule.on_context_menu.disconnect()
+            capsule.on_delete.disconnect()
             capsule.on_edit.disconnect()
             capsule.on_pin.disconnect()
             capsule.on_remove.disconnect()
@@ -177,6 +155,7 @@ class TagSearchPanel(SearchPanel[int]):
             capsule.on_pin.connect(
                 lambda is_pinned, tag_id=item: tag_lists_state.set_pinned(tag_id, is_pinned)
             )
+        capsule.on_delete.connect(lambda tag_id=item: self.delete_tag_requested.emit(tag_id))
         capsule.on_edit.connect(lambda tag_id=item: self.on_item_edit(tag_id))
         capsule.on_remove.connect(lambda tag_id=item: self._on_item_remove(tag_id))
         if self._is_chooser:
@@ -216,6 +195,7 @@ class TagSearchPanel(SearchPanel[int]):
             has_edit=True,
             has_remove=True,
             has_pin=self._tag_lists_state is not None,
+            has_delete=self._has_delete,
             search_label=Translations["tag.search_for_tag"],
             is_tag=True,
             is_stretched=True,

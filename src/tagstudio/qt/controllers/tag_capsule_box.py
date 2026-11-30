@@ -7,6 +7,7 @@ from collections.abc import Callable
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 
+from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.tag_cache import CachedTag
 from tagstudio.i18n.translations import Translations
@@ -23,6 +24,7 @@ class TagCapsuleBox(CapsuleBox):
 
     tag_chosen = Signal(int)
     edit_tag_requested = Signal(int)
+    delete_tag_requested = Signal(int)
     search_for_tag = Signal(int)
     clear_requested = Signal()
 
@@ -62,18 +64,21 @@ class TagCapsuleBox(CapsuleBox):
             capsule = Capsule(
                 has_edit=True,
                 has_pin=True,
+                has_delete=True,
                 search_label=Translations["tag.search_for_tag"],
                 is_tag=True,
             )
             capsule.set_text(self._lib.tag_display_name(tag))
             capsule.set_color_group(tag.color)
             capsule.set_icon(tag_icon(tag.id))
+            capsule.set_delete_enabled(tag.id not in range(RESERVED_TAG_START, RESERVED_TAG_END))
             capsule.on_click.connect(lambda tag_id=tag.id: self.tag_chosen.emit(tag_id))
             capsule.on_context_menu.connect(
                 lambda capsule=capsule, tag_id=tag.id: capsule.set_pinned(
                     self._tag_lists_state.is_pinned(tag_id)
                 )
             )
+            capsule.on_delete.connect(lambda tag_id=tag.id: self.delete_tag_requested.emit(tag_id))
             capsule.on_edit.connect(lambda tag_id=tag.id: self.edit_tag_requested.emit(tag_id))
             capsule.on_pin.connect(
                 lambda is_pinned, tag_id=tag.id: self._tag_lists_state.set_pinned(tag_id, is_pinned)

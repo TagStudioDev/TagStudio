@@ -168,6 +168,7 @@ class QtDriver(BaseDriver, QObject):
         self.about_modal: Modal | None = None
         self.changelog_modal: Modal | None = None
         self.color_manager: Modal | None = None  # TODO: Convert to full window modes
+        self.delete_tag_message_box: QMessageBox | None = None
         self.field_template_manager: Modal | None = None  # TODO: Determine what this folds into
         self.fix_dupe_files_modal: FixDupeFilesModal | None = None
         self.fix_ignored_entries_modal: FixIgnoredEntriesModal | None = None
@@ -366,11 +367,10 @@ class QtDriver(BaseDriver, QObject):
             is_chooser=False,
             view=tsp_view,
             tag_lists_state=self.tag_lists_state,
+            has_delete=True,
         )
         tsp.search_for_tag.connect(self.search_for_tag_callback)
-        tsp.remove_tag_requested.connect(
-            lambda tag_id: self.library_pool.start(partial(self.lib.remove_tag, tag_id))
-        )
+        tsp.delete_tag_requested.connect(self.delete_tag_callback)
         self.tag_manager = Modal(tsp, Translations["tag_manager.title"])
 
         # Initialize the Color Group Manager panel
@@ -398,6 +398,7 @@ class QtDriver(BaseDriver, QObject):
 
         tag_search = self.main_window.tagging_panel.tag_search
         tag_search.search_for_tag.connect(self.search_for_tag_callback)
+        tag_search.delete_tag_requested.connect(self.delete_tag_callback)
         tag_search.item_chosen.connect(
             lambda chosen_tag: self.add_tags_to_selected_callback([chosen_tag])
         )
@@ -405,6 +406,7 @@ class QtDriver(BaseDriver, QObject):
 
         pinned_tags = self.main_window.tagging_panel.pinned_tags
         pinned_tags.search_for_tag.connect(self.search_for_tag_callback)
+        pinned_tags.delete_tag_requested.connect(self.delete_tag_callback)
         pinned_tags.tag_chosen.connect(
             lambda chosen_tag: self.add_tags_to_selected_callback([chosen_tag])
         )
@@ -412,6 +414,7 @@ class QtDriver(BaseDriver, QObject):
 
         recent_tags = self.main_window.tagging_panel.recent_tags
         recent_tags.search_for_tag.connect(self.search_for_tag_callback)
+        recent_tags.delete_tag_requested.connect(self.delete_tag_callback)
         recent_tags.tag_chosen.connect(
             lambda chosen_tag: self.entry_state.add_tags(self.selection.selected, chosen_tag)
         )
@@ -657,6 +660,29 @@ class QtDriver(BaseDriver, QObject):
         self.navigator.update_browsing_state(
             BrowsingState.from_tag_id(tag_id, self.navigator.browsing_history.current)
         )
+
+    def delete_tag_callback(self, tag_id: int) -> None:
+        tag = self.lib.get_cached_tag(tag_id)
+        if tag is None:
+            return
+
+        message_box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            Translations["tag.remove"],
+            Translations.format("tag.confirm_delete", tag_name=self.lib.tag_display_name(tag)),
+            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
+        )
+        delete_button = unwrap(message_box.button(QMessageBox.StandardButton.Ok))
+        delete_button.setText(Translations["generic.delete_alt"])
+        unwrap(message_box.button(QMessageBox.StandardButton.Cancel)).setText(
+            Translations["generic.cancel_alt"]
+        )
+        message_box.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        delete_button.clicked.connect(
+            lambda: self.library_pool.start(partial(self.lib.remove_tag, tag_id))
+        )
+        message_box.show()
+        self.delete_tag_message_box = message_box
 
     def add_tags_to_selected_callback(self, tag_ids: list[int]):
         self.entry_state.add_tags(self.selection.selected, tag_ids)

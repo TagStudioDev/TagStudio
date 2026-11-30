@@ -35,6 +35,7 @@ class InspectorView(QVBoxLayout):
         self.tag_search_box = TagSuggestBox(
             driver.lib,
             driver.app_settings,
+            driver.entry_state,
             driver.tag_lists_state,
             Translations["home.search_or_create_tags"],
         )

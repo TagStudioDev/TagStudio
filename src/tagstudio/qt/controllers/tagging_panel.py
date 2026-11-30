@@ -32,6 +32,7 @@ class TaggingPanel(QWidget):
             library,
             view=SearchPanelView(Translations["home.search_tags"]),
             tag_lists_state=tag_lists_state,
+            has_delete=True,
         )
         self.tag_search.setMinimumSize(0, 0)
         self.tag_search.layout().setContentsMargins(0, 0, 0, 0)

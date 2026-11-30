@@ -9,6 +9,7 @@ from PySide6.QtGui import (
     QAction,
     QColor,
     QEnterEvent,
+    QIcon,
     QKeyEvent,
     QMouseEvent,
     QPainter,
@@ -38,6 +39,7 @@ class Capsule(QWidget):
 
     on_click = Signal()
     on_context_menu = Signal()
+    on_delete = Signal()
     on_edit = Signal()
     on_pin = Signal(bool)
     on_remove = Signal()
@@ -48,6 +50,7 @@ class Capsule(QWidget):
         has_edit: bool = False,
         has_remove: bool = False,
         has_pin: bool = False,
+        has_delete: bool = False,
         search_label: str | None = None,
         is_tag: bool = False,
         is_stretched: bool = False,
@@ -87,6 +90,13 @@ class Capsule(QWidget):
             self._pin_action = QAction(Translations["generic.pin"], self)
             self._pin_action.triggered.connect(lambda: self.on_pin.emit(not self._is_pinned))
             self.layout().button.addAction(self._pin_action)
+        self._delete_action: QAction | None = None
+        if has_delete:
+            self._delete_action = self._add_action(
+                Translations["generic.delete_from_library"], self.on_delete
+            )
+            self._delete_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditDelete))
+            self._delete_action.setIconVisibleInMenu(True)
 
         self._connect_callbacks()
         self.set_color_group(None)
@@ -150,6 +160,10 @@ class Capsule(QWidget):
     def set_edit_enabled(self, enabled: bool) -> None:
         if self._edit_action is not None:
             self._edit_action.setEnabled(enabled)
+
+    def set_delete_enabled(self, enabled: bool) -> None:
+        if self._delete_action is not None:
+            self._delete_action.setEnabled(enabled)
 
     def set_text(self, text: str) -> None:
         self.layout().button.setText(escape_text(text))
