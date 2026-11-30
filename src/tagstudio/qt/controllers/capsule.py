@@ -84,7 +84,9 @@ class Capsule(QWidget):
         if has_edit:
             self._edit_action = self._add_action(Translations["generic.edit"], self.on_edit)
         if search_label:
-            self._add_action(search_label, self.on_search)
+            search_action = self._add_action(search_label, self.on_search)
+            search_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.SystemSearch))
+            search_action.setIconVisibleInMenu(True)
         self._pin_action: QAction | None = None
         if has_pin:
             self._pin_action = QAction(Translations["generic.pin"], self)

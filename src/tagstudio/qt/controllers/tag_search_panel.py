@@ -37,6 +37,7 @@ class TagSearchPanel(SearchPanel[int]):
         is_chooser: bool = True,
         view: SearchPanelView | None = None,
         tag_lists_state: TagListsState | None = None,
+        has_search: bool = False,
         has_delete: bool = False,
     ):
         super().__init__(
@@ -46,6 +47,7 @@ class TagSearchPanel(SearchPanel[int]):
         )
         self._lib = library
         self._tag_lists_state = tag_lists_state
+        self._has_search = has_search
         self._has_delete = has_delete
         self.layout().create_from_query_button.set_is_tag(True)
         self._tags_edited.connect(self._on_tags_edited)
@@ -196,7 +198,7 @@ class TagSearchPanel(SearchPanel[int]):
             has_remove=True,
             has_pin=self._tag_lists_state is not None,
             has_delete=self._has_delete,
-            search_label=Translations["tag.search_for_tag"],
+            search_label=Translations["tag.search_for_tag"] if self._has_search else None,
             is_tag=True,
             is_stretched=True,
         )

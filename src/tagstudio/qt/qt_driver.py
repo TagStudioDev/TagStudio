@@ -367,6 +367,7 @@ class QtDriver(BaseDriver, QObject):
             is_chooser=False,
             view=tsp_view,
             tag_lists_state=self.tag_lists_state,
+            has_search=True,
             has_delete=True,
         )
         tsp.search_for_tag.connect(self.search_for_tag_callback)

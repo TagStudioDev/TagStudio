@@ -91,6 +91,7 @@ class Inspector(QWidget):
         self.layout().add_tag_button.clicked.connect(lambda: self._set_item_mode(_ItemMode.TAG))
         self._open_tag_search_action.activated.connect(self._open_tag_search_callback)
         self.layout().tag_search_box.done.connect(partial(self._tag_added_callback))
+        self.layout().tag_search_box.search_for_tag.connect(self._driver.search_for_tag_callback)
         self.layout().tag_search_box.delete_tag_requested.connect(self._driver.delete_tag_callback)
 
         # Field Search
