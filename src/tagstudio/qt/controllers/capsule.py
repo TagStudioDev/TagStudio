@@ -9,19 +9,23 @@ from PySide6.QtGui import (
     QAction,
     QColor,
     QEnterEvent,
+    QGuiApplication,
     QIcon,
     QKeyEvent,
     QMouseEvent,
     QPainter,
     QPaintEvent,
+    QPalette,
 )
-from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy, QWidget
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy, QStyle, QWidget
 
 from tagstudio.core.library.alchemy.models import TagColorGroup
 from tagstudio.core.library.tag_cache import TagColor
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.helpers.escape_text import escape_text
+from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.capsule_view import CapsuleView
+from tagstudio.qt.views.styles.color_overlay import svg_color_overlay
 from tagstudio.qt.views.styles.stylesheets import (
     FADED_OPACITY,
     RADIUS,
@@ -42,6 +46,7 @@ class Capsule(QWidget):
     on_copy = Signal()
     on_delete = Signal()
     on_edit = Signal()
+    on_exclude = Signal()
     on_pin = Signal(bool)
     on_remove = Signal()
     on_search = Signal()
@@ -54,6 +59,7 @@ class Capsule(QWidget):
         has_delete: bool = False,
         search_label: str | None = None,
         copy_label: str | None = None,
+        exclude_label: str | None = None,
         remove_label: str | None = None,
         is_tag: bool = False,
         is_stretched: bool = False,
@@ -107,8 +113,13 @@ class Capsule(QWidget):
             self._pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
             self._pin_action.setIconVisibleInMenu(True)
             self.layout().button.addAction(self._pin_action)
-        if remove_label:
+        if exclude_label or remove_label:
             self._add_separator()
+        self._exclude_action: QAction | None = None
+        if exclude_label:
+            self._exclude_action = self._add_action(exclude_label, self.on_exclude)
+            self._exclude_action.setIconVisibleInMenu(True)
+        if remove_label:
             remove_action = self._add_action(remove_label, self.on_remove)
             remove_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
             remove_action.setIconVisibleInMenu(True)
@@ -143,6 +154,15 @@ class Capsule(QWidget):
             separator.setSeparator(True)
             button.addAction(separator)
 
+    def _exclude_icon(self) -> QIcon:
+        side = self.style().pixelMetric(QStyle.PixelMetric.PM_SmallIconSize)
+        color = QGuiApplication.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Text)
+        return QIcon(
+            svg_color_overlay(
+                ResourceManager().eye_closed, color, self.devicePixelRatioF(), QSize(side, side)
+            )
+        )
+
     def _on_button_clicked(self) -> None:
         if self._is_clickable:
             self.on_click.emit()
@@ -150,6 +170,8 @@ class Capsule(QWidget):
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.ContextMenu:
+            if self._exclude_action is not None:
+                self._exclude_action.setIcon(self._exclude_icon())
             self.on_context_menu.emit()
         if (
             isinstance(event, QKeyEvent)

@@ -1876,6 +1876,19 @@ class Library:
         self._tag_cache.refresh_tags({tag_id})
         return True
 
+    def add_category_exclusion(self, tag_id: int, category_id: int) -> bool:
+        with Session(self.engine) as session:
+            try:
+                session.add(CategoryExclusion(tag_id=tag_id, category_id=category_id))
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                logger.error("IntegrityError")
+                return False
+        self._tag_cache.refresh_tags({tag_id})
+        self._on_tags_edited({tag_id})
+        return True
+
     def update_tag(
         self,
         tag: Tag,

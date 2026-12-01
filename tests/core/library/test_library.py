@@ -305,6 +305,15 @@ def test_parents_add(library: Library, generate_tag: Callable[..., Tag]):
     assert tag.parent_ids
 
 
+def test_add_category_exclusion(library: Library, generate_tag: Callable[..., Tag]):
+    unwrap(library.add_tag(generate_tag("category", id=123, is_category=True)))
+    unwrap(library.add_tag(generate_tag("excluder", id=124), parent_ids={123}))
+
+    assert library.add_category_exclusion(124, 123)
+
+    assert unwrap(library.get_cached_tag(124)).exclusion_ids == (123,)
+
+
 def test_remove_tag(library: Library, generate_tag: Callable[..., Tag]):
     tag = unwrap(library.add_tag(generate_tag("food", id=123)))
 

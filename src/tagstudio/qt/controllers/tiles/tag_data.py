@@ -19,6 +19,7 @@ from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.edit_tag_panel import EditTagPanel
 from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.tiles.tile_data import TileData
+from tagstudio.qt.helpers.escape_text import escape_text
 from tagstudio.qt.views.layouts.capsule_flow_layout import CapsuleFlowLayout
 from tagstudio.qt.views.styles.tag_icons import tag_icon
 
@@ -49,7 +50,7 @@ class TagData(TileData):
     def set_entries(self, entries: list[int]) -> None:
         self._entries = entries
 
-    def set_tags(self, tags: Iterable[CachedTag]) -> None:
+    def set_tags(self, tags: Iterable[CachedTag], category: CachedTag | None = None) -> None:
         tags_ = sorted(list(tags), key=lambda tag: self._lib.tag_display_name(tag).casefold())
         logger.info("[TagData] Tags:", tags=tags)
 
@@ -67,6 +68,13 @@ class TagData(TileData):
                 has_delete=True,
                 search_label=Translations["tag.search_for_tag"],
                 copy_label=Translations["tag.copy"],
+                exclude_label=(
+                    Translations.format(
+                        "tag.dont_show_in_category", category=escape_text(category.name)
+                    )
+                    if category is not None
+                    else None
+                ),
                 remove_label=Translations["tag.remove_from_entry"],
                 is_tag=True,
             )
@@ -85,6 +93,8 @@ class TagData(TileData):
             )
             capsule.on_copy.connect(lambda t=tag: self._driver.copy_tag_callback(t.id))
             capsule.on_delete.connect(lambda t=tag: self._driver.delete_tag_callback(t.id))
+            if category is not None:
+                capsule.on_exclude.connect(lambda t=tag, c=category: self._on_exclude(t, c))
             capsule.on_remove.connect(lambda t=tag: self._on_remove(t))
             capsule.on_edit.connect(lambda t=tag: self._on_edit(t))
             capsule.on_search.connect(lambda t=tag: self._on_search(t))
@@ -122,6 +132,11 @@ class TagData(TileData):
         logger.info("[TagData] remove_tag", selected=self._entries)
 
         self._driver.entry_state.remove_tags(self._entries, tag.id)
+
+    def _on_exclude(self, tag: CachedTag, category: CachedTag) -> None:
+        self._driver.library_pool.start(
+            partial(self._lib.add_category_exclusion, tag.id, category.id)
+        )
 
     def _on_edit(self, tag: CachedTag) -> None:
         tag_to_edit = self._lib.get_tag(tag.id)

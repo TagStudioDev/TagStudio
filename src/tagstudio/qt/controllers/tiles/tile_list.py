@@ -525,7 +525,7 @@ class TileList(InsetFrame):
                     lambda: self.update_from_entry(self.cached_entries[0].id)
                 )
             inner_widget.set_entries([e.id for e in self.cached_entries])
-            inner_widget.set_tags(tags)
+            inner_widget.set_tags(tags, category_tag)
             tag_ids = [tag.id for tag in tags]
             container.set_copy_callback(
                 lambda: self.driver.set_copy_buffer(tag_ids, []),
