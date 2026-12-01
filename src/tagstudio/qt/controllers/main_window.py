@@ -50,7 +50,6 @@ from tagstudio.qt.controllers.thumb_grid import ThumbGrid
 from tagstudio.qt.mixed.drop_import_modal import DropImportModal
 from tagstudio.qt.views.main_window_view import MainWindowView, SidePanelToggle
 from tagstudio.qt.views.styles.stylesheets import (
-    FLAT_ICON_SIZE,
     LARGE_RADIUS,
     MED_HEIGHT,
     PAD,
@@ -75,7 +74,7 @@ if typing.TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-_CLOSED_SEARCH_BAR_INSET = PAD + FLAT_ICON_SIZE + WIN_PAD  # Side panel button room
+_CLOSED_SEARCH_BAR_INSET = PAD + MED_HEIGHT + WIN_PAD  # Side panel button room
 
 
 class MainWindow(QMainWindow):
@@ -529,10 +528,7 @@ class MainWindow(QMainWindow):
         view = self.layout()
         central_widget = unwrap(self.centralWidget())
         search_bar_top = view.search_bar.layout().search_field.mapTo(central_widget, QPoint()).y()
-        view.side_panel_button.move(
-            central_widget.width() - FLAT_ICON_SIZE - WIN_PAD,
-            search_bar_top + (MED_HEIGHT - FLAT_ICON_SIZE) // 2,
-        )
+        view.side_panel_button.move(central_widget.width() - MED_HEIGHT - WIN_PAD, search_bar_top)
 
     def set_sorting_mode(self, mode: SortingModeEnum) -> None:
         self.layout().browsing_controls.set_sorting_mode(mode)

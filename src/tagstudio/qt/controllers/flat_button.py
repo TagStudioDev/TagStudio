@@ -4,7 +4,7 @@
 
 from typing import override
 
-from PySide6.QtCore import QPointF, QSize, Qt, QVariantAnimation
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, QVariantAnimation
 from PySide6.QtGui import QColor, QPainter, QPaintEvent
 from PySide6.QtWidgets import QPushButton
 
@@ -73,7 +73,7 @@ class FlatButton(QPushButton):
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if self._is_spinning() or not self.isEnabled():
             painter.setOpacity(_DISABLED_OPACITY)
-        painter.translate(QPointF(self.rect().center()) + QPointF(0.5, 0.5))
+        painter.translate(QRectF(self.rect()).center())
         painter.rotate(self._angle)
         painter.drawPixmap(QPointF(-side / 2, -side / 2), pixmap)
         painter.end()

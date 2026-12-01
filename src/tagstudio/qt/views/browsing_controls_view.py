@@ -31,10 +31,10 @@ from tagstudio.core.library.library_settings import (
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.styles.color_overlay import svg_color_overlay, theme_foreground_color
-from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT, PAD, RADIUS, WIN_PAD
+from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT, MED_ICON_SIZE, PAD, RADIUS, WIN_PAD
 from tagstudio.qt.views.styles.tagstudio_style import set_joined_edges
 
-_ICON_SIZE = QSize(18, 18)
+_ICON_SIZE = QSize(MED_ICON_SIZE, MED_ICON_SIZE)
 _SMALL_THUMB_ICON_SIZE = QSize(12, 12)
 _LARGE_THUMB_ICON_SIZE = QSize(18, 18)
 _THUMB_SIZE_SLIDER_WIDTH = 72

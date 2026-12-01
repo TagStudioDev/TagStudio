@@ -8,10 +8,10 @@ from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import QHBoxLayout, QPushButton
 
 from tagstudio.qt.views.styles.color_overlay import toggle_icon
-from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT, RADIUS
+from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT, MED_ICON_SIZE, RADIUS
 from tagstudio.qt.views.styles.tagstudio_style import set_checked_by_icon, set_joined_edges
 
-_ICON_SIZE = QSize(18, 18)
+_ICON_SIZE = QSize(MED_ICON_SIZE, MED_ICON_SIZE)
 
 
 class Toggle(NamedTuple):
