@@ -64,6 +64,7 @@ _CAPSULE_SHADOW_DARKNESS_MIN = 0.3  # For darker colors, up to black
 _CAPSULE_SHADOW_DARKNESS_MAX = 0.5  # For lighter colors, up to white
 _CAPSULE_SHADOW_DARKNESS_SCALE_LIGHT = 0.75
 _CAPSULE_SHADOW_BURN = 0.4
+_CAPSULE_BORDER_SHADOW_OPACITY = 0.6
 _CAPSULE_HIGHLIGHT_TOP = QColor(255, 255, 255, 255)
 _CAPSULE_HIGHLIGHT_BOTTOM = QColor(255, 255, 255, 127)
 _CAPSULE_HIGHLIGHT_OPACITY_MIN = 0.4  # For darker colors, up to black
@@ -469,7 +470,7 @@ class WidgetEffects:
         is_down: bool = False,
         is_hovered: bool = False,
         is_colorless: bool = False,
-        border_width: int = 2,
+        border_width: int = 1,
     ) -> None:
         """Paint a capsule."""
         fill_color = highlight_color if is_down else primary_color
@@ -480,6 +481,7 @@ class WidgetEffects:
         else:
             border = border_color
         shadow_source_color = border_color if border_color is not None else fill_color
+        border_shadow_opacity = 1.0 if border_color is None else _CAPSULE_BORDER_SHADOW_OPACITY
         self._paint_capsule_body(
             painter,
             rect,
@@ -487,6 +489,7 @@ class WidgetEffects:
             fill_color,
             border,
             shadow_source_color,
+            border_shadow_opacity,
             is_colorless,
             border_width,
         )
@@ -523,6 +526,7 @@ class WidgetEffects:
         fill_color: QColor,
         border_color: QColor | None,
         shadow_source_color: QColor,
+        border_shadow_opacity: float,
         is_colorless: bool,
         border_width: int,
     ) -> None:
@@ -542,7 +546,10 @@ class WidgetEffects:
                 layer_rect.adjusted(inset, inset, -inset, -inset), radius - inset, radius - inset
             )
 
-        fill_inset(_capsule_shadow_color(shadow_source_color, is_colorless), 0)
+        shadow_color = _capsule_shadow_color(shadow_source_color, is_colorless)
+        if border_color is not None:
+            shadow_color = blend(border_color, shadow_color, border_shadow_opacity)
+        fill_inset(shadow_color, 0)
         # Replace what's under each part so light fills don't bleed through the shadow's corners
         layer_painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         if border_color is None:
