@@ -62,7 +62,7 @@ class TagData(TileData):
 
         for tag in tags_:
             capsule = Capsule(
-                has_edit=True,
+                edit_label=Translations["tag.edit"],
                 has_remove=True,
                 has_pin=True,
                 has_delete=True,

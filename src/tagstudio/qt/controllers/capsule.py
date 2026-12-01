@@ -53,10 +53,10 @@ class Capsule(QWidget):
 
     def __init__(
         self,
-        has_edit: bool = False,
         has_remove: bool = False,
         has_pin: bool = False,
         has_delete: bool = False,
+        edit_label: str | None = None,
         search_label: str | None = None,
         copy_label: str | None = None,
         exclude_label: str | None = None,
@@ -92,8 +92,8 @@ class Capsule(QWidget):
         self._edit_action: QAction | None = None
         # TODO: Determine if the QIcon icons are acceptable on all platforms, or if we should use
         # our own custom icons. Or custom icons with fallbacks for people who really want that.
-        if has_edit:
-            self._edit_action = self._add_action(Translations["generic.edit"], self.on_edit)
+        if edit_label:
+            self._edit_action = self._add_action(edit_label, self.on_edit)
             self._edit_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailMessageNew))
             self._edit_action.setIconVisibleInMenu(True)
         if search_label:
@@ -108,7 +108,7 @@ class Capsule(QWidget):
             copy_action.setIconVisibleInMenu(True)
         self._pin_action: QAction | None = None
         if has_pin:
-            self._pin_action = QAction(Translations["generic.pin"], self)
+            self._pin_action = QAction(Translations["tag.pin"], self)
             self._pin_action.triggered.connect(lambda: self.on_pin.emit(not self._is_pinned))
             self._pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
             self._pin_action.setIconVisibleInMenu(True)
@@ -199,7 +199,7 @@ class Capsule(QWidget):
         """Show whether the capsule item is pinned in the Pin/Unpin action."""
         self._is_pinned = is_pinned
         if self._pin_action is not None:
-            self._pin_action.setText(Translations["generic.unpin" if is_pinned else "generic.pin"])
+            self._pin_action.setText(Translations["tag.unpin" if is_pinned else "tag.pin"])
 
     def set_is_tag(self, is_tag: bool) -> None:
         self._is_tag = is_tag

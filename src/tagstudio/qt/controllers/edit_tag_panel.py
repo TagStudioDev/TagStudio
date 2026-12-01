@@ -275,7 +275,7 @@ class EditTagPanel(ModalContent):
         row.addWidget(include_checkbox)
 
         # Add Tag Capsule
-        capsule = Capsule(has_edit=True, is_tag=True)
+        capsule = Capsule(edit_label=Translations["tag.edit"], is_tag=True)
         capsule.set_edit_enabled(category.id != self.tag.id)  # Disable edit menu if it's THIS tag
         capsule.set_text(self._lib.tag_display_name(category))
         capsule.set_color_group(category.color)
@@ -340,7 +340,7 @@ class EditTagPanel(ModalContent):
         row.addWidget(disam_button)
 
         # Add Tag Capsule
-        capsule = Capsule(has_edit=True, has_remove=True, is_tag=True)
+        capsule = Capsule(edit_label=Translations["tag.edit"], has_remove=True, is_tag=True)
         capsule.set_text(self._lib.tag_display_name(tag))
         capsule.set_color_group(tag.color)
         capsule.set_icon(tag_icon(tag.id))

@@ -199,7 +199,7 @@ class TagSearchPanel(SearchPanel[int]):
     @override
     def _new_item_widget(self) -> Capsule:
         return Capsule(
-            has_edit=True,
+            edit_label=Translations["tag.edit"],
             has_remove=True,
             has_pin=self._tag_lists_state is not None,
             has_delete=self._has_delete,

@@ -158,7 +158,7 @@ class FieldSuggestBox(SuggestBox[BaseFieldTemplate]):
         # Create any new item widgets needed up to the given index
         if self.layout().content_layout.count() <= index:
             while self.layout().content_layout.count() <= index:
-                capsule = Capsule(has_edit=True)
+                capsule = Capsule(edit_label=Translations["field_template.edit"])
                 widget = UnderlinedWidget(capsule)
                 widget.setHidden(True)
                 self.layout().content_layout.addWidget(widget)

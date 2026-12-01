@@ -79,7 +79,7 @@ class TagCapsuleBox(CapsuleBox):
         capsules: list[Capsule] = []
         for tag in tags:
             capsule = Capsule(
-                has_edit=True,
+                edit_label=Translations["tag.edit"],
                 has_pin=True,
                 has_delete=True,
                 search_label=Translations["tag.search_for_tag"],

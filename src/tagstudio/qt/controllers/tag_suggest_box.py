@@ -244,7 +244,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
         if self.layout().content_layout.count() <= index:
             while self.layout().content_layout.count() <= index:
                 capsule = Capsule(
-                    has_edit=True,
+                    edit_label=Translations["tag.edit"],
                     has_remove=True,
                     has_pin=True,
                     has_delete=True,

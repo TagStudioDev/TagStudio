@@ -14,6 +14,7 @@ from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.platform_strings import trash_term
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.app_settings import ShowFilepathOption
+from tagstudio.qt.helpers.escape_text import escape_text
 from tagstudio.qt.helpers.mnemonics import assign_mnemonics
 
 if typing.TYPE_CHECKING:
@@ -398,7 +399,7 @@ class MenuBar(QMenuBar):
 
         for path in libraries:
             text = str(path) if show_filepath == ShowFilepathOption.SHOW_FULL_PATHS else path.name
-            action = menu.addAction(text)
+            action = menu.addAction(escape_text(text))
             action.triggered.connect(lambda checked=False, p=path: open_library_callback(p))
 
         if libraries:

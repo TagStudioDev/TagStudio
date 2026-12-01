@@ -151,4 +151,4 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
 
     @override
     def _new_item_widget(self) -> Capsule:
-        return Capsule(has_edit=True)
+        return Capsule(edit_label=Translations["field_template.edit"])
