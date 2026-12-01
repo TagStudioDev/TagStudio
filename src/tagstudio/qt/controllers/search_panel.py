@@ -42,6 +42,8 @@ class SearchPanel[T](ModalContent):
         self._search_results: list[T] = []
         self._item_widgets: list[Capsule] = []
         self._are_capsules_clickable = True
+        self._highlighted_row: int | None = None
+        self._shown_query = ""
         self._first_row = 0
         self._item_widget_rows: list[int | None] = []
         self._search_id = 0  # Generation of the search, used to invalidate stale searches
@@ -54,6 +56,8 @@ class SearchPanel[T](ModalContent):
         self.setLayout(view)
         view.scroll_area.verticalScrollBar().valueChanged.connect(self._fill_item_widgets)
         view.scroll_area.viewport().installEventFilter(self)
+        view.search_field.installEventFilter(self)
+        view.create_from_query_button.layout().button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
         self.setMinimumSize(300, 400)
         self._connect_callbacks()
 
@@ -120,7 +124,7 @@ class SearchPanel[T](ModalContent):
 
     def on_search_query_submitted(self, query: str) -> None:
         # Focus search field if no query
-        if not query.strip():
+        if not query.strip() and self._highlighted_row is None:
             self.layout().search_field.setFocus()
             window = self.window()
             if isinstance(window, Modal):
@@ -131,19 +135,22 @@ class SearchPanel[T](ModalContent):
             self._submits_when_found = True
             return
 
-        # Create item if no search results
-        if len(self._search_results) <= 0:
+        # Create item if no result is highlighted
+        row = self._highlighted_row
+        if row is None or row == len(self._search_results):
             self.on_item_create()
             return
 
         if not self._are_capsules_clickable:
             return
 
-        if self._is_chooser:
-            self._on_item_chosen(self._search_results[0])
+        item = self._search_results[row]
+        if not self._is_chooser:
+            self.on_item_edit(item)
+            return
 
-        self.clear_search_query()
-        self.update_items()
+        self._on_item_chosen(item)
+        self.focus_search_box(select_all=True)
 
     def on_item_create(self) -> None:
         raise NotImplementedError()
@@ -187,11 +194,19 @@ class SearchPanel[T](ModalContent):
 
         self._search_results = items
         logger.info("[SearchPanel] Search results", count=len(self._search_results))
-        self._update_item_widgets()
 
         # Add back the "create from query" button
         if query and query.strip():
             self.add_create_from_query_button()
+
+        stripped_query = (query or "").strip()
+        row_count = self._row_count()
+        if self._highlighted_row is not None and row_count and stripped_query == self._shown_query:
+            self._highlighted_row = min(self._highlighted_row, row_count - 1)
+        else:
+            self._highlighted_row = 0 if stripped_query else None
+        self._shown_query = stripped_query
+        self._update_item_widgets()
 
         if self._submits_when_found:
             self._submits_when_found = False
@@ -220,9 +235,16 @@ class SearchPanel[T](ModalContent):
             item_widget = self._new_item_widget()
             item_widget.setParent(view.scroll_contents)
             item_widget.set_clickable(self._are_capsules_clickable)
+            item_widget.layout().button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
+            item_widget.layout().remove_button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
+            new_slot = len(self._item_widgets)
+            item_widget.layout().button.clicked.connect(
+                lambda checked=False, slot=new_slot: self._highlight_slot_row(slot)
+            )
             self._item_widgets.append(item_widget)
             self._item_widget_rows.append(None)
 
+        is_field_focused = view.search_field.hasFocus()
         width = viewport.width() - margins.left() - margins.right()
         for slot, item_widget in enumerate(self._item_widgets):
             row = self._first_row + slot
@@ -237,6 +259,33 @@ class SearchPanel[T](ModalContent):
                 self._item_widget_rows[slot] = row
                 item_widget.setHidden(False)
                 self.set_item_widget(self._search_results[row], row)
+            item_widget.set_highlighted(is_field_focused and row == self._highlighted_row)
+        view.create_from_query_button.set_highlighted(
+            is_field_focused and self._highlighted_row == len(self._search_results)
+        )
+
+    def _row_count(self) -> int:
+        create_rows = 1 if self._is_create_from_query_button_in_layout else 0
+        return len(self._search_results) + create_rows
+
+    def _highlight_slot_row(self, slot: int) -> None:
+        self._highlighted_row = self._item_widget_rows[slot]
+        self._fill_item_widgets()
+
+    def _move_highlight(self, delta: int) -> None:
+        row_count = self._row_count()
+        if not row_count:
+            return
+        if self._highlighted_row is None:
+            self._highlighted_row = 0
+        else:
+            self._highlighted_row = max(0, min(self._highlighted_row + delta, row_count - 1))
+
+        view = self.layout()
+        padding = view.scroll_layout.contentsMargins().top()
+        center = padding + self._highlighted_row * _ROW_HEIGHT + CapsuleView.HEIGHT // 2
+        view.scroll_area.ensureVisible(0, center, 0, CapsuleView.HEIGHT // 2 + padding)
+        self._fill_item_widgets()
 
     def search_items(self, query: str | None) -> list[T]:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError()
@@ -252,6 +301,7 @@ class SearchPanel[T](ModalContent):
     @override
     def showEvent(self, event: QShowEvent) -> None:
         if isinstance(self.window(), Modal):
+            self._highlighted_row = None
             self.update_items()
             self.scroll_to(0)
             self.clear_search_query()
@@ -261,19 +311,33 @@ class SearchPanel[T](ModalContent):
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.Resize:
+        if watched is self.layout().search_field:
+            if event.type() in {QEvent.Type.FocusIn, QEvent.Type.FocusOut}:
+                self._fill_item_widgets()
+            elif (
+                isinstance(event, QtGui.QKeyEvent)
+                and event.type() == QEvent.Type.KeyPress
+                and event.key() in {QtCore.Qt.Key.Key_Up, QtCore.Qt.Key.Key_Down}
+                and event.modifiers() & ~QtCore.Qt.KeyboardModifier.KeypadModifier
+                == QtCore.Qt.KeyboardModifier.NoModifier
+            ):
+                self._move_highlight(1 if event.key() == QtCore.Qt.Key.Key_Down else -1)
+                return True
+        elif event.type() == QEvent.Type.Resize:
             self._fill_item_widgets()
         return super().eventFilter(watched, event)
 
     @override
     def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
         # When Escape is pressed, focus back on the search box.
-        # If focus is already on the search box, close the modal.
+        # If focus is already on the search box, clear any query first, then close the modal.
         if event.key() == QtCore.Qt.Key.Key_Escape:
-            if self.layout().search_field.hasFocus():
-                super().keyPressEvent(event)
-            else:
+            if not self.layout().search_field.hasFocus():
                 self.focus_search_box(select_all=True)
+            elif self.get_search_query():
+                self.clear_search_query()
+            elif isinstance(self.window(), Modal):
+                super().keyPressEvent(event)
 
     def create_item(self, edit_item_panel: ModalContent) -> None:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError()

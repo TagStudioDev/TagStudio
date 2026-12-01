@@ -71,6 +71,7 @@ class Capsule(QWidget):
         self._effect = WidgetEffects()
         self._icon: bytes | None = None
         self._is_clickable = True
+        self._is_highlighted = False
         self._is_colorless = True
         self._is_dashed = is_dashed
         self._is_pill: bool | None = None
@@ -195,6 +196,11 @@ class Capsule(QWidget):
             Qt.CursorShape.PointingHandCursor if clickable else Qt.CursorShape.ArrowCursor
         )
 
+    def set_highlighted(self, is_highlighted: bool) -> None:
+        if is_highlighted != self._is_highlighted:
+            self._is_highlighted = is_highlighted
+            self.update()
+
     def set_pinned(self, is_pinned: bool) -> None:
         """Show whether the capsule item is pinned in the Pin/Unpin action."""
         self._is_pinned = is_pinned
@@ -287,8 +293,9 @@ class Capsule(QWidget):
             icon_slot = QRect(rect.topLeft(), QSize(view.HEIGHT, view.HEIGHT))
             icon_color = primary if is_down else text
             paint_icon(painter, icon_slot, radius, self._icon, icon_color)
-        if button.hasFocus() and self.window().testAttribute(
-            Qt.WidgetAttribute.WA_KeyboardFocusChange
+        if self._is_highlighted or (
+            button.hasFocus()
+            and self.window().testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange)
         ):
             self._effect.paint_focus_ring(painter, rect, radius)
         painter.end()
