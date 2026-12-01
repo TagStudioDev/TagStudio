@@ -351,11 +351,8 @@ class MenuBar(QMenuBar):
     def update_clipboard_actions(self) -> None:
         """Enable/disable library clipboard actions."""
         selected = self._driver.selection.selected
-        copy_buffer = self._driver.copy_buffer
         self.copy_tags_and_fields_action.setEnabled(len(selected) == 1)
-        self.paste_tag_and_fields_action.setEnabled(
-            bool(selected and (copy_buffer["fields"] or copy_buffer["tags"]))
-        )
+        self.paste_tag_and_fields_action.setEnabled(self._driver.can_paste())
 
     def update_select_actions(self) -> None:
         """Enable/disable library selection actions."""

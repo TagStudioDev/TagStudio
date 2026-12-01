@@ -678,6 +678,11 @@ class QtDriver(BaseDriver, QObject):
         self.copy_buffer = {"fields": fields, "tags": tag_ids}
         self.main_window.menu_bar.update_clipboard_actions()
 
+    def can_paste(self) -> bool:
+        return bool(
+            self.selection.selected and (self.copy_buffer["fields"] or self.copy_buffer["tags"])
+        )
+
     def copy_tag_callback(self, tag_id: int) -> None:
         self.set_copy_buffer([tag_id], [])
 

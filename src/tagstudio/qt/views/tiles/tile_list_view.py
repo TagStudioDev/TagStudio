@@ -20,9 +20,9 @@ class TileListView(QHBoxLayout):
         self.scroll_layout.setContentsMargins(HALF_PAD, HALF_PAD, HALF_PAD, HALF_PAD)
         self.scroll_layout.setSpacing(HALF_PAD)
 
-        scroll_container = QWidget()
-        scroll_container.setObjectName("tile_scroll_container")
-        scroll_container.setLayout(self.scroll_layout)
+        self.scroll_container = QWidget()
+        self.scroll_container.setObjectName("tile_scroll_container")
+        self.scroll_container.setLayout(self.scroll_layout)
 
         self.copy_action = QAction(Translations["edit.copy_tags_and_fields"], self)
         self.copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
@@ -30,7 +30,7 @@ class TileListView(QHBoxLayout):
         self.paste_action = QAction(Translations["edit.paste_tags_and_fields"], self)
         self.paste_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditPaste))
         self.paste_action.setIconVisibleInMenu(True)
-        scroll_container.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.scroll_container.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
         self.scroll_area = QScrollArea()
         self.scroll_area.setObjectName("tile_scroll_area")
@@ -45,6 +45,6 @@ class TileListView(QHBoxLayout):
         # rounded corners are maintained when scrolling. I was unable to
         # find the right trick to only select that particular element.
         self.scroll_area.setStyleSheet(inset_container_style("tile_scroll_container"))
-        self.scroll_area.setWidget(scroll_container)
+        self.scroll_area.setWidget(self.scroll_container)
 
         self.addWidget(self.scroll_area)

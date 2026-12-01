@@ -22,7 +22,6 @@ from tagstudio.core.library.alchemy.fields import (
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.alchemy.models import Entry
 from tagstudio.core.library.tag_cache import CachedTag
-from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations, field_type_name, tag_and_field_counts
 from tagstudio.qt.controllers.edit_text import EditText
 from tagstudio.qt.controllers.inset_frame import InsetFrame
@@ -71,9 +70,7 @@ class TileList(InsetFrame):
         view = self.layout()
         view.copy_action.triggered.connect(self.driver.copy_fields_action_callback)
         view.paste_action.triggered.connect(self.driver.paste_fields_action_callback)
-        unwrap(view.scroll_area.widget()).customContextMenuRequested.connect(
-            self._show_background_menu
-        )
+        view.scroll_container.customContextMenuRequested.connect(self._show_background_menu)
 
     @override
     def layout(self) -> TileListView:
@@ -122,7 +119,7 @@ class TileList(InsetFrame):
         copy_buffer = self.driver.copy_buffer
         paste_tag_count, paste_field_count = len(copy_buffer["tags"]), len(copy_buffer["fields"])
         has_paste = bool(paste_tag_count or paste_field_count)
-        view.paste_action.setEnabled(bool(selected) and has_paste)
+        view.paste_action.setEnabled(self.driver.can_paste())
         view.paste_action.setText(
             Translations.format(
                 "edit.paste_items", items=tag_and_field_counts(paste_tag_count, paste_field_count)
@@ -131,7 +128,7 @@ class TileList(InsetFrame):
             else Translations["edit.paste_tags_and_fields"]
         )
 
-        background = unwrap(view.scroll_area.widget())
+        background = view.scroll_container
         QMenu.exec(
             [view.copy_action, view.paste_action], background.mapToGlobal(pos), None, background
         )
@@ -234,7 +231,7 @@ class TileList(InsetFrame):
         """Lay out the tiles and scroll area now."""
         view = self.layout()
         # Lay out children first so no frame paints between their queued layout passes
-        for widget in reversed(unwrap(view.scroll_area.widget()).findChildren(QWidget)):
+        for widget in reversed(view.scroll_container.findChildren(QWidget)):
             if (layout := QWidget.layout(widget)) is not None:
                 layout.activate()
         QCoreApplication.sendEvent(view.scroll_area, QEvent(QEvent.Type.LayoutRequest))
