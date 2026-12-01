@@ -39,6 +39,7 @@ class Capsule(QWidget):
 
     on_click = Signal()
     on_context_menu = Signal()
+    on_copy = Signal()
     on_delete = Signal()
     on_edit = Signal()
     on_pin = Signal(bool)
@@ -52,6 +53,7 @@ class Capsule(QWidget):
         has_pin: bool = False,
         has_delete: bool = False,
         search_label: str | None = None,
+        copy_label: str | None = None,
         remove_label: str | None = None,
         is_tag: bool = False,
         is_stretched: bool = False,
@@ -92,9 +94,14 @@ class Capsule(QWidget):
             search_action = self._add_action(search_label, self.on_search)
             search_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.SystemSearch))
             search_action.setIconVisibleInMenu(True)
+        if copy_label or has_pin:
+            self._add_separator()
+        if copy_label:
+            copy_action = self._add_action(copy_label, self.on_copy)
+            copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
+            copy_action.setIconVisibleInMenu(True)
         self._pin_action: QAction | None = None
         if has_pin:
-            self._add_separator()
             self._pin_action = QAction(Translations["generic.pin"], self)
             self._pin_action.triggered.connect(lambda: self.on_pin.emit(not self._is_pinned))
             self._pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))

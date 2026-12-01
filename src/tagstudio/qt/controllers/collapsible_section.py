@@ -12,7 +12,7 @@ from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.styles.color_overlay import svg_color_overlay, theme_foreground_color
 from tagstudio.qt.views.styles.stylesheets import CHEVRON_SIZE, HALF_PAD, icon_button_style
 
-_TITLE_ICON_SIZE = QSize(16, 16)
+_TITLE_ICON_SIZE = QSize(18, 18)
 
 
 class CollapsibleSection(QWidget):

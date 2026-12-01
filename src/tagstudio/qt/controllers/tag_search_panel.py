@@ -27,6 +27,7 @@ logger = structlog.get_logger(__name__)
 
 class TagSearchPanel(SearchPanel[int]):
     search_for_tag = Signal(int)
+    copy_tag_requested = Signal(int)
     delete_tag_requested = Signal(int)
     _tags_edited = Signal(set)
 
@@ -38,6 +39,7 @@ class TagSearchPanel(SearchPanel[int]):
         view: SearchPanelView | None = None,
         tag_lists_state: TagListsState | None = None,
         has_search: bool = False,
+        has_copy: bool = False,
         has_delete: bool = False,
     ):
         super().__init__(
@@ -48,6 +50,7 @@ class TagSearchPanel(SearchPanel[int]):
         self._lib = library
         self._tag_lists_state = tag_lists_state
         self._has_search = has_search
+        self._has_copy = has_copy
         self._has_delete = has_delete
         self.layout().create_from_query_button.set_is_tag(True)
         self._tags_edited.connect(self._on_tags_edited)
@@ -143,6 +146,7 @@ class TagSearchPanel(SearchPanel[int]):
         with catch_warnings(record=True):
             capsule.on_click.disconnect()
             capsule.on_context_menu.disconnect()
+            capsule.on_copy.disconnect()
             capsule.on_delete.disconnect()
             capsule.on_edit.disconnect()
             capsule.on_pin.disconnect()
@@ -157,6 +161,7 @@ class TagSearchPanel(SearchPanel[int]):
             capsule.on_pin.connect(
                 lambda is_pinned, tag_id=item: tag_lists_state.set_pinned(tag_id, is_pinned)
             )
+        capsule.on_copy.connect(lambda tag_id=item: self.copy_tag_requested.emit(tag_id))
         capsule.on_delete.connect(lambda tag_id=item: self.delete_tag_requested.emit(tag_id))
         capsule.on_edit.connect(lambda tag_id=item: self.on_item_edit(tag_id))
         capsule.on_remove.connect(lambda tag_id=item: self._on_item_remove(tag_id))
@@ -199,6 +204,7 @@ class TagSearchPanel(SearchPanel[int]):
             has_pin=self._tag_lists_state is not None,
             has_delete=self._has_delete,
             search_label=Translations["tag.search_for_tag"] if self._has_search else None,
+            copy_label=Translations["tag.copy"] if self._has_copy else None,
             is_tag=True,
             is_stretched=True,
         )

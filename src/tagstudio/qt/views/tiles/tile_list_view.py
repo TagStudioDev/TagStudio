@@ -3,8 +3,10 @@
 
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
+from tagstudio.i18n.translations import Translations
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD, inset_container_style
 
 
@@ -21,6 +23,14 @@ class TileListView(QHBoxLayout):
         scroll_container = QWidget()
         scroll_container.setObjectName("tile_scroll_container")
         scroll_container.setLayout(self.scroll_layout)
+
+        self.copy_action = QAction(Translations["edit.copy_tags_and_fields"], self)
+        self.copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
+        self.copy_action.setIconVisibleInMenu(True)
+        self.paste_action = QAction(Translations["edit.paste_tags_and_fields"], self)
+        self.paste_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditPaste))
+        self.paste_action.setIconVisibleInMenu(True)
+        scroll_container.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
         self.scroll_area = QScrollArea()
         self.scroll_area.setObjectName("tile_scroll_area")

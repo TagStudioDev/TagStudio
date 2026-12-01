@@ -9,9 +9,9 @@ from functools import partial
 from typing import override
 
 import structlog
-from PySide6.QtCore import QCoreApplication, QEvent, Qt, QThreadPool, Signal
+from PySide6.QtCore import QCoreApplication, QEvent, QPoint, Qt, QThreadPool, Signal
 from PySide6.QtGui import QResizeEvent
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QMenu, QMessageBox, QWidget
 
 from tagstudio.core.library.alchemy.fields import (
     BaseField,
@@ -23,7 +23,7 @@ from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.alchemy.models import Entry
 from tagstudio.core.library.tag_cache import CachedTag
 from tagstudio.core.utils.types import unwrap
-from tagstudio.i18n.translations import Translations, field_type_name
+from tagstudio.i18n.translations import Translations, field_type_name, tag_and_field_counts
 from tagstudio.qt.controllers.edit_text import EditText
 from tagstudio.qt.controllers.inset_frame import InsetFrame
 from tagstudio.qt.controllers.modal import Modal
@@ -68,6 +68,12 @@ class TileList(InsetFrame):
         self.setLayout(TileListView())
         scroll_bar = self.layout().scroll_area.verticalScrollBar()
         scroll_bar.rangeChanged.connect(self._toggle_scroll_bar)
+        view = self.layout()
+        view.copy_action.triggered.connect(self.driver.copy_fields_action_callback)
+        view.paste_action.triggered.connect(self.driver.paste_fields_action_callback)
+        unwrap(view.scroll_area.widget()).customContextMenuRequested.connect(
+            self._show_background_menu
+        )
 
     @override
     def layout(self) -> TileListView:
@@ -94,6 +100,41 @@ class TileList(InsetFrame):
             else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
         view.scroll_layout.activate()
+
+    def _show_background_menu(self, pos: QPoint) -> None:
+        """Show the context menu for the background (actions for all items)."""
+        view = self.layout()
+        selected = self.driver.selection.selected
+        entry = self.cached_entries[0] if self.cached_entries else None
+        tag_count, field_count = 0, 0
+        if len(selected) == 1 and entry is not None and entry.id == selected[0]:
+            tag_count, field_count = len(self._shown_tag_ids), len(entry.fields)
+        has_copy = bool(tag_count or field_count)
+        view.copy_action.setEnabled(has_copy)
+        view.copy_action.setText(
+            Translations.format(
+                "edit.copy_items", items=tag_and_field_counts(tag_count, field_count)
+            )
+            if has_copy
+            else Translations["edit.copy_tags_and_fields"]
+        )
+
+        copy_buffer = self.driver.copy_buffer
+        paste_tag_count, paste_field_count = len(copy_buffer["tags"]), len(copy_buffer["fields"])
+        has_paste = bool(paste_tag_count or paste_field_count)
+        view.paste_action.setEnabled(bool(selected) and has_paste)
+        view.paste_action.setText(
+            Translations.format(
+                "edit.paste_items", items=tag_and_field_counts(paste_tag_count, paste_field_count)
+            )
+            if has_paste
+            else Translations["edit.paste_tags_and_fields"]
+        )
+
+        background = unwrap(view.scroll_area.widget())
+        QMenu.exec(
+            [view.copy_action, view.paste_action], background.mapToGlobal(pos), None, background
+        )
 
     @property
     def top_entry_id(self) -> int:
@@ -352,6 +393,9 @@ class TileList(InsetFrame):
                     partial(self.update_text_field_callback, field, self.top_entry_id)
                 )
 
+                container.set_copy_callback(
+                    lambda: self.driver.set_copy_buffer([], [field]), Translations["field.copy"]
+                )
                 container.set_edit_callback(edit_modal.show)
                 container.set_remove_callback(
                     lambda: self.remove_message_box(
@@ -390,6 +434,9 @@ class TileList(InsetFrame):
                     partial(self.update_datetime_field_callback, field, self.top_entry_id)
                 )
 
+                container.set_copy_callback(
+                    lambda: self.driver.set_copy_buffer([], [field]), Translations["field.copy"]
+                )
                 container.set_edit_callback(edit_modal.show)
                 container.set_remove_callback(
                     lambda: self.remove_message_box(
@@ -402,6 +449,7 @@ class TileList(InsetFrame):
             container.set_title(field.name)
             inner_widget = TextData(title, field.name)
             container.set_inner_widget(inner_widget)
+            container.set_copy_callback()
             container.set_remove_callback(
                 lambda: self.remove_message_box(
                     prompt=self.remove_field_prompt(field.name),
@@ -478,10 +526,16 @@ class TileList(InsetFrame):
                 )
             inner_widget.set_entries([e.id for e in self.cached_entries])
             inner_widget.set_tags(tags)
+            tag_ids = [tag.id for tag in tags]
+            container.set_copy_callback(
+                lambda: self.driver.set_copy_buffer(tag_ids, []),
+                Translations.format("edit.copy_items", items=tag_and_field_counts(len(tag_ids), 0)),
+            )
         else:
             text = f"<i>{Translations['field.mixed_data']}</i>"
             inner_widget = TextData("Mixed Tags", text)  # NOTE: Unlocalized but unused
             container.set_inner_widget(inner_widget)
+            container.set_copy_callback()
 
         container.set_edit_callback()
         container.set_remove_callback()

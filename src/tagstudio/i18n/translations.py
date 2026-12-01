@@ -93,7 +93,7 @@ class Translator:
                 kwargs=kwargs,
                 language=self.__lang,
             )
-            params: defaultdict[str, Any] = defaultdict(lambda: "{unknown_key}")  # pyright: ignore[reportExplicitAny]
+            params: defaultdict[str, Any] = defaultdict(lambda: "{unknown_key}")
             params.update(kwargs)
             return text.format_map(params)
 
@@ -114,3 +114,19 @@ Translations = Translator()
 def field_type_name(class_name: str) -> str:
     """Return the translated name of a field type, given its class name."""
     return Translations[FIELD_TYPE_KEYS.get(class_name, "field_type.unknown")]
+
+
+def tag_and_field_counts(tag_count: int, field_count: int) -> str:
+    """Return translated tag and field count strings.
+
+    English examples: "5 Tags and 3 Fields", "1 Tag", "2 Fields".
+    """
+    tags = Translations.format(
+        "tag.count.singular" if tag_count == 1 else "tag.count.plural", count=tag_count
+    )
+    fields = Translations.format(
+        "field.count.singular" if field_count == 1 else "field.count.plural", count=field_count
+    )
+    if tag_count and field_count:
+        return Translations.format("edit.tags_and_fields", tags=tags, fields=fields)
+    return tags if tag_count else fields

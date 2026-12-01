@@ -5,12 +5,12 @@
 from collections.abc import Callable
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QIcon
 
 from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.tag_cache import CachedTag
-from tagstudio.i18n.translations import Translations
+from tagstudio.i18n.translations import Translations, tag_and_field_counts
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.capsule_box import CapsuleBox
 from tagstudio.qt.entry_state import EntryState
@@ -24,8 +24,10 @@ class TagCapsuleBox(CapsuleBox):
 
     tag_chosen = Signal(int)
     edit_tag_requested = Signal(int)
+    copy_tag_requested = Signal(int)
     delete_tag_requested = Signal(int)
     search_for_tag = Signal(int)
+    copy_all_requested = Signal()
     clear_requested = Signal()
 
     def __init__(
@@ -43,9 +45,18 @@ class TagCapsuleBox(CapsuleBox):
         entry_state.tags_edited.connect(self._on_tags_edited)
         self.restyle()
 
+        self._copy_action = QAction(Translations["tag.copy.plural"], self)
+        self._copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
+        self._copy_action.setIconVisibleInMenu(True)
+        self._copy_action.setEnabled(False)
+        self._copy_action.triggered.connect(self.copy_all_requested.emit)
+        separator = QAction(self)
+        separator.setSeparator(True)
         clear_action = QAction(Translations["generic.clear"], self)
+        clear_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditClear))
+        clear_action.setIconVisibleInMenu(True)
         clear_action.triggered.connect(self.clear_requested.emit)
-        self.addAction(clear_action)
+        self.addActions([self._copy_action, separator, clear_action])
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
     @property
@@ -59,6 +70,12 @@ class TagCapsuleBox(CapsuleBox):
         if self._sort_key is not None:
             tags.sort(key=self._sort_key)
         self._tag_ids = [tag.id for tag in tags]
+        self._copy_action.setText(
+            Translations.format("edit.copy_items", items=tag_and_field_counts(len(tags), 0))
+            if tags
+            else Translations["tag.copy.plural"]
+        )
+        self._copy_action.setEnabled(bool(tags))
         capsules: list[Capsule] = []
         for tag in tags:
             capsule = Capsule(
@@ -66,6 +83,7 @@ class TagCapsuleBox(CapsuleBox):
                 has_pin=True,
                 has_delete=True,
                 search_label=Translations["tag.search_for_tag"],
+                copy_label=Translations["tag.copy"],
                 is_tag=True,
             )
             capsule.set_text(self._lib.tag_display_name(tag))
@@ -78,6 +96,7 @@ class TagCapsuleBox(CapsuleBox):
                     self._tag_lists_state.is_pinned(tag_id)
                 )
             )
+            capsule.on_copy.connect(lambda tag_id=tag.id: self.copy_tag_requested.emit(tag_id))
             capsule.on_delete.connect(lambda tag_id=tag.id: self.delete_tag_requested.emit(tag_id))
             capsule.on_edit.connect(lambda tag_id=tag.id: self.edit_tag_requested.emit(tag_id))
             capsule.on_pin.connect(

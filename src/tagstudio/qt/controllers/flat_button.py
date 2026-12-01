@@ -19,7 +19,9 @@ _DISABLED_OPACITY = 0.5
 class FlatButton(QPushButton):
     """An icon-only button, using outlined/solid variants to indicate its state."""
 
-    def __init__(self, svg: bytes, solid_svg: bytes, icon_size: int = FLAT_ICON_SIZE) -> None:
+    def __init__(
+        self, svg: bytes, solid_svg: bytes, icon_size: int = FLAT_ICON_SIZE, size: int = MED_HEIGHT
+    ) -> None:
         super().__init__()
         self._svg = svg
         self._solid_svg = solid_svg
@@ -31,7 +33,7 @@ class FlatButton(QPushButton):
         self._spin.setDuration(_SPIN_DURATION_MS)
         self._spin.setLoopCount(-1)
         self._spin.valueChanged.connect(self._set_angle)
-        self.setFixedSize(MED_HEIGHT, MED_HEIGHT)
+        self.setFixedSize(size, size)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 

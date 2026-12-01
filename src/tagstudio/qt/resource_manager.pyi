@@ -36,12 +36,12 @@ class ResourceManager:
     chevron_down: bytes
     colors_icon: bytes
     colors_icon_solid: bytes
-    copy: Image.Image
+    copy_icon_solid: bytes
     database: Image.Image
     document: Image.Image
     dupe_file_stat: Image.Image
     ebook: Image.Image
-    edit: Image.Image
+    edit_icon_solid: bytes
     entries_icon: bytes
     entries_icon_solid: bytes
     eye: bytes
@@ -107,7 +107,7 @@ class ResourceManager:
     tags_icon: bytes
     tags_icon_solid: bytes
     thumb_loading: Image.Image
-    trash: Image.Image
+    trash_icon_solid: bytes
     ts_logo_text_color: Image.Image
     ts_logo_text_mono: Image.Image
     unlinked_stat: Image.Image

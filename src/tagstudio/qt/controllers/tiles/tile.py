@@ -25,8 +25,11 @@ class Tile(QWidget):
         self.copy_callback: Callable[[], None] | None = None
         self.edit_callback: Callable[[], None] | None = None
         self.remove_callback: Callable[[], None] | None = None
+        self._is_copied = False
+        self._is_menu_open = False
 
         self.setLayout(TileView())
+        self.addAction(self.layout().copy_action)
         self.set_title(title)
         self.setStyleSheet(container_style())
 
@@ -36,14 +39,38 @@ class Tile(QWidget):
         assert isinstance(layout, TileView)
         return layout
 
-    def set_copy_callback(self, callback: Callable[[], None] | None = None) -> None:
+    def set_copy_callback(
+        self, callback: Callable[[], None] | None = None, label: str = ""
+    ) -> None:
+        view = self.layout()
         with catch_warnings(record=True):
-            self.layout().copy_button.clicked.disconnect()
+            view.copy_button.clicked.disconnect()
+            view.copy_action.triggered.disconnect()
 
         self.copy_callback = callback
-        self._keep_button_space(self.layout().copy_button, keep=callback is not None)
+        self._set_copied(is_copied=False)
+        self._keep_button_space(view.copy_button, keep=callback is not None)
+        view.copy_action.setText(label)
+        view.copy_button.setToolTip(label)
+        self.setContextMenuPolicy(
+            Qt.ContextMenuPolicy.ActionsContextMenu
+            if callback
+            else Qt.ContextMenuPolicy.DefaultContextMenu
+        )
         if callback:
-            self.layout().copy_button.clicked.connect(callback)
+            view.copy_button.clicked.connect(callback)
+            view.copy_button.clicked.connect(lambda: self._set_copied(is_copied=True))
+            view.copy_action.triggered.connect(callback)
+
+    def _set_copied(self, is_copied: bool) -> None:
+        if is_copied != self._is_copied:
+            self._is_copied = is_copied
+            self._restyle()
+
+    def _restyle(self) -> None:
+        self.setStyleSheet(
+            container_style(is_highlighted=self._is_menu_open, is_copied=self._is_copied)
+        )
 
     def set_edit_callback(self, callback: Callable[[], None] | None = None) -> None:
         with catch_warnings(record=True):
@@ -96,10 +123,20 @@ class Tile(QWidget):
         self.layout().title_widget.setText(self.title)
 
     @override
+    def event(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.ContextMenu and self.copy_callback:
+            self._is_menu_open = True
+            self._restyle()
+            is_handled = super().event(event)
+            self._is_menu_open = False
+            self._restyle()
+            return is_handled
+        return super().event(event)
+
+    @override
     def changeEvent(self, event: QEvent) -> None:
         if event.type() == QEvent.Type.ThemeChange:
-            self.setStyleSheet(container_style())
-            self.layout().set_button_icons()
+            self._restyle()
         super().changeEvent(event)
 
     @override
@@ -125,5 +162,6 @@ class Tile(QWidget):
             layout.edit_button.setHidden(True)
         if self.remove_callback:
             layout.remove_button.setHidden(True)
+        self._set_copied(is_copied=False)
         self.update()
         return super().leaveEvent(event)

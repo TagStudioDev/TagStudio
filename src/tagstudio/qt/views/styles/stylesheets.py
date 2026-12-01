@@ -75,12 +75,18 @@ class TagShape(metaclass=Singleton):
         return inset - TagShape.PILL_INSET_REDUCTION if TagShape.is_pill else inset
 
 
-def container_style() -> str:
+def container_style(is_highlighted: bool = False, is_copied: bool = False) -> str:
     """Style used for Tile widgets."""
-    hover = "#0FFFFFFF" if is_dark_theme() else "#22000000"
+    hover_color = QColor("#0FFFFFFF" if is_dark_theme() else "#22000000")
+    if is_copied:
+        hover_color = Palette.accent_alt()
+        hover_color.setAlpha(100)
+    hover = f"rgba{hover_color.toTuple()}"
+    background = f"background-color: {hover};" if is_highlighted else ""
     return f"""
     QWidget#tile{{
         border-radius: 4px;
+        {background}
     }}
     QWidget#tile::hover{{
         background-color: {hover};

@@ -63,9 +63,9 @@
         "mode": "rb",
         "path": "qt/images/rail/bxs-palette.svg"
     },
-    "copy": {
-        "mode": "pil",
-        "path": "qt/images/bxs-clipboard-regular.png"
+    "copy_icon_solid": {
+        "mode": "rb",
+        "path": "qt/images/tiles/bx-clipboard.svg"
     },
     "database": {
         "mode": "pil",
@@ -91,9 +91,9 @@
         "mode": "pil",
         "path": "qt/images/file_icons/ebook.png"
     },
-    "edit": {
-        "mode": "pil",
-        "path": "qt/images/bxs-pencil-solid.png"
+    "edit_icon_solid": {
+        "mode": "rb",
+        "path": "qt/images/tiles/bxs-pencil.svg"
     },
     "entries_icon": {
         "mode": "rb",
@@ -355,9 +355,9 @@
         "mode": "pil",
         "path": "qt/images/thumb_loading.png"
     },
-    "trash": {
-        "mode": "pil",
-        "path": "qt/images/bxs-trash-solid.png"
+    "trash_icon_solid": {
+        "mode": "rb",
+        "path": "qt/images/tiles/bxs-trash.svg"
     },
     "ts_logo_text_color": {
         "mode": "pil",

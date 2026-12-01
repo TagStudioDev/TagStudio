@@ -33,9 +33,6 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 
 [[annotations]]
 path = [
-    "src/tagstudio/resources/qt/images/bxs-clipboard-regular.png",
-    "src/tagstudio/resources/qt/images/bxs-pencil-solid.png",
-    "src/tagstudio/resources/qt/images/bxs-trash-solid.png",
     "src/tagstudio/resources/qt/images/file_icons/database.png",
     "src/tagstudio/resources/qt/images/media/bxs-volume-full.svg",
     "src/tagstudio/resources/qt/images/media/bxs-volume-mute.svg",
@@ -46,6 +43,8 @@ path = [
     "src/tagstudio/resources/qt/images/search/bx-shuffle.svg",
     "src/tagstudio/resources/qt/images/search/bxs-left-arrow.svg",
     "src/tagstudio/resources/qt/images/search/bxs-right-arrow.svg",
+    "src/tagstudio/resources/qt/images/tiles/bxs-pencil.svg",
+    "src/tagstudio/resources/qt/images/tiles/bxs-trash.svg",
 ]
 SPDX-FileCopyrightText = "(c) 2026 Boxicons"
 SPDX-License-Identifier = "MIT"
@@ -54,6 +53,7 @@ SPDX-License-Identifier = "MIT"
 path = [
     "src/tagstudio/resources/qt/images/bxs-chevron-down.svg",
     "src/tagstudio/resources/qt/images/media/pause.svg",
+    "src/tagstudio/resources/qt/images/tiles/bx-clipboard.svg",
 ]
 SPDX-FileCopyrightText = ["(c) 2026 Boxicons", "(c) TagStudio Contributors"]
 SPDX-License-Identifier = "MIT"

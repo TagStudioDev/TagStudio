@@ -66,6 +66,7 @@ class TagData(TileData):
                 has_pin=True,
                 has_delete=True,
                 search_label=Translations["tag.search_for_tag"],
+                copy_label=Translations["tag.copy"],
                 remove_label=Translations["tag.remove_from_entry"],
                 is_tag=True,
             )
@@ -82,6 +83,7 @@ class TagData(TileData):
             capsule.on_pin.connect(
                 lambda is_pinned, t=tag: self._driver.tag_lists_state.set_pinned(t.id, is_pinned)
             )
+            capsule.on_copy.connect(lambda t=tag: self._driver.copy_tag_callback(t.id))
             capsule.on_delete.connect(lambda t=tag: self._driver.delete_tag_callback(t.id))
             capsule.on_remove.connect(lambda t=tag: self._on_remove(t))
             capsule.on_edit.connect(lambda t=tag: self._on_edit(t))

@@ -32,6 +32,7 @@ logger = structlog.get_logger(__name__)
 
 class TagSuggestBox(SuggestBox[CachedTag]):
     search_for_tag = Signal(int)
+    copy_tag_requested = Signal(int)
     delete_tag_requested = Signal(int)
 
     def __init__(
@@ -189,6 +190,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
         with catch_warnings(record=True):
             capsule.on_click.disconnect()
             capsule.on_context_menu.disconnect()
+            capsule.on_copy.disconnect()
             capsule.on_delete.disconnect()
             capsule.on_edit.disconnect()
             capsule.on_pin.disconnect()
@@ -201,6 +203,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
         capsule.on_pin.connect(
             lambda is_pinned, tag_id=item.id: self._tag_lists_state.set_pinned(tag_id, is_pinned)
         )
+        capsule.on_copy.connect(lambda tag_id=item.id: self.copy_tag_requested.emit(tag_id))
         capsule.on_delete.connect(lambda tag_id=item.id: self.delete_tag_requested.emit(tag_id))
         capsule.on_edit.connect(lambda edit_tag=item: self._on_item_edit(edit_tag))
         capsule.on_click.connect(lambda tag=item: self._on_item_chosen(tag))
@@ -246,6 +249,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
                     has_pin=True,
                     has_delete=True,
                     search_label=Translations["tag.search_for_tag"],
+                    copy_label=Translations["tag.copy"],
                     is_tag=True,
                 )
                 capsule.on_remove.connect(self._update_items)

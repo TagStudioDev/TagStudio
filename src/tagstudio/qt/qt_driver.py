@@ -368,9 +368,11 @@ class QtDriver(BaseDriver, QObject):
             view=tsp_view,
             tag_lists_state=self.tag_lists_state,
             has_search=True,
+            has_copy=True,
             has_delete=True,
         )
         tsp.search_for_tag.connect(self.search_for_tag_callback)
+        tsp.copy_tag_requested.connect(self.copy_tag_callback)
         tsp.delete_tag_requested.connect(self.delete_tag_callback)
         self.tag_manager = Modal(tsp, Translations["tag_manager.title"])
 
@@ -399,6 +401,7 @@ class QtDriver(BaseDriver, QObject):
 
         tag_search = self.main_window.tagging_panel.tag_search
         tag_search.search_for_tag.connect(self.search_for_tag_callback)
+        tag_search.copy_tag_requested.connect(self.copy_tag_callback)
         tag_search.delete_tag_requested.connect(self.delete_tag_callback)
         tag_search.item_chosen.connect(
             lambda chosen_tag: self.add_tags_to_selected_callback([chosen_tag])
@@ -407,6 +410,10 @@ class QtDriver(BaseDriver, QObject):
 
         pinned_tags = self.main_window.tagging_panel.pinned_tags
         pinned_tags.search_for_tag.connect(self.search_for_tag_callback)
+        pinned_tags.copy_tag_requested.connect(self.copy_tag_callback)
+        pinned_tags.copy_all_requested.connect(
+            lambda: self.set_copy_buffer(pinned_tags.tag_ids, [])
+        )
         pinned_tags.delete_tag_requested.connect(self.delete_tag_callback)
         pinned_tags.tag_chosen.connect(
             lambda chosen_tag: self.add_tags_to_selected_callback([chosen_tag])
@@ -415,6 +422,10 @@ class QtDriver(BaseDriver, QObject):
 
         recent_tags = self.main_window.tagging_panel.recent_tags
         recent_tags.search_for_tag.connect(self.search_for_tag_callback)
+        recent_tags.copy_tag_requested.connect(self.copy_tag_callback)
+        recent_tags.copy_all_requested.connect(
+            lambda: self.set_copy_buffer(recent_tags.tag_ids, [])
+        )
         recent_tags.delete_tag_requested.connect(self.delete_tag_callback)
         recent_tags.tag_chosen.connect(
             lambda chosen_tag: self.entry_state.add_tags(self.selection.selected, chosen_tag)
@@ -591,6 +602,7 @@ class QtDriver(BaseDriver, QObject):
         self.main_window.search_bar.set_query("")
         self.main_window.tagging_panel.tag_search.set_search_query("")
         self.tag_lists_state.close()
+        self.copy_buffer = {"fields": [], "tags": []}
         self.main_window.set_results_text("")
         scrollbar: QScrollArea = self.main_window.thumb_grid.scroll_area
         scrollbar.verticalScrollBar().setValue(0)
@@ -661,6 +673,13 @@ class QtDriver(BaseDriver, QObject):
         self.navigator.update_browsing_state(
             BrowsingState.from_tag_id(tag_id, self.navigator.browsing_history.current)
         )
+
+    def set_copy_buffer(self, tag_ids: list[int], fields: list[Any]) -> None:
+        self.copy_buffer = {"fields": fields, "tags": tag_ids}
+        self.main_window.menu_bar.update_clipboard_actions()
+
+    def copy_tag_callback(self, tag_id: int) -> None:
+        self.set_copy_buffer([tag_id], [])
 
     def delete_tag_callback(self, tag_id: int) -> None:
         tag = self.lib.get_cached_tag(tag_id)
@@ -1107,27 +1126,29 @@ class QtDriver(BaseDriver, QObject):
         if len(self.selection.selected) > 0:
             entry = self.lib.get_entry_full(self.selection.selected[0])
             if entry:
-                self.copy_buffer["fields"] = entry.fields
-                self.copy_buffer["tags"] = list(
-                    self.entry_state.tag_ids_with_pending_writes(
-                        entry.id, {tag.id for tag in entry.tags}
-                    )
+                self.set_copy_buffer(
+                    list(
+                        self.entry_state.tag_ids_with_pending_writes(
+                            entry.id, {tag.id for tag in entry.tags}
+                        )
+                    ),
+                    entry.fields,
                 )
-        self.main_window.menu_bar.update_clipboard_actions()
 
     def paste_fields_action_callback(self):
-        for id in self.selection.selected:
-            entry = self.lib.get_entry_full(id, with_fields=True, with_tags=False)
-            if not entry:
-                continue
-            existing_fields = entry.fields
-            for field in self.copy_buffer["fields"]:
-                exists = False
-                for e in existing_fields:
-                    if field == e:
-                        exists = True
-                if not exists:
-                    self.lib.add_field_to_entries(id, field=field)
+        if self.copy_buffer["fields"]:
+            for id in self.selection.selected:
+                entry = self.lib.get_entry_full(id, with_fields=True, with_tags=False)
+                if not entry:
+                    continue
+                existing_fields = entry.fields
+                for field in self.copy_buffer["fields"]:
+                    exists = False
+                    for e in existing_fields:
+                        if field == e:
+                            exists = True
+                    if not exists:
+                        self.lib.add_field_to_entries(id, field=field)
         if self.copy_buffer["tags"]:
             self.entry_state.add_tags(self.selection.selected, self.copy_buffer["tags"])
         elif len(self.selection.selected) == 1:

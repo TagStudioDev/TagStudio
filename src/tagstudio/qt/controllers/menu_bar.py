@@ -32,8 +32,8 @@ class MenuBar(QMenuBar):
 
     edit_menu: QMenu
     new_tag_action: QAction
-    copy_fields_action: QAction
-    paste_fields_action: QAction
+    copy_tags_and_fields_action: QAction
+    paste_tag_and_fields_action: QAction
     delete_file_action: QAction
     ignore_files_action: QAction
     tag_manager_action: QAction
@@ -135,17 +135,17 @@ class MenuBar(QMenuBar):
         self.edit_menu.addAction(self.new_tag_action)
         self.edit_menu.addSeparator()
 
-        # Copy Fields
-        self.copy_fields_action = QAction(Translations["edit.copy_fields"], self)
-        self.copy_fields_action.setShortcut(QKeySequence("Ctrl+C"))
-        self.copy_fields_action.setEnabled(False)
-        self.edit_menu.addAction(self.copy_fields_action)
+        # Copy Tags and Fields
+        self.copy_tags_and_fields_action = QAction(Translations["edit.copy_tags_and_fields"], self)
+        self.copy_tags_and_fields_action.setShortcut(QKeySequence("Ctrl+Shift+C"))
+        self.copy_tags_and_fields_action.setEnabled(False)
+        self.edit_menu.addAction(self.copy_tags_and_fields_action)
 
-        # Paste Fields
-        self.paste_fields_action = QAction(Translations["edit.paste_fields"], self)
-        self.paste_fields_action.setShortcut(QKeySequence("Ctrl+V"))
-        self.paste_fields_action.setEnabled(False)
-        self.edit_menu.addAction(self.paste_fields_action)
+        # Paste Tags and Fields
+        self.paste_tag_and_fields_action = QAction(Translations["edit.paste_tags_and_fields"], self)
+        self.paste_tag_and_fields_action.setShortcut(QKeySequence("Ctrl+Shift+V"))
+        self.paste_tag_and_fields_action.setEnabled(False)
+        self.edit_menu.addAction(self.paste_tag_and_fields_action)
         self.edit_menu.addSeparator()
 
         # Move Files to Trash
@@ -309,8 +309,8 @@ class MenuBar(QMenuBar):
         self.close_library_action.triggered.connect(driver.close_library)
 
         self.new_tag_action.triggered.connect(driver.open_new_tag_modal)
-        self.copy_fields_action.triggered.connect(driver.copy_fields_action_callback)
-        self.paste_fields_action.triggered.connect(driver.paste_fields_action_callback)
+        self.copy_tags_and_fields_action.triggered.connect(driver.copy_fields_action_callback)
+        self.paste_tag_and_fields_action.triggered.connect(driver.paste_fields_action_callback)
         self.delete_file_action.triggered.connect(lambda: driver.delete_files_callback(""))
         self.ignore_files_action.triggered.connect(lambda: unwrap(driver.ignore_files_modal).show())
         self.tag_manager_action.triggered.connect(lambda: unwrap(driver.tag_manager).show())
@@ -351,8 +351,8 @@ class MenuBar(QMenuBar):
         """Enable/disable library clipboard actions."""
         selected = self._driver.selection.selected
         copy_buffer = self._driver.copy_buffer
-        self.copy_fields_action.setEnabled(len(selected) == 1)
-        self.paste_fields_action.setEnabled(
+        self.copy_tags_and_fields_action.setEnabled(len(selected) == 1)
+        self.paste_tag_and_fields_action.setEnabled(
             bool(selected and (copy_buffer["fields"] or copy_buffer["tags"]))
         )
 
