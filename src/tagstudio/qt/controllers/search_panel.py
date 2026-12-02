@@ -14,6 +14,7 @@ from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.modal_content import ModalContent
+from tagstudio.qt.helpers.escape_text import escape_text
 from tagstudio.qt.views.capsule_view import CapsuleView
 from tagstudio.qt.views.search_panel_view import SearchPanelView
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD
@@ -36,6 +37,7 @@ class SearchPanel[T](ModalContent):
         super().__init__()
         self._is_chooser = is_chooser
         self._is_create_from_query_button_in_layout = False
+        self._create_from_query_key = "item.create_from_query"
 
         # Items
         self._excluded: list[int] = exclude or []
@@ -116,8 +118,8 @@ class SearchPanel[T](ModalContent):
             capsule.set_clickable(clickable)
 
     def on_search_query_changed(self, query: str) -> None:
-        self.layout().create_from_query_button.set_text(
-            Translations.format("item.create_from_query", query=query)
+        self.layout().create_from_query_button.layout().button.setText(
+            Translations.format(self._create_from_query_key, query=escape_text(query))
         )
         self.update_items(query)
         self.scroll_to(0)

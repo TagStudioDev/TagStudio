@@ -41,12 +41,16 @@ class TagSearchPanel(SearchPanel[int]):
         has_search: bool = False,
         has_copy: bool = False,
         has_delete: bool = False,
+        has_create_and_add: bool = False,
     ):
         super().__init__(
             view=view or SearchPanelView(Translations["home.search_tags"], is_chooser=is_chooser),
             exclude=exclude,
             is_chooser=is_chooser,
         )
+        self._has_create_and_add = has_create_and_add
+        if has_create_and_add:
+            self._create_from_query_key = "tag.create_add"
         self._lib = library
         self._tag_lists_state = tag_lists_state
         self._has_search = has_search
@@ -174,12 +178,15 @@ class TagSearchPanel(SearchPanel[int]):
     @override
     def create_item(self, edit_item_panel: ModalContent) -> None:
         if isinstance(edit_item_panel, edit_tag_panel.EditTagPanel):
-            self._lib.add_tag(
+            tag = self._lib.add_tag(
                 edit_item_panel.build_tag(),
                 parent_ids=edit_item_panel.parent_ids,
                 aliases=edit_item_panel.aliases,
                 exclusion_ids=edit_item_panel.exclusion_ids,
             )
+            if tag is not None and self._has_create_and_add:
+                self._on_item_chosen(tag.id)
+                self.clear_search_query()
 
         edit_item_panel.hide()
         self.on_search_query_changed(self.get_search_query())

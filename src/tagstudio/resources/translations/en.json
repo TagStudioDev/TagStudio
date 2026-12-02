@@ -443,6 +443,7 @@
     "tag.count.plural": "{count} Tags",
     "tag.count.singular": "{count} Tag",
     "tag.create": "Create Tag",
+    "tag.create_add": "Create && Add \"{query}\"",
     "tag.disambiguation.tooltip": "Use this tag for disambiguation",
     "tag.dont_show_in_category": "Don't Show in \"{category}\"",
     "tag.edit": "Edit Tag",

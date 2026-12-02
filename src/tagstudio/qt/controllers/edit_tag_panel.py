@@ -94,7 +94,7 @@ class EditTagPanel(ModalContent):
 
         tsp_view = SearchPanelView(placeholder_text=Translations["home.search_tags"])
         tsp = tag_search_panel.TagSearchPanel(
-            self._lib, exclude=[tag.id] if tag else [], view=tsp_view
+            self._lib, exclude=[tag.id] if tag else [], view=tsp_view, has_create_and_add=True
         )
         tsp.item_chosen.connect(self._add_parent_tag_callback)
         self._add_parent_tag_modal = Modal(tsp, title=Translations["tag.parent_tags.add"])
