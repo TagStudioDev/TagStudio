@@ -3,7 +3,7 @@
 
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QTransform
+from PySide6.QtGui import QAction, QIcon, QTransform
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QGridLayout,
@@ -42,9 +42,17 @@ class FileAttributesView(QVBoxLayout):
         self.setSpacing(0)
 
         self.open_file_action = QAction(Translations["file.open_file"], self)
+        self.open_file_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.DocumentOpen))
+        self.open_file_action.setIconVisibleInMenu(True)
         self.open_explorer_action = QAction(open_file_str(), self)
+        self.open_explorer_action.setIcon(QIcon.fromTheme("folder"))
+        self.open_explorer_action.setIconVisibleInMenu(True)
         self.copy_filename_action = QAction(Translations["file.copy_filename"], self)
+        self.copy_filename_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
+        self.copy_filename_action.setIconVisibleInMenu(True)
         self.copy_path_action = QAction(Translations["file.copy_path"], self)
+        self.copy_path_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
+        self.copy_path_action.setIconVisibleInMenu(True)
 
         self.message_label = QLabel()
         self.message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)

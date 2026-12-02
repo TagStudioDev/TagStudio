@@ -11,11 +11,11 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QMenu, QMenuBar, QWidget
 
 from tagstudio.core.utils.types import unwrap
-from tagstudio.i18n.platform_strings import trash_term
+from tagstudio.i18n.platform_strings import move_to_trash_str
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.app_settings import ShowFilepathOption
 from tagstudio.qt.helpers.escape_text import escape_text
-from tagstudio.qt.helpers.mnemonics import assign_mnemonics
+from tagstudio.qt.helpers.mnemonics import assign_mnemonics, remove_mnemonic_marker
 
 if typing.TYPE_CHECKING:
     from tagstudio.qt.qt_driver import QtDriver
@@ -150,10 +150,7 @@ class MenuBar(QMenuBar):
         self.edit_menu.addSeparator()
 
         # Move Files to Trash
-        self.delete_file_action = QAction(
-            Translations.format("menu.delete_selected_files_ambiguous", trash_term=trash_term()),
-            self,
-        )
+        self.delete_file_action = QAction(move_to_trash_str(1), self)
         self.delete_file_action.setShortcut(QtCore.Qt.Key.Key_Delete)
         self.delete_file_action.setEnabled(False)
         self.edit_menu.addAction(self.delete_file_action)
@@ -347,6 +344,13 @@ class MenuBar(QMenuBar):
     def _on_selection_changed(self) -> None:
         self.update_clipboard_actions()
         self.update_select_actions()
+        self._update_delete_file_text()
+
+    def _update_delete_file_text(self) -> None:
+        text = move_to_trash_str(len(self._driver.selection.selected))
+        if remove_mnemonic_marker(self.delete_file_action.text()) != text:
+            self.delete_file_action.setText(text)
+            assign_mnemonics(self.edit_menu)
 
     def update_clipboard_actions(self) -> None:
         """Enable/disable library clipboard actions."""

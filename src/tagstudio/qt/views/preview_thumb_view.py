@@ -5,10 +5,10 @@
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QStackedLayout, QWidget
 
-from tagstudio.i18n.platform_strings import open_file_str, trash_term
+from tagstudio.i18n.platform_strings import move_to_trash_str, open_file_str
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.mixed.media_player import MediaPlayer
 from tagstudio.qt.views.styles.corner_radius_effect import CornerRadiusEffect
@@ -30,10 +30,16 @@ class PreviewThumbView(QStackedLayout):
         self.setContentsMargins(0, 0, 0, 0)
 
         self.open_file_action = QAction(Translations["file.open_file"], self)
+        self.open_file_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.DocumentOpen))
+        self.open_file_action.setIconVisibleInMenu(True)
         self.open_explorer_action = QAction(open_file_str(), self)
-        self.delete_action = QAction(
-            Translations.format("trash.context.singular", trash_term=trash_term()), self
-        )
+        self.open_explorer_action.setIcon(QIcon.fromTheme("folder"))
+        self.open_explorer_action.setIconVisibleInMenu(True)
+        self.delete_separator = QAction(self)
+        self.delete_separator.setSeparator(True)
+        self.delete_action = QAction(move_to_trash_str(1), self)
+        self.delete_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditDelete))
+        self.delete_action.setIconVisibleInMenu(True)
 
         self.button_wrapper = QPushButton()
         self.button_wrapper.setMinimumSize(*self.MINIMUM_SIZE)
@@ -42,6 +48,7 @@ class PreviewThumbView(QStackedLayout):
         self.button_wrapper.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
         self.button_wrapper.addAction(self.open_file_action)
         self.button_wrapper.addAction(self.open_explorer_action)
+        self.button_wrapper.addAction(self.delete_separator)
         self.button_wrapper.addAction(self.delete_action)
 
         # In testing, it didn't seem possible to center the widgets directly
@@ -56,6 +63,7 @@ class PreviewThumbView(QStackedLayout):
         self.preview_animation.setCursor(Qt.CursorShape.ArrowCursor)
         self.preview_animation.addAction(self.open_file_action)
         self.preview_animation.addAction(self.open_explorer_action)
+        self.preview_animation.addAction(self.delete_separator)
         self.preview_animation.addAction(self.delete_action)
 
         self.preview_animation.setGraphicsEffect(CornerRadiusEffect(self.preview_animation, RADIUS))
@@ -64,8 +72,12 @@ class PreviewThumbView(QStackedLayout):
         self._stacked_page_setup(self.preview_animation_page, self.preview_animation)
 
         self.media_player = MediaPlayer(driver)
+        file_separator = QAction(self)
+        file_separator.setSeparator(True)
+        self.media_player.addAction(file_separator)
         self.media_player.addAction(self.open_file_action)
         self.media_player.addAction(self.open_explorer_action)
+        self.media_player.addAction(self.delete_separator)
         self.media_player.addAction(self.delete_action)
         self.media_player.setGraphicsEffect(CornerRadiusEffect(self.media_player, RADIUS))
 

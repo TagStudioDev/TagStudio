@@ -54,7 +54,7 @@ from tagstudio.core.library.sync import LibrarySyncEngine
 from tagstudio.core.utils.module_status import ModuleStatus
 from tagstudio.core.utils.ripgrep_status import RipgrepStatus
 from tagstudio.core.utils.types import unwrap
-from tagstudio.i18n.platform_strings import trash_term
+from tagstudio.i18n.platform_strings import move_to_trash_str, trash_term
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.app_settings import (
     DEFAULT_APP_SETTINGS_PATH,
@@ -810,17 +810,11 @@ class QtDriver(BaseDriver, QObject):
                 f"{perm_warning}<br>"
             )
 
-        move_key = (
-            "menu.delete_selected_files_singular"
-            if count <= 1
-            else "menu.delete_selected_files_plural"
-        )
         cancel_button = msg.addButton(
             Translations["generic.cancel_alt"], QMessageBox.ButtonRole.RejectRole
         )
         move_button: QPushButton = msg.addButton(
-            Translations.format(move_key, trash_term=trash_term()),
-            QMessageBox.ButtonRole.AcceptRole,
+            move_to_trash_str(count), QMessageBox.ButtonRole.AcceptRole
         )
         msg.setEscapeButton(cancel_button)
         msg.setDefaultButton(cancel_button)

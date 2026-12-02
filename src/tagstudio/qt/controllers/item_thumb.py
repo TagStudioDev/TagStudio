@@ -44,6 +44,7 @@ from tagstudio.core.utils.decompression import get_display_ext
 from tagstudio.core.utils.normalization import path_on_disk
 from tagstudio.core.utils.str_formatting import format_duration
 from tagstudio.core.utils.types import unwrap
+from tagstudio.i18n.platform_strings import move_to_trash_str
 from tagstudio.qt.utils.file_opener import FileOpenerHelper
 from tagstudio.qt.views.item_thumb_view import ItemThumbView
 from tagstudio.qt.views.styles.palette import Palette
@@ -502,8 +503,14 @@ class ItemThumb(QWidget):
         if not self._selected:
             self._driver.selection.toggle_item_selection(self.item_id, append=False, bridge=False)
         view = self.layout()
+        view.delete_action.setText(move_to_trash_str(len(self._driver.selection.selected)))
         QMenu.exec(
-            [view.open_file_action, view.open_explorer_action, view.delete_action],
+            [
+                view.open_file_action,
+                view.open_explorer_action,
+                view.delete_separator,
+                view.delete_action,
+            ],
             event.globalPos(),
             None,
             self,

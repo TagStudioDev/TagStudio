@@ -23,3 +23,10 @@ def trash_term() -> str:
         return Translations["trash.name.windows"]
     else:
         return Translations["trash.name.generic"]
+
+
+def move_to_trash_str(count: int) -> str:
+    key = (
+        "menu.delete_selected_files_plural" if count > 1 else "menu.delete_selected_files_singular"
+    )
+    return Translations.format(key, trash_term=trash_term())
