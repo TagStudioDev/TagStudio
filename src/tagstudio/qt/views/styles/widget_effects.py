@@ -180,9 +180,8 @@ def widget_drop_shadow(widget: QWidget) -> None:
     widget.setGraphicsEffect(shadow)
 
 
-def _embossed_fill(is_down: bool, under_mouse: bool) -> QColor:
+def _embossed_fill(is_down: bool, under_mouse: bool, is_dark: bool) -> QColor:
     """An embossed surface's fill color."""
-    is_dark = is_dark_theme()
     alpha = _EMBOSSED_FILL_ALPHA_DARK if is_dark else _EMBOSSED_FILL_ALPHA_LIGHT
     if is_down:
         alpha //= 2
@@ -264,12 +263,16 @@ class WidgetEffects:
         is_down: bool = False,
         under_mouse: bool = False,
         style: SurfaceStyle = SurfaceStyle.EMBOSSED,
+        always_dark: bool = False,
     ) -> None:
 
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         strength = _gradient_strength(rect.height(), style)
-        self._paint_background(painter, rect, radius, is_down, under_mouse, style, strength)
-        self.paint_outlines(painter, rect, radius, is_down, under_mouse, style)
+        is_dark = always_dark or is_dark_theme()
+        self._paint_background(
+            painter, rect, radius, is_down, under_mouse, is_dark, style, strength
+        )
+        self.paint_outlines(painter, rect, radius, is_down, under_mouse, style, always_dark)
 
     def paint_outlines(
         self,
@@ -279,6 +282,7 @@ class WidgetEffects:
         is_down: bool = False,
         under_mouse: bool = False,
         style: SurfaceStyle = SurfaceStyle.EMBOSSED,
+        always_dark: bool = False,
     ) -> None:
         """Paint a surface's inner and outer outlines.
 
@@ -287,8 +291,11 @@ class WidgetEffects:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rectf = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5)
         strength = _gradient_strength(rect.height(), style)
-        self._paint_outer_outline(painter, rectf, radius, is_down, under_mouse, style, strength)
-        self._paint_inner_outline(painter, rectf, radius, is_down, style, strength)
+        is_dark = always_dark or is_dark_theme()
+        self._paint_outer_outline(
+            painter, rectf, radius, is_down, under_mouse, is_dark, style, strength
+        )
+        self._paint_inner_outline(painter, rectf, radius, is_down, is_dark, style, strength)
 
     def paint_debossed(self, painter: QPainter, rect: QRect, radius: float, color: QColor) -> None:
         """Paint a colored debossed surface."""
@@ -320,6 +327,7 @@ class WidgetEffects:
         radius: float,
         is_down: bool,
         under_mouse: bool,
+        is_dark: bool,
         style: SurfaceStyle = SurfaceStyle.EMBOSSED,
         strength: float = 1.0,
     ) -> None:
@@ -336,7 +344,7 @@ class WidgetEffects:
             else:
                 top_alpha = _EMBOSSED_GRADIENT_TOP_ALPHA
 
-            painter.setBrush(_embossed_fill(is_down, under_mouse))
+            painter.setBrush(_embossed_fill(is_down, under_mouse, is_dark))
             painter.drawPath(path)
             gradient = QLinearGradient(
                 rectf.topLeft() if not is_down else rectf.bottomLeft(),
@@ -344,7 +352,7 @@ class WidgetEffects:
             )
             bottom_alpha = (
                 _EMBOSSED_GRADIENT_BOTTOM_ALPHA_DARK
-                if is_dark_theme()
+                if is_dark
                 else _EMBOSSED_GRADIENT_BOTTOM_ALPHA_LIGHT
             )
             _set_stops(
@@ -355,9 +363,7 @@ class WidgetEffects:
         elif style == SurfaceStyle.DEBOSSED:
             gradient = QLinearGradient(rectf.topLeft(), rectf.bottomLeft())
             top_alpha, bottom_alpha = (
-                _DEBOSSED_GRADIENT_ALPHAS_DARK
-                if is_dark_theme()
-                else _DEBOSSED_GRADIENT_ALPHAS_LIGHT
+                _DEBOSSED_GRADIENT_ALPHAS_DARK if is_dark else _DEBOSSED_GRADIENT_ALPHAS_LIGHT
             )
             _set_stops(
                 gradient, QColor(0, 0, 0, top_alpha), QColor(0, 0, 0, bottom_alpha), strength
@@ -373,6 +379,7 @@ class WidgetEffects:
         radius: float,
         is_down: bool,
         under_mouse: bool,
+        is_dark: bool,
         style: SurfaceStyle = SurfaceStyle.EMBOSSED,
         strength: float = 1.0,
     ) -> None:
@@ -382,7 +389,7 @@ class WidgetEffects:
 
         gradient = QLinearGradient(rect.topLeft(), rect.bottomLeft())
         if style == SurfaceStyle.EMBOSSED:
-            if is_dark_theme():
+            if is_dark:
                 top_alpha, bottom_alpha = _EMBOSSED_OUTER_OUTLINE_ALPHAS_DARK
             elif under_mouse and not is_down:
                 top_alpha, bottom_alpha = _EMBOSSED_OUTER_OUTLINE_ALPHAS_HOVER_LIGHT
@@ -394,7 +401,7 @@ class WidgetEffects:
         elif style == SurfaceStyle.DEBOSSED:
             top_alpha, bottom_alpha = (
                 _DEBOSSED_OUTER_OUTLINE_ALPHAS_DARK
-                if is_dark_theme()
+                if is_dark
                 else _DEBOSSED_OUTER_OUTLINE_ALPHAS_LIGHT
             )
             _set_stops(
@@ -417,6 +424,7 @@ class WidgetEffects:
         rect: QRectF,
         radius: float,
         is_down: bool,
+        is_dark: bool,
         style: SurfaceStyle = SurfaceStyle.EMBOSSED,
         strength: float = 1.0,
     ) -> None:
@@ -434,7 +442,7 @@ class WidgetEffects:
         if style == SurfaceStyle.EMBOSSED:
             top_alpha, bottom_alpha = (
                 _EMBOSSED_INNER_OUTLINE_ALPHAS_DARK
-                if is_dark_theme()
+                if is_dark
                 else _EMBOSSED_INNER_OUTLINE_ALPHAS_LIGHT
             )
             _set_stops(
@@ -446,7 +454,7 @@ class WidgetEffects:
         elif style == SurfaceStyle.DEBOSSED:
             top_alpha, bottom_alpha = (
                 _DEBOSSED_INNER_OUTLINE_ALPHAS_DARK
-                if is_dark_theme()
+                if is_dark
                 else _DEBOSSED_INNER_OUTLINE_ALPHAS_LIGHT
             )
             _set_stops(

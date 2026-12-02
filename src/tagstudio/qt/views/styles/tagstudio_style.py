@@ -157,6 +157,12 @@ def set_checked_by_icon(button: QPushButton, by_icon: bool) -> None:
     button.update()
 
 
+def set_always_dark(button: QPushButton) -> None:
+    """Draw a button's panel in the dark theme's style, regardless of theme set."""
+    button.setProperty("always_dark", True)  # noqa: FBT003
+    button.update()
+
+
 def set_swatch(button: QAbstractButton) -> None:
     """Draw a checkbox or radio button's indicator as a raised color swatch."""
     button.setProperty("is_swatch", True)  # noqa: FBT003
@@ -215,7 +221,8 @@ class TagStudioStyle(QProxyStyle):
                 if joined_edges:
                     self._draw_joined_panel(option, painter, radius, joined_edges)
                 else:
-                    self._draw_panel(option, painter, radius)
+                    always_dark = bool(widget.property("always_dark"))
+                    self._draw_panel(option, painter, radius, always_dark=always_dark)
             else:
                 radius = self._radius(widget, RADIUS)
                 self._draw_capsule(option, painter, colors, radius)
@@ -391,12 +398,15 @@ class TagStudioStyle(QProxyStyle):
         painter: QPainter,
         radius: float,
         style: SurfaceStyle = SurfaceStyle.EMBOSSED,
+        always_dark: bool = False,
     ) -> None:
         is_down = bool(option.state & (_State.State_Sunken | _State.State_On))
         under_mouse = bool(option.state & _State.State_MouseOver)
         painter.save()
         self._fade_if_disabled(option, painter)
-        self._effect.paint_surface(painter, option.rect, radius, is_down, under_mouse, style)
+        self._effect.paint_surface(
+            painter, option.rect, radius, is_down, under_mouse, style, always_dark
+        )
         painter.restore()
 
     def _draw_joined_panel(

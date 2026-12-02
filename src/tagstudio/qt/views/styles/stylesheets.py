@@ -274,6 +274,7 @@ def banner_notice_style() -> str:
 
     return f"""
     #banner QLabel {{ color: rgba{text_color.toTuple()}; background: transparent; }}
+    QPushButton#bannerActionButton {{ color: rgba{text_color.toTuple()}; }}
     {banner_close_button_style()}
     """
 
