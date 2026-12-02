@@ -25,7 +25,8 @@ class TextData(TileData):
         return super().layout()  # pyright: ignore[reportReturnType]
 
     def set_text(self, text: str):
-        text = linkify(text)
+        # BUG: Blank lines are still not respected with this method
+        text = linkify(text).replace("\n", "  \n")  # Force line break
         self.layout().text_label.setText(text)
 
 
