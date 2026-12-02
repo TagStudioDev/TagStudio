@@ -15,8 +15,18 @@ import rawpy
 import structlog
 from PIL import Image, UnidentifiedImageError
 from PIL.Image import DecompressionBombError
-from PySide6.QtCore import QBuffer, QByteArray, QEvent, QRectF, QSize, Qt, QThreadPool, Signal
-from PySide6.QtGui import QBrush, QColor, QMovie, QPainter, QPixmap, QResizeEvent
+from PySide6.QtCore import (
+    QBuffer,
+    QByteArray,
+    QEvent,
+    QObject,
+    QRectF,
+    QSize,
+    Qt,
+    QThreadPool,
+    Signal,
+)
+from PySide6.QtGui import QBrush, QColor, QMouseEvent, QMovie, QPainter, QPixmap, QResizeEvent
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtWidgets import QWidget
 from rawpy import LibRawFileUnsupportedError, LibRawIOError  # pyright: ignore
@@ -101,7 +111,8 @@ class PreviewThumb(QWidget):
         view.open_file_action.triggered.connect(self._open_file_action_callback)
         view.open_explorer_action.triggered.connect(self._open_explorer_action_callback)
         view.delete_action.triggered.connect(self._delete_action_callback)
-        view.button_wrapper.clicked.connect(self._button_wrapper_callback)
+        view.button_wrapper.installEventFilter(self)
+        view.preview_animation.installEventFilter(self)
 
         view.media_player.player.errorOccurred.connect(self._media_player_error_callback)
         # Need to watch for this to resize the player appropriately.
@@ -125,13 +136,6 @@ class PreviewThumb(QWidget):
     def _delete_action_callback(self) -> None:
         if self._current_file:
             self._driver.delete_files_callback(self._current_file)
-
-    def _button_wrapper_callback(self) -> None:
-        if self._current_file:
-            open_file(
-                self._current_file,
-                windows_start_command=self._driver.app_settings.windows_start_command,
-            )
 
     def _media_player_video_changed_callback(self) -> None:
         self._update_image_size((self.size().width(), self.size().height()))
@@ -463,6 +467,17 @@ class PreviewThumb(QWidget):
         self._switch_preview(None)
         self._current_file = None
         self._should_render_on_resize = False
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (
+            isinstance(event, QMouseEvent)
+            and event.type() == QEvent.Type.MouseButtonDblClick
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            self._open_file_action_callback()
+            return True
+        return super().eventFilter(watched, event)
 
     @override
     def changeEvent(self, event: QEvent) -> None:

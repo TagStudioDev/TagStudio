@@ -93,5 +93,4 @@ class PreviewThumbView(QStackedLayout):
         layout.addWidget(widget)
         layout.setAlignment(widget, Qt.AlignmentFlag.AlignCenter)
         layout.setContentsMargins(0, 0, 0, 0)
-        widget.setCursor(Qt.CursorShape.PointingHandCursor)
         page.setLayout(layout)

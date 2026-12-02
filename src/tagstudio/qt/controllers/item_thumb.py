@@ -484,6 +484,17 @@ class ItemThumb(QWidget):
             self._toggle_item_selection()
 
     @override
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if (
+            event.button() != Qt.MouseButton.LeftButton
+            or self._item_path is None
+            or not self._image_rect().contains(event.position().toPoint())
+        ):
+            return super().mouseDoubleClickEvent(event)
+
+        self._opener.open_file()
+
+    @override
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         pos = event.position().toPoint()
         self._set_image_hovered(self._image_rect().contains(pos))
