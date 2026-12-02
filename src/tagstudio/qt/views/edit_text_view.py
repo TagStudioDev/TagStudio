@@ -16,7 +16,12 @@ from PySide6.QtWidgets import (
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.clickable_label import ClickableLabel
 from tagstudio.qt.controllers.modal_content import ModalContent
-from tagstudio.qt.views.styles.stylesheets import CHECKBOX_SIZE, PAD, title_line_edit_style
+from tagstudio.qt.views.styles.stylesheets import (
+    CHECKBOX_SIZE,
+    MED_HEIGHT,
+    PAD,
+    title_line_edit_style,
+)
 
 
 class EditTextView(ModalContent):
@@ -28,9 +33,11 @@ class EditTextView(ModalContent):
 
         self.name_field = QLineEdit()
         self.name_field.setStyleSheet(title_line_edit_style())
+        self.name_field.setFixedHeight(MED_HEIGHT)
 
         self.text_box = QPlainTextEdit()
         self.text_line = QLineEdit()
+        self.text_line.setFixedHeight(MED_HEIGHT)
         self.text_line_stretch = QWidget()
         self.text_line_stretch.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding

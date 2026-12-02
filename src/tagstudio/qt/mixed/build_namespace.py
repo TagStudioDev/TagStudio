@@ -15,6 +15,7 @@ from tagstudio.core.library.alchemy.library import Library, ReservedNamespaceErr
 from tagstudio.core.library.alchemy.models import Namespace
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.modal_content import ModalContent
+from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT
 from tagstudio.qt.views.styles.tagstudio_style import set_invalid
 
 logger = structlog.get_logger(__name__)
@@ -47,7 +48,7 @@ class BuildNamespacePanel(ModalContent):
         self.name_title = QLabel(Translations["library_object.name"])
         self.name_layout.addWidget(self.name_title)
         self.name_field = QLineEdit()
-        self.name_field.setFixedHeight(24)
+        self.name_field.setFixedHeight(MED_HEIGHT)
         self.name_field.textChanged.connect(self.on_text_changed)
         self.name_field.setPlaceholderText(Translations["library_object.name_required"])
         self.name_layout.addWidget(self.name_field)
@@ -62,7 +63,7 @@ class BuildNamespacePanel(ModalContent):
         self.slug_title = QLabel(Translations["library_object.slug"])
         self.slug_layout.addWidget(self.slug_title)
         self.slug_field = QLineEdit()
-        self.slug_field.setFixedHeight(24)
+        self.slug_field.setFixedHeight(MED_HEIGHT)
         self.slug_field.setEnabled(False)
         self.slug_field.setPlaceholderText(Translations["library_object.slug_required"])
         self.slug_layout.addWidget(self.slug_field)

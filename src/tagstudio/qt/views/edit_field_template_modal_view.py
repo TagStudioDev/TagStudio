@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.clickable_label import ClickableLabel
 from tagstudio.qt.controllers.modal_content import ModalContent
-from tagstudio.qt.views.styles.stylesheets import CHECKBOX_SIZE, PAD
+from tagstudio.qt.views.styles.stylesheets import CHECKBOX_SIZE, MED_HEIGHT, PAD
 
 logger = structlog.get_logger(__name__)
 
@@ -42,7 +42,7 @@ class EditFieldTemplateModalView(ModalContent):
         self._name_title = QLabel(Translations["field.name"])
         self._name_layout.addWidget(self._name_title)
         self.name_field = QLineEdit()
-        self.name_field.setFixedHeight(24)
+        self.name_field.setFixedHeight(MED_HEIGHT)
         self.name_field.setPlaceholderText(Translations["field.field_name_required"])
         self._name_layout.addWidget(self.name_field)
 

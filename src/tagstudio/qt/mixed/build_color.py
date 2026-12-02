@@ -26,6 +26,7 @@ from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.modal_content import ModalContent
 from tagstudio.qt.views.styles.stylesheets import (
+    CAPSULE_HEIGHT,
     CHECKBOX_SIZE,
     MED_HEIGHT,
     PAD,
@@ -91,8 +92,8 @@ class BuildColorPanel(ModalContent):
         # Primary --------------------------------------------------------------
         self.primary_title = QLabel(Translations["color.primary"])
         self.primary_button = QPushButton()
-        self.primary_button.setMinimumSize(CHECKBOX_SIZE * 2, CHECKBOX_SIZE)
-        self.primary_button.setMaximumHeight(CHECKBOX_SIZE)
+        self.primary_button.setMinimumSize(CHECKBOX_SIZE * 2, CAPSULE_HEIGHT)
+        self.primary_button.setMaximumHeight(CAPSULE_HEIGHT)
         self.edit_primary_modal = QColorDialog()
         self.primary_button.clicked.connect(self.primary_color_callback)
         self.form_layout.addRow(self.primary_title, self.primary_button)
@@ -104,14 +105,15 @@ class BuildColorPanel(ModalContent):
         self.secondary_layout.setSpacing(PAD)
         self.secondary_title = QLabel(Translations["color.secondary"])
         self.secondary_button = QPushButton()
-        self.secondary_button.setMinimumSize(CHECKBOX_SIZE * 2, CHECKBOX_SIZE)
-        self.secondary_button.setMaximumHeight(CHECKBOX_SIZE)
+        self.secondary_button.setMinimumSize(CHECKBOX_SIZE * 2, CAPSULE_HEIGHT)
+        self.secondary_button.setMaximumHeight(CAPSULE_HEIGHT)
         self.edit_secondary_modal = QColorDialog()
         self.secondary_button.clicked.connect(self.secondary_color_callback)
         self.secondary_layout.addWidget(self.secondary_button)
 
         self.secondary_reset_button = QPushButton(Translations["generic.reset"])
         self.secondary_reset_button.setProperty("radius", RADIUS)
+        self.secondary_reset_button.setFixedHeight(CAPSULE_HEIGHT)
         self.secondary_reset_button.clicked.connect(self.update_secondary)
         self.secondary_layout.addWidget(self.secondary_reset_button)
         self.secondary_layout.setStretch(0, 3)

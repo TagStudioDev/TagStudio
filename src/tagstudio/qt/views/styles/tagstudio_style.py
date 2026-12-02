@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QLineEdit,
+    QPlainTextEdit,
     QProxyStyle,
     QPushButton,
     QRadioButton,
@@ -33,6 +34,7 @@ from PySide6.QtWidgets import (
     QStyleOptionComboBox,
     QStyleOptionComplex,
     QStyleOptionSlider,
+    QTextEdit,
     QWidget,
 )
 
@@ -57,7 +59,11 @@ from tagstudio.qt.views.styles.stylesheets import (
     get_tag_highlight_color,
     is_dark_theme,
 )
-from tagstudio.qt.views.styles.widget_effects import SurfaceStyle, WidgetEffects
+from tagstudio.qt.views.styles.widget_effects import (
+    DEBOSSED_OUTLINE_WIDTH,
+    SurfaceStyle,
+    WidgetEffects,
+)
 
 _State = QStyle.StateFlag
 _Control = QStyle.SubControl
@@ -191,6 +197,8 @@ class TagStudioStyle(QProxyStyle):
             Qt.WidgetAttribute.WA_SetCursor
         ):
             arg__1.setCursor(Qt.CursorShape.PointingHandCursor)
+        if isinstance(arg__1, QPlainTextEdit | QTextEdit):
+            arg__1.viewport().setAutoFillBackground(False)
         super().polish(arg__1)
 
     @override
@@ -239,6 +247,9 @@ class TagStudioStyle(QProxyStyle):
             element == QStyle.PrimitiveElement.PE_PanelLineEdit
             and isinstance(widget, QLineEdit)
             and widget.hasFrame()
+        ) or (
+            element == QStyle.PrimitiveElement.PE_Frame
+            and isinstance(widget, QPlainTextEdit | QTextEdit)
         ):
             radius = self._radius(widget, RADIUS)
             self._draw_panel(option, painter, radius, SurfaceStyle.DEBOSSED)
@@ -346,6 +357,10 @@ class TagStudioStyle(QProxyStyle):
             return MED_ICON_SIZE
         if metric == QStyle.PixelMetric.PM_LineEditIconMargin:
             return HALF_PAD
+        if metric == QStyle.PixelMetric.PM_DefaultFrameWidth and isinstance(
+            widget, QPlainTextEdit | QTextEdit
+        ):
+            return DEBOSSED_OUTLINE_WIDTH
         if metric in (
             QStyle.PixelMetric.PM_IndicatorWidth,
             QStyle.PixelMetric.PM_IndicatorHeight,
