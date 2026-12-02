@@ -315,6 +315,7 @@ class QtDriver(BaseDriver, QObject):
         self.app = QApplication(sys.argv)
         self.app_style = TagStudioStyle()
         self.app.setStyle(self.app_style)
+        self.app.styleHints().setTabFocusBehavior(Qt.TabFocusBehavior.TabFocusAllControls)
 
         self.apply_theme()
         self.app.styleHints().colorSchemeChanged.connect(self._on_color_scheme_changed)
