@@ -12,6 +12,7 @@ from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.platform_strings import move_to_trash_str, show_in_file_manager_str
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.badge import Badge
+from tagstudio.qt.views.elided_label import ElidedLabel
 from tagstudio.qt.views.styles.stylesheets import (
     HALF_PAD,
     boxed_label_style,
@@ -139,7 +140,7 @@ class ItemThumbView(QVBoxLayout):
             badge_layout.addWidget(badge)
 
         # Filename Label =======================================================
-        self.file_label = QLabel(Translations["generic.filename"])
+        self.file_label = ElidedLabel(Translations["generic.filename"])
         self.file_label.setStyleSheet(item_thumb_filename_style())
 
         self.addLayout(thumb_layout)

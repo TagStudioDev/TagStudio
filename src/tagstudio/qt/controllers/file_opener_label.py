@@ -7,21 +7,22 @@ from typing import override
 
 import structlog
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QEnterEvent, QFont, QMouseEvent, QResizeEvent
-from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
+from PySide6.QtGui import QEnterEvent, QFont, QMouseEvent
+from PySide6.QtWidgets import QSizePolicy, QWidget
+
+from tagstudio.qt.views.elided_label import ElidedLabel
 
 logger = structlog.get_logger(__name__)
 
 
-class FileOpenerLabel(QLabel):
+class FileOpenerLabel(ElidedLabel):
     """A file's name that opens the file when clicked."""
 
     clicked = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+        super().__init__(parent=parent)
         self.filepath: Path | None = None
-        self._name = ""
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         font = self.font()
@@ -31,23 +32,12 @@ class FileOpenerLabel(QLabel):
     def set_file_path(self, filepath: Path) -> None:
         """Set the file to name and open."""
         self.filepath = filepath
-        self._name = filepath.name
-        self._fit_name()
-
-    def _fit_name(self) -> None:
-        self.setText(
-            self.fontMetrics().elidedText(self._name, Qt.TextElideMode.ElideMiddle, self.width())
-        )
+        self.setText(filepath.name)
 
     def _set_underlined(self, underlined: bool) -> None:
         font = self.font()
         font.setUnderline(underlined)
         self.setFont(font)
-
-    @override
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        self._fit_name()
 
     @override
     def enterEvent(self, event: QEnterEvent) -> None:
