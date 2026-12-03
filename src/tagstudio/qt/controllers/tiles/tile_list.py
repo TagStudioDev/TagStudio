@@ -29,6 +29,7 @@ from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.tiles.tag_data import TagData
 from tagstudio.qt.controllers.tiles.text_data import TextData
 from tagstudio.qt.controllers.tiles.tile import Tile
+from tagstudio.qt.helpers.scroll_overflow import overflows_with_scroll_bar
 from tagstudio.qt.mixed.datetime_picker import DatetimePicker
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD, TagShape
 from tagstudio.qt.views.tiles.tile_list_view import TileListView
@@ -80,14 +81,16 @@ class TileList(InsetFrame):
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         # NOTE: The scroll area's resize can leave a stale scroll bar showing
-        scroll_bar = self.layout().scroll_area.verticalScrollBar()
-        self._toggle_scroll_bar(scroll_bar.minimum(), scroll_bar.maximum())
+        self._toggle_scroll_bar()
 
-    def _toggle_scroll_bar(self, minimum: int, maximum: int) -> None:
+    def _toggle_scroll_bar(self) -> None:
         """Show the scroll bar only while the tiles overflow."""
         view = self.layout()
-        is_overflowing = maximum > minimum
         margins = view.scroll_layout.contentsMargins()
+        # The tiles' right margin is 0 while the scroll bar is shown
+        is_overflowing = overflows_with_scroll_bar(
+            view.scroll_area, view.scroll_area.width() + margins.right()
+        )
         margins.setRight(0 if is_overflowing else HALF_PAD)
         view.scroll_layout.setContentsMargins(margins)
         # NOTE: The as-needed policy waits a frame which can screw with rendering, so show/hide now
