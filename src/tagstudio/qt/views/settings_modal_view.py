@@ -160,6 +160,14 @@ class SettingsModalView(QVBoxLayout):
             self.folder_click_action_combobox,
         )
 
+        # File Click Action
+        self.file_click_action_combobox = QComboBox()
+        _add_row(
+            form_layout,
+            Translations["settings.file_click_action.label"],
+            self.file_click_action_combobox,
+        )
+
         # Enable Media Player
         self.enable_media_player_checkbox = QCheckBox()
         _add_row(

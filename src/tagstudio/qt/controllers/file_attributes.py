@@ -27,7 +27,11 @@ from tagstudio.core.utils.normalization import exists, norm_path, path_on_disk
 from tagstudio.core.utils.str_formatting import format_duration
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
-from tagstudio.qt.app_settings import FolderClickActionOption, ShowFilepathOption
+from tagstudio.qt.app_settings import (
+    FileClickActionOption,
+    FolderClickActionOption,
+    ShowFilepathOption,
+)
 from tagstudio.qt.controllers.size_animation import SizeAnimation
 from tagstudio.qt.views.file_attributes_view import FileAttributesView
 
@@ -56,6 +60,7 @@ class FileAttributes(QWidget):
         self._driver = driver
 
         self._filepath: Path | None = None
+        self._entry_id: int | None = None
         self._folders: list[Path] = []
         self._hovered_folder = ""
         self._is_expanded = True
@@ -90,11 +95,12 @@ class FileAttributes(QWidget):
         view.toggle_button.clicked.connect(self._toggle_details)
         view.folder_label.linkActivated.connect(self._on_folder_clicked)
         view.folder_label.linkHovered.connect(self._underline_folder)
-        view.name_label.clicked.connect(self._open_file)
+        view.name_label.clicked.connect(self._on_file_clicked)
         view.ignored_label.clicked.connect(self._driver.open_fix_ignored_entries_modal)
         view.unlinked_label.clicked.connect(self._driver.open_fix_unlinked_entries_modal)
         view.open_file_action.triggered.connect(self._open_file)
         view.show_in_file_manager_action.triggered.connect(self._show_in_file_manager)
+        view.jump_to_selection_action.triggered.connect(self._jump_to_selection)
         view.open_folder_action.triggered.connect(self._open_right_clicked_folder)
         view.search_for_path_action.triggered.connect(self._search_right_clicked_folder)
         view.folder_label.installEventFilter(self)
@@ -118,6 +124,7 @@ class FileAttributes(QWidget):
         view = self.layout()
         filepath = path_on_disk(filepath)
         self._filepath = filepath
+        self._entry_id = None if entry is None else entry.id
 
         view.message_label.setHidden(True)
         view.header.setHidden(False)
@@ -195,6 +202,7 @@ class FileAttributes(QWidget):
     def _show_message(self, text: str) -> None:
         view = self.layout()
         self._filepath = None
+        self._entry_id = None
         view.message_label.setText(text)
         view.message_label.setHidden(False)
         view.header.setHidden(True)
@@ -261,6 +269,17 @@ class FileAttributes(QWidget):
             self._search(query)
         else:
             self._driver.file_opener.open_folder(folder)
+
+    def _on_file_clicked(self) -> None:
+        is_jump = self._driver.app_settings.file_click_action == FileClickActionOption.JUMP_TO
+        if is_jump and self._entry_id is not None:
+            self._jump_to_selection()
+        else:
+            self._open_file()
+
+    def _jump_to_selection(self) -> None:
+        if self._entry_id is not None:
+            self._driver.main_window.thumb_grid.jump_to_entry(self._entry_id)
 
     def _open_file(self) -> None:
         if self._filepath is not None:

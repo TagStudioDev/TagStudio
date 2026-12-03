@@ -323,15 +323,26 @@ class ThumbGrid(QWidget):
         if leaves_page and navigator.is_searching:
             return True  # Stop pages from changing during a search
         target = self._driver.selection.move_selection(results, target, extend)
+        self._show_result(target)
+        return True
 
-        page = target // navigator.page_size
+    def jump_to_entry(self, entry_id: int) -> None:
+        """Show an entry from the results, switching pages if needed."""
+        navigator = self._driver.navigator
+        if navigator.is_searching or entry_id not in navigator.frame_content:
+            return
+        self._show_result(navigator.frame_content.index(entry_id))
+
+    def _show_result(self, index: int) -> None:
+        navigator = self._driver.navigator
+        page = index // navigator.page_size
         if page != navigator.shown_page_index:
-            self.scroll_to(results[target])
+            self.scroll_to(navigator.frame_content[index])
             navigator.go_to_page(page)
         else:
             bottom_padding = self._pagination.height() if self._pagination.isVisible() else 0
-            self.layout().ensure_visible(target - page_start, bottom_padding)
-        return True
+            page_start = navigator.shown_page_index * navigator.page_size
+            self.layout().ensure_visible(index - page_start, bottom_padding)
 
     def _index_in_direction(self, index: int, key: Qt.Key) -> int:
         """The index of the next item from `index` in an arrow key's direction, across all pages."""

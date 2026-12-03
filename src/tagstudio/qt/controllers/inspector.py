@@ -307,7 +307,9 @@ class Inspector(QWidget):
                 self.layout().preview_thumb.hide_preview()
                 self._preview_outdated = True
             elif update_preview:
-                self.layout().preview_thumb.display_file(filepath, entry.date_modified)
+                self.layout().preview_thumb.display_file(
+                    filepath, entry.id, date_modified=entry.date_modified
+                )
                 if self._current_stats is None:
                     self._current_stats = FileAttributeData()
                 self.layout().file_attrs.update_stats(

@@ -26,7 +26,16 @@ from PySide6.QtCore import (
     QThreadPool,
     Signal,
 )
-from PySide6.QtGui import QBrush, QColor, QMouseEvent, QMovie, QPainter, QPixmap, QResizeEvent
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QGuiApplication,
+    QMouseEvent,
+    QMovie,
+    QPainter,
+    QPixmap,
+    QResizeEvent,
+)
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtWidgets import QWidget
 from rawpy import LibRawFileUnsupportedError, LibRawIOError  # pyright: ignore
@@ -85,6 +94,7 @@ class PreviewThumb(QWidget):
         self._animation_buffer: QBuffer = QBuffer()
         self._animation_size: QSize = QSize()
         self._current_file: Path | None = None
+        self._entry_id: int | None = None
         self._date_modified: float | None = None
         self._image_ratio: float = 1.0
         self._preview_size: tuple[int, int] = PreviewThumbView.MINIMUM_SIZE
@@ -111,6 +121,9 @@ class PreviewThumb(QWidget):
         view.show_in_file_manager_action.triggered.connect(
             self._show_in_file_manager_action_callback
         )
+        view.jump_to_selection_action.triggered.connect(self._jump_to_selection_action_callback)
+        view.copy_filename_action.triggered.connect(self._copy_filename_action_callback)
+        view.copy_path_action.triggered.connect(self._copy_path_action_callback)
         view.delete_action.triggered.connect(self._delete_action_callback)
         view.button_wrapper.installEventFilter(self)
         view.preview_animation.installEventFilter(self)
@@ -130,6 +143,18 @@ class PreviewThumb(QWidget):
     def _show_in_file_manager_action_callback(self) -> None:
         if self._current_file:
             self._driver.file_opener.show_in_file_manager(self._current_file)
+
+    def _jump_to_selection_action_callback(self) -> None:
+        if self._entry_id is not None:
+            self._driver.main_window.thumb_grid.jump_to_entry(self._entry_id)
+
+    def _copy_filename_action_callback(self) -> None:
+        if self._current_file:
+            QGuiApplication.clipboard().setText(path_on_disk(self._current_file).name)
+
+    def _copy_path_action_callback(self) -> None:
+        if self._current_file:
+            QGuiApplication.clipboard().setText(str(path_on_disk(self._current_file)))
 
     def _delete_action_callback(self) -> None:
         if self._current_file:
@@ -464,6 +489,7 @@ class PreviewThumb(QWidget):
         self._render_pool.clear()
         self._switch_preview(None)
         self._current_file = None
+        self._entry_id = None
         self._should_render_on_resize = False
 
     @override
@@ -608,13 +634,16 @@ class PreviewThumb(QWidget):
             stats.width, stats.height = size
         return stats
 
-    def display_file(self, filepath: Path, date_modified: float | None = None) -> None:
+    def display_file(
+        self, filepath: Path, entry_id: int | None = None, date_modified: float | None = None
+    ) -> None:
         """Render a single file preview, sending its stats through `stats_updated`.
 
         `date_modified` is used to find unlinked files' cached thumbnails.
         """
         is_new_file = filepath != self._current_file
         self._current_file = filepath
+        self._entry_id = entry_id
         self._date_modified = date_modified
         self._render_pool.clear()
         ext = filepath.suffix.lower()

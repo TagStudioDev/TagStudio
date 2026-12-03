@@ -23,6 +23,7 @@ from tagstudio.core.library.library_settings import (
 )
 from tagstudio.i18n.translations import DEFAULT_TRANSLATION, LANGUAGES, Translations
 from tagstudio.qt.app_settings import (
+    FileClickActionOption,
     FolderClickActionOption,
     ShowFilepathOption,
     TagClickActionOption,
@@ -64,6 +65,11 @@ class SettingsModal(ModalContent):
     folder_click_action_map: dict[FolderClickActionOption, str] = {
         FolderClickActionOption.SEARCH: "settings.folder_click_action.search",
         FolderClickActionOption.OPEN: "settings.folder_click_action.open",
+    }
+
+    file_click_action_map: dict[FileClickActionOption, str] = {
+        FileClickActionOption.JUMP_TO: "settings.file_click_action.jump_to",
+        FileClickActionOption.OPEN: "settings.file_click_action.open",
     }
 
     date_format_map: dict[str, str] = {
@@ -116,6 +122,16 @@ class SettingsModal(ModalContent):
         view.folder_click_action_combobox.setCurrentIndex(
             list(SettingsModal.folder_click_action_map.keys()).index(
                 driver.app_settings.folder_click_action
+            )
+        )
+
+        for k in SettingsModal.file_click_action_map:
+            view.file_click_action_combobox.addItem(
+                Translations[SettingsModal.file_click_action_map[k]], k
+            )
+        view.file_click_action_combobox.setCurrentIndex(
+            list(SettingsModal.file_click_action_map.keys()).index(
+                driver.app_settings.file_click_action
             )
         )
 
@@ -219,6 +235,7 @@ class SettingsModal(ModalContent):
             "circular_badges": view.circular_badges_checkbox.isChecked(),
             "tag_click_action": view.tag_click_action_combobox.currentData(),
             "folder_click_action": view.folder_click_action_combobox.currentData(),
+            "file_click_action": view.file_click_action_combobox.currentData(),
             "edit_tag_on_create": view.edit_tag_on_create_checkbox.isChecked(),
             "edit_field_on_add": view.edit_field_on_add_checkbox.isChecked(),
             "keep_suggest_boxes_open": view.keep_suggest_boxes_open_checkbox.isChecked(),
@@ -278,6 +295,7 @@ class SettingsModal(ModalContent):
         driver.app_settings.circular_badges = app_settings["circular_badges"]
         driver.app_settings.tag_click_action = app_settings["tag_click_action"]
         driver.app_settings.folder_click_action = app_settings["folder_click_action"]
+        driver.app_settings.file_click_action = app_settings["file_click_action"]
         driver.app_settings.edit_tag_on_create = app_settings["edit_tag_on_create"]
         driver.app_settings.edit_field_on_add = app_settings["edit_field_on_add"]
         driver.app_settings.keep_suggest_boxes_open = app_settings["keep_suggest_boxes_open"]

@@ -47,6 +47,11 @@ class FileAttributesView(QVBoxLayout):
         self.show_in_file_manager_action = QAction(show_in_file_manager_str(), self)
         self.show_in_file_manager_action.setIcon(QIcon.fromTheme("folder"))
         self.show_in_file_manager_action.setIconVisibleInMenu(True)
+        self.jump_to_selection_action = QAction(
+            Translations["settings.file_click_action.jump_to"], self
+        )
+        self.jump_to_selection_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ZoomFitBest))
+        self.jump_to_selection_action.setIconVisibleInMenu(True)
         self.open_folder_action = QAction(Translations["file.open_folder"], self)
         self.open_folder_action.setIcon(QIcon.fromTheme("folder"))
         self.open_folder_action.setIconVisibleInMenu(True)
@@ -169,6 +174,7 @@ class FileAttributesView(QVBoxLayout):
             [
                 self.open_file_action,
                 self.show_in_file_manager_action,
+                self.jump_to_selection_action,
                 separator,
                 self.copy_filename_action,
                 self.copy_path_action,

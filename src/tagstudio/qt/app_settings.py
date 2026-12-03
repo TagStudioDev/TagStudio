@@ -60,6 +60,14 @@ class FolderClickActionOption(IntEnum):
     DEFAULT = SEARCH
 
 
+class FileClickActionOption(IntEnum):
+    """Options for the "file_click_action" setting."""
+
+    JUMP_TO = 0
+    OPEN = 1
+    DEFAULT = JUMP_TO
+
+
 # NOTE: pydantic also has a BaseSettings class (from pydantic-settings) that allows any settings
 # properties to be overwritten with environment variables. As TagStudio is not currently using
 # environment variables, this was not based on that, but that may be useful in the future.
@@ -74,6 +82,7 @@ class AppSettings(BaseDataFile):
     show_filepath: ShowFilepathOption = ShowFilepathOption.DEFAULT
     tag_click_action: TagClickActionOption = TagClickActionOption.DEFAULT
     folder_click_action: FolderClickActionOption = FolderClickActionOption.DEFAULT
+    file_click_action: FileClickActionOption = FileClickActionOption.DEFAULT
     edit_tag_on_create: bool = False
     edit_field_on_add: bool = True
     keep_suggest_boxes_open: bool = True
