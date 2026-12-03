@@ -9,7 +9,7 @@ import platform
 from tagstudio.i18n.translations import Translations
 
 
-def open_file_str() -> str:
+def show_in_file_manager_str() -> str:
     if platform.system() == "Windows":
         return Translations["file.open_location.windows"]
     elif platform.system() == "Darwin":

@@ -28,7 +28,6 @@ from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.app_settings import ShowFilepathOption
 from tagstudio.qt.controllers.size_animation import SizeAnimation
-from tagstudio.qt.utils.file_opener import FileOpenerHelper, open_file
 from tagstudio.qt.views.file_attributes_view import FileAttributesView
 
 if typing.TYPE_CHECKING:
@@ -89,10 +88,11 @@ class FileAttributes(QWidget):
         view.toggle_button.clicked.connect(self._toggle_details)
         view.folder_label.linkActivated.connect(self._open_folder)
         view.folder_label.linkHovered.connect(self._underline_folder)
+        view.name_label.clicked.connect(self._open_file)
         view.ignored_label.clicked.connect(self._driver.open_fix_ignored_entries_modal)
         view.unlinked_label.clicked.connect(self._driver.open_fix_unlinked_entries_modal)
         view.open_file_action.triggered.connect(self._open_file)
-        view.open_explorer_action.triggered.connect(self._open_explorer)
+        view.show_in_file_manager_action.triggered.connect(self._show_in_file_manager)
         view.copy_filename_action.triggered.connect(self._copy_filename)
         view.copy_path_action.triggered.connect(self._copy_path)
 
@@ -249,15 +249,15 @@ class FileAttributes(QWidget):
         return self._driver.app_settings.format_datetime(dt.fromtimestamp(timestamp))
 
     def _open_folder(self, index: str) -> None:
-        open_file(self._folders[int(index)])
+        self._driver.file_opener.open_folder(self._folders[int(index)])
 
     def _open_file(self) -> None:
         if self._filepath is not None:
-            FileOpenerHelper(self._filepath).open_file()
+            self._driver.file_opener.open_file(self._filepath)
 
-    def _open_explorer(self) -> None:
+    def _show_in_file_manager(self) -> None:
         if self._filepath is not None:
-            FileOpenerHelper(self._filepath).open_explorer()
+            self._driver.file_opener.show_in_file_manager(self._filepath)
 
     def _copy_filename(self) -> None:
         if self._filepath is not None:

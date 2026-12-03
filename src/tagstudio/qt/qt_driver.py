@@ -90,6 +90,7 @@ from tagstudio.qt.selection_state import SelectionState
 from tagstudio.qt.tag_lists_state import TagListsState
 from tagstudio.qt.utils.custom_runnable import CustomRunnable
 from tagstudio.qt.utils.file_deleter import delete_file
+from tagstudio.qt.utils.file_opener import FileOpener
 from tagstudio.qt.utils.function_iterator import FunctionIterator
 from tagstudio.qt.utils.update_check import get_most_recent_release_version, is_version_outdated
 from tagstudio.qt.views.search_panel_view import SearchPanelView
@@ -202,6 +203,7 @@ class QtDriver(BaseDriver, QObject):
                 path=app_settings_path,
             )
         self.applied_theme = self.app_settings.theme
+        self.file_opener = FileOpener(self.app_settings)
 
         # Load Application State File
         app_state_path = DEFAULT_APP_STATE_PATH
@@ -525,7 +527,7 @@ class QtDriver(BaseDriver, QObject):
         if self.ignore_files_modal:
             self.ignore_files_modal.deleteLater()
 
-        panel = IgnoreModal(self.lib)
+        panel = IgnoreModal(self.lib, self.file_opener)
         self.ignore_files_modal = Modal(
             panel,
             Translations["menu.edit.ignore_files"],
@@ -1001,7 +1003,7 @@ class QtDriver(BaseDriver, QObject):
     def open_about_modal(self):
         if not self.about_modal:
             self.about_modal = Modal(
-                AboutModal(unwrap(self.app_settings.path)),
+                AboutModal(unwrap(self.app_settings.path), self.file_opener),
                 window_title=Translations["about.title"],
                 inline_title=False,
                 background=ImageBackground(self.rm.aurora_bg),

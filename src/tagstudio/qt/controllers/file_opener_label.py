@@ -6,17 +6,17 @@ from pathlib import Path
 from typing import override
 
 import structlog
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QEnterEvent, QFont, QMouseEvent, QResizeEvent
 from PySide6.QtWidgets import QLabel, QSizePolicy, QWidget
-
-from tagstudio.qt.utils.file_opener import FileOpenerHelper
 
 logger = structlog.get_logger(__name__)
 
 
 class FileOpenerLabel(QLabel):
     """A file's name that opens the file when clicked."""
+
+    clicked = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -63,6 +63,6 @@ class FileOpenerLabel(QLabel):
     @override
     def mousePressEvent(self, ev: QMouseEvent) -> None:
         if ev.button() == Qt.MouseButton.LeftButton and self.filepath is not None:
-            FileOpenerHelper(self.filepath).open_file()
+            self.clicked.emit()
         else:
             super().mousePressEvent(ev)

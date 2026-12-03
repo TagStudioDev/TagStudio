@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tagstudio.i18n.platform_strings import open_file_str
+from tagstudio.i18n.platform_strings import show_in_file_manager_str
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.file_opener_label import FileOpenerLabel
 from tagstudio.qt.resource_manager import ResourceManager
@@ -44,9 +44,9 @@ class FileAttributesView(QVBoxLayout):
         self.open_file_action = QAction(Translations["file.open_file"], self)
         self.open_file_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.DocumentOpen))
         self.open_file_action.setIconVisibleInMenu(True)
-        self.open_explorer_action = QAction(open_file_str(), self)
-        self.open_explorer_action.setIcon(QIcon.fromTheme("folder"))
-        self.open_explorer_action.setIconVisibleInMenu(True)
+        self.show_in_file_manager_action = QAction(show_in_file_manager_str(), self)
+        self.show_in_file_manager_action.setIcon(QIcon.fromTheme("folder"))
+        self.show_in_file_manager_action.setIconVisibleInMenu(True)
         self.copy_filename_action = QAction(Translations["file.copy_filename"], self)
         self.copy_filename_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
         self.copy_filename_action.setIconVisibleInMenu(True)
@@ -161,7 +161,7 @@ class FileAttributesView(QVBoxLayout):
         widget.addActions(
             [
                 self.open_file_action,
-                self.open_explorer_action,
+                self.show_in_file_manager_action,
                 separator,
                 self.copy_filename_action,
                 self.copy_path_action,

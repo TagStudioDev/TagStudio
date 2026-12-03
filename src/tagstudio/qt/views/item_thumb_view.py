@@ -9,7 +9,7 @@ from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QBoxLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from tagstudio.core.utils.types import unwrap
-from tagstudio.i18n.platform_strings import move_to_trash_str, open_file_str
+from tagstudio.i18n.platform_strings import move_to_trash_str, show_in_file_manager_str
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.badge import Badge
 from tagstudio.qt.views.styles.stylesheets import (
@@ -84,9 +84,9 @@ class ItemThumbView(QVBoxLayout):
         self.open_file_action = QAction(Translations["file.open_file"], self)
         self.open_file_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.DocumentOpen))
         self.open_file_action.setIconVisibleInMenu(True)
-        self.open_explorer_action = QAction(open_file_str(), self)
-        self.open_explorer_action.setIcon(QIcon.fromTheme("folder"))
-        self.open_explorer_action.setIconVisibleInMenu(True)
+        self.show_in_file_manager_action = QAction(show_in_file_manager_str(), self)
+        self.show_in_file_manager_action.setIcon(QIcon.fromTheme("folder"))
+        self.show_in_file_manager_action.setIconVisibleInMenu(True)
         self.delete_separator = QAction(self)
         self.delete_separator.setSeparator(True)
         self.delete_action = QAction(move_to_trash_str(1), self)

@@ -4,7 +4,9 @@
 
 from pytestqt.qtbot import QtBot
 
+from tagstudio.qt.app_settings import AppSettings
 from tagstudio.qt.controllers.about_modal import AboutModal
+from tagstudio.qt.utils.file_opener import FileOpener
 
 
 def test_github_api_unavailable(qtbot: QtBot, mocker) -> None:
@@ -14,5 +16,5 @@ def test_github_api_unavailable(qtbot: QtBot, mocker) -> None:
             "Emulating a failure with 'api.github.com' ([Errno 0] This should be handled)"
         ),
     )
-    modal = AboutModal("/tmp")
+    modal = AboutModal("/tmp", FileOpener(AppSettings()))
     qtbot.addWidget(modal)

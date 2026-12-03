@@ -45,7 +45,6 @@ from tagstudio.previews.media_probe import (
 from tagstudio.qt.controllers.file_attributes import FileAttributeData
 from tagstudio.qt.mixed.media_player import MediaPlayer
 from tagstudio.qt.qt_file_renderer import QtFileRenderer, paint_fallback_icon_border
-from tagstudio.qt.utils.file_opener import open_file
 from tagstudio.qt.views.preview_thumb_view import PreviewThumbView
 from tagstudio.qt.views.styles.stylesheets import RADIUS
 
@@ -109,7 +108,9 @@ class PreviewThumb(QWidget):
     def _connect_callbacks(self) -> None:
         view = self.layout()
         view.open_file_action.triggered.connect(self._open_file_action_callback)
-        view.open_explorer_action.triggered.connect(self._open_explorer_action_callback)
+        view.show_in_file_manager_action.triggered.connect(
+            self._show_in_file_manager_action_callback
+        )
         view.delete_action.triggered.connect(self._delete_action_callback)
         view.button_wrapper.installEventFilter(self)
         view.preview_animation.installEventFilter(self)
@@ -124,14 +125,11 @@ class PreviewThumb(QWidget):
 
     def _open_file_action_callback(self) -> None:
         if self._current_file:
-            open_file(
-                self._current_file,
-                windows_start_command=self._driver.app_settings.windows_start_command,
-            )
+            self._driver.file_opener.open_file(self._current_file)
 
-    def _open_explorer_action_callback(self) -> None:
+    def _show_in_file_manager_action_callback(self) -> None:
         if self._current_file:
-            open_file(self._current_file, file_manager=True)
+            self._driver.file_opener.show_in_file_manager(self._current_file)
 
     def _delete_action_callback(self) -> None:
         if self._current_file:

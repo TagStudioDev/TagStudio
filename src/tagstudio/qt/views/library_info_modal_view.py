@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tagstudio.i18n.platform_strings import open_file_str
+from tagstudio.i18n.platform_strings import show_in_file_manager_str
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.views.styles.color_overlay import image_theme_color_overlay
 from tagstudio.qt.views.styles.stylesheets import PAD, header
@@ -392,7 +392,7 @@ class LibraryInfoModalView(QWidget):
         self.fix_unlinked_entries = QPushButton(Translations["menu.tools.fix_unlinked_entries"])
         self.fix_ignored_entries = QPushButton(Translations["menu.tools.fix_ignored_entries"])
         self.fix_dupe_files = QPushButton(Translations["menu.tools.fix_duplicate_files"])
-        self.view_legacy_json_file = QPushButton(open_file_str())
+        self.view_legacy_json_file = QPushButton(show_in_file_manager_str())
         self.open_backups_folder = QPushButton(Translations["menu.file.open_backups_folder"])
 
         self.cleanup_grid_layout.addWidget(

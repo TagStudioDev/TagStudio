@@ -45,7 +45,6 @@ from tagstudio.core.utils.normalization import path_on_disk
 from tagstudio.core.utils.str_formatting import format_duration
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.platform_strings import move_to_trash_str
-from tagstudio.qt.utils.file_opener import FileOpenerHelper
 from tagstudio.qt.views.item_thumb_view import ItemThumbView
 from tagstudio.qt.views.styles.palette import Palette
 from tagstudio.qt.views.styles.stylesheets import (
@@ -81,7 +80,6 @@ class ItemThumb(QWidget):
         super().__init__()
         self._driver = driver
         self._lib = library
-        self._opener = FileOpenerHelper(Path())
         self._effect = WidgetEffects()
 
         self._set_theme_colors()
@@ -120,12 +118,20 @@ class ItemThumb(QWidget):
 
     def _connect_callbacks(self) -> None:
         view = self.layout()
-        view.open_file_action.triggered.connect(self._opener.open_file)
-        view.open_explorer_action.triggered.connect(self._opener.open_explorer)
+        view.open_file_action.triggered.connect(self._open_file)
+        view.show_in_file_manager_action.triggered.connect(self._show_in_file_manager)
         view.delete_action.triggered.connect(self._on_delete)
         self._fade.valueChanged.connect(lambda _: self.update())
         for tag_id, badge in view.badges.items():
             badge.stateChanged.connect(lambda _, t=tag_id: self._on_badge_check(t))
+
+    def _open_file(self) -> None:
+        if self._item_path is not None:
+            self._driver.file_opener.open_file(self._item_path)
+
+    def _show_in_file_manager(self) -> None:
+        if self._item_path is not None:
+            self._driver.file_opener.show_in_file_manager(self._item_path)
 
     def _on_delete(self) -> None:
         if self.item_id != -1 and self._item_path is not None:
@@ -329,7 +335,6 @@ class ItemThumb(QWidget):
     def set_item(self, entry: Entry):
         self.set_item_id(entry.id)
         self._item_path = unwrap(self._lib.library_dir) / entry.path
-        self._opener.set_filepath(self._item_path)
 
     def set_item_id(self, item_id: int):
         self.item_id = item_id
@@ -492,7 +497,7 @@ class ItemThumb(QWidget):
         ):
             return super().mouseDoubleClickEvent(event)
 
-        self._opener.open_file()
+        self._open_file()
 
     @override
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
@@ -518,7 +523,7 @@ class ItemThumb(QWidget):
         QMenu.exec(
             [
                 view.open_file_action,
-                view.open_explorer_action,
+                view.show_in_file_manager_action,
                 view.delete_separator,
                 view.delete_action,
             ],

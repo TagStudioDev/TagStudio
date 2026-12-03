@@ -13,7 +13,7 @@ from tagstudio.core.utils.ripgrep_status import RipgrepStatus
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.modal_content import ModalContent
-from tagstudio.qt.utils.file_opener import open_file
+from tagstudio.qt.utils.file_opener import FileOpener
 from tagstudio.qt.utils.update_check import get_most_recent_release_version, is_version_outdated
 from tagstudio.qt.views.about_modal_view import AboutModalView
 from tagstudio.qt.views.styles.palette import ColorType, UiColor, get_ui_color
@@ -24,7 +24,7 @@ _WINDOW_WIDTH = 600
 class AboutModal(ModalContent):
     """Modal window showing information about TagStudio."""
 
-    def __init__(self, config_path: Path | str) -> None:
+    def __init__(self, config_path: Path | str, file_opener: FileOpener) -> None:
         super().__init__()
         self.setLayout(AboutModalView())
         view = self.layout()
@@ -45,7 +45,9 @@ class AboutModal(ModalContent):
 
         # Config Path
         view.config_path_content.setText(f"{config_path}")
-        view.config_path_content.clicked.connect(lambda: open_file(config_path, file_manager=True))
+        view.config_path_content.clicked.connect(
+            lambda: file_opener.show_in_file_manager(Path(config_path))
+        )
 
         missing = Translations["generic.missing"]
         found = Translations["about.module.found"]
@@ -57,7 +59,7 @@ class AboutModal(ModalContent):
                 status = f'<span style="color:{green}">{found}</span> (' + version + ")"
             content.setText(status)
             if location:
-                content.clicked.connect(partial(open_file, location, file_manager=True))
+                content.clicked.connect(partial(file_opener.show_in_file_manager, Path(location)))
                 content.setCursor(Qt.CursorShape.PointingHandCursor)
                 content.setToolTip(location)
 

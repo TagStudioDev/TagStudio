@@ -21,7 +21,6 @@ from tagstudio.core.library.alchemy.constants import (
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
-from tagstudio.qt.utils import file_opener
 from tagstudio.qt.views.library_info_modal_view import LibraryInfoModalView
 from tagstudio.qt.views.styles.stylesheets import header
 
@@ -119,8 +118,8 @@ class LibraryInfoModal(LibraryInfoModalView):
         if self.__is_json_library_present:
             self.view_legacy_json_file.setEnabled(True)
             self.view_legacy_json_file.clicked.connect(
-                lambda: file_opener.open_file(
-                    unwrap(self.lib.library_dir) / TS_FOLDER_NAME / JSON_FILENAME, file_manager=True
+                lambda: self.driver.file_opener.show_in_file_manager(
+                    unwrap(self.lib.library_dir) / TS_FOLDER_NAME / JSON_FILENAME
                 )
             )
         else:
@@ -148,7 +147,7 @@ class LibraryInfoModal(LibraryInfoModalView):
     def __open_backups_folder(self):
         backups_path = unwrap(self.lib.library_dir) / TS_FOLDER_NAME / BACKUP_FOLDER_NAME
         backups_path.mkdir(parents=True, exist_ok=True)
-        file_opener.open_file(backups_path)
+        self.driver.file_opener.open_folder(backups_path)
 
     @property
     def __backups_count(self):
