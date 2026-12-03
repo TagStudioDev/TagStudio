@@ -47,7 +47,6 @@ class SettingsModal(ModalContent):
     filepath_option_map: dict[ShowFilepathOption, str] = {
         ShowFilepathOption.SHOW_FULL_PATHS: "settings.filepath.option.full",
         ShowFilepathOption.SHOW_RELATIVE_PATHS: "settings.filepath.option.relative",
-        ShowFilepathOption.SHOW_FILENAMES_ONLY: "settings.filepath.option.name",
     }
 
     theme_map: dict[ThemeOption, str] = {
@@ -329,16 +328,7 @@ class SettingsModal(ModalContent):
         # Update main_window to refresh badge shape
         driver.main_window.update()
         # Show File Path
-        driver.update_recent_lib_menu()
         driver.main_window.inspector.update_from_selection()
-        library_directory = driver.lib.library_dir
-        if app_settings["show_filepath"] == ShowFilepathOption.SHOW_FULL_PATHS:
-            display_path = library_directory or ""
-        else:
-            display_path = library_directory.name if library_directory else ""
-        driver.main_window.setWindowTitle(
-            Translations.format("app.title", base_title=driver.base_title, library_dir=display_path)
-        )
 
     @classmethod
     def build_modal(cls, driver: QtDriver, show_library_settings: bool = False) -> Modal:

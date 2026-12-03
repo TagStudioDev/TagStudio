@@ -13,7 +13,6 @@ from PySide6.QtWidgets import QMenu, QMenuBar, QWidget
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.platform_strings import move_to_trash_str
 from tagstudio.i18n.translations import Translations
-from tagstudio.qt.app_settings import ShowFilepathOption
 from tagstudio.qt.helpers.escape_text import escape_text
 from tagstudio.qt.helpers.mnemonics import assign_mnemonics, remove_mnemonic_marker
 
@@ -391,7 +390,6 @@ class MenuBar(QMenuBar):
     def rebuild_open_recent_library_menu(
         self,
         libraries: list[Path],
-        show_filepath: ShowFilepathOption,
         open_library_callback: Callable[[Path], None],
         clear_libraries_callback: Callable[[], None],
     ):
@@ -399,8 +397,7 @@ class MenuBar(QMenuBar):
         menu.clear()
 
         for path in libraries:
-            text = str(path) if show_filepath == ShowFilepathOption.SHOW_FULL_PATHS else path.name
-            action = menu.addAction(escape_text(text))
+            action = menu.addAction(escape_text(path.name))
             action.triggered.connect(lambda checked=False, p=path: open_library_callback(p))
 
         if libraries:

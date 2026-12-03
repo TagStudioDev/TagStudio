@@ -7,10 +7,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from PySide6.QtGui import QAction, QTextDocument
-from PySide6.QtWidgets import QMenu, QMenuBar
+from PySide6.QtGui import QTextDocument
 
-from tagstudio.core.library.alchemy.library import Library, OpenLibraryResult
+from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.alchemy.models import Entry
 from tagstudio.core.utils.types import unwrap
 from tagstudio.qt.app_settings import ShowFilepathOption
@@ -35,10 +34,6 @@ from tagstudio.qt.qt_driver import QtDriver
             ShowFilepathOption.SHOW_RELATIVE_PATHS,
             lambda library: [Path(library.library_dir).name, "one", "two"],
         ),
-        (
-            ShowFilepathOption.SHOW_FILENAMES_ONLY,
-            lambda library: [Path(library.library_dir).name, "one", "two"],
-        ),
     ],
 )
 def test_file_path_display(
@@ -59,58 +54,3 @@ def test_file_path_display(
     folder_text.setHtml(view.folder_label.text())
     folders = folder_text.toPlainText().replace("\u200b", "").split(" › ")
     assert folders == expected_folders(qt_driver.lib)
-
-
-@pytest.mark.parametrize(
-    "filepath_option, expected_title",
-    [
-        (
-            ShowFilepathOption.SHOW_FULL_PATHS.value,
-            lambda path, base_title: f"{base_title} - Library '{path}'",
-        ),
-        (
-            ShowFilepathOption.SHOW_RELATIVE_PATHS.value,
-            lambda path, base_title: f"{base_title} - Library '{path.name}'",
-        ),
-        (
-            ShowFilepathOption.SHOW_FILENAMES_ONLY.value,
-            lambda path, base_title: f"{base_title} - Library '{path.name}'",
-        ),
-    ],
-)
-def test_title_update(
-    qt_driver: QtDriver,
-    filepath_option: ShowFilepathOption,
-    expected_title: Callable[[Path, str], str],
-    library_dir: Path,
-):
-    base_title = qt_driver.base_title
-
-    open_status = OpenLibraryResult(
-        success=True,
-        library_path=library_dir,
-        error_title="",
-        error_description="",
-    )
-    # Set the file path option
-    qt_driver.app_settings.show_filepath = filepath_option
-    menu_bar = QMenuBar()
-
-    qt_driver.main_window.menu_bar.open_recent_library_menu = QMenu(menu_bar)
-    qt_driver.main_window.menu_bar.ignore_files_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.save_library_backup_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.close_library_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.sync_library_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.tag_manager_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.color_manager_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.new_tag_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.fix_unlinked_entries_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.fix_dupe_files_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.clear_thumb_cache_action = QAction(menu_bar)
-    qt_driver.main_window.menu_bar.folders_to_tags_action = QAction(menu_bar)
-
-    # Trigger the update
-    qt_driver._init_library(library_dir, open_status)
-
-    # Assert the title is updated correctly
-    qt_driver.main_window.setWindowTitle.assert_called_with(expected_title(library_dir, base_title))

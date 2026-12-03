@@ -371,7 +371,6 @@
     "settings.file_click_action.open": "Open File",
     "settings.filepath.label": "Filepath Visibility",
     "settings.filepath.option.full": "Show Full Paths",
-    "settings.filepath.option.name": "Show Filenames Only",
     "settings.filepath.option.relative": "Show Relative Paths",
     "settings.folder_click_action.label": "Folder Click Action",
     "settings.folder_click_action.open": "Open Folder",

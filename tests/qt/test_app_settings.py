@@ -16,13 +16,13 @@ def test_saved_settings_load_saved_values(tmp_path: Path):
     path = tmp_path / "app_settings.toml"
     settings = AppSettings.load(path)
     settings.theme = ThemeOption.LIGHT
-    settings.show_filepath = ShowFilepathOption.SHOW_FILENAMES_ONLY
+    settings.show_filepath = ShowFilepathOption.SHOW_FULL_PATHS
     settings.save()
 
     loaded_settings = AppSettings.load(path)
 
     assert loaded_settings.theme == ThemeOption.LIGHT
-    assert loaded_settings.show_filepath == ShowFilepathOption.SHOW_FILENAMES_ONLY
+    assert loaded_settings.show_filepath == ShowFilepathOption.SHOW_FULL_PATHS
 
 
 def test_migrate_legacy_settings_moves_file(tmp_path: Path):

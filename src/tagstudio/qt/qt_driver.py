@@ -59,7 +59,6 @@ from tagstudio.i18n.translations import Translations
 from tagstudio.qt.app_settings import (
     DEFAULT_APP_SETTINGS_PATH,
     AppSettings,
-    ShowFilepathOption,
     ThemeOption,
     migrate_legacy_settings,
 )
@@ -1160,8 +1159,6 @@ class QtDriver(BaseDriver, QObject):
         """Update the recent library menu."""
         self.main_window.menu_bar.rebuild_open_recent_library_menu(
             self.app_state.recent_libraries,
-            # TODO: once QtDriver is a Singleton remove this parameter
-            self.app_settings.show_filepath,
             self.open_library,
             self.clear_recent_libs,
         )
@@ -1236,11 +1233,7 @@ class QtDriver(BaseDriver, QObject):
 
     def open_library(self, path: Path) -> None:
         """Open a TagStudio library."""
-        library_dir_display = (
-            path
-            if self.app_settings.show_filepath == ShowFilepathOption.SHOW_FULL_PATHS
-            else path.name
-        )
+        library_dir_display = path.name
         if self.lib.library_dir:
             self.close_library()
         self._library_session_id += 1  # Ignore results of earlier open_library calls
@@ -1270,7 +1263,7 @@ class QtDriver(BaseDriver, QObject):
                     library_path=path,
                     error_title=Translations["menu.file.missing_library.title"],
                     error_description=Translations.format(
-                        "menu.file.missing_library.message", library=library_dir_display
+                        "menu.file.missing_library.message", library=path
                     ),
                 )
             except Exception as e:
@@ -1350,11 +1343,6 @@ class QtDriver(BaseDriver, QObject):
             # with a prompt to open the settings to change that (encouraged but not required).
             self._create_sync_banner().set_disabled_notice()
 
-        if self.app_settings.show_filepath == ShowFilepathOption.SHOW_FULL_PATHS:
-            library_dir_display = self.lib.library_dir
-        else:
-            library_dir_display = self.lib.library_dir.name
-
         self.app_state.add_recent_library(path)
         self.app_state.last_library = path
         self.app_state.save()
@@ -1363,7 +1351,7 @@ class QtDriver(BaseDriver, QObject):
             Translations.format(
                 "app.title",
                 base_title=self.base_title,
-                library_dir=library_dir_display,
+                library_dir=path.name,
             )
         )
         self.main_window.setAcceptDrops(True)

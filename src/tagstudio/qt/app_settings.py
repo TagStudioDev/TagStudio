@@ -39,7 +39,6 @@ class ShowFilepathOption(IntEnum):
 
     SHOW_FULL_PATHS = 0
     SHOW_RELATIVE_PATHS = 1
-    SHOW_FILENAMES_ONLY = 2
     DEFAULT = SHOW_RELATIVE_PATHS
 
 

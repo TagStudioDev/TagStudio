@@ -168,6 +168,10 @@ class SettingsModalView(QVBoxLayout):
             self.file_click_action_combobox,
         )
 
+        # Show Filepath
+        self.filepath_combobox = QComboBox()
+        _add_row(form_layout, Translations["settings.filepath.label"], self.filepath_combobox)
+
         # Enable Media Player
         self.enable_media_player_checkbox = QCheckBox()
         _add_row(
@@ -270,10 +274,6 @@ class SettingsModalView(QVBoxLayout):
             Translations["settings.circular_badges"],
             _field_with_preview(self.circular_badges_checkbox, self.example_badge),
         )
-
-        # Show Filepath
-        self.filepath_combobox = QComboBox()
-        _add_row(form_layout, Translations["settings.filepath.label"], self.filepath_combobox)
         return page
 
     def _build_localization_settings(self) -> QWidget:
