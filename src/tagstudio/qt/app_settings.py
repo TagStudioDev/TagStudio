@@ -23,6 +23,9 @@ _LEGACY_SETTINGS_PATH = (
     if platform.system() == "Windows"
     else Path.home() / ".config" / "TagStudio" / "settings.toml"
 )
+DEFAULT_RECENT_TAGS_LIMIT = 25
+MIN_RECENT_TAGS_LIMIT = 1
+MAX_RECENT_TAGS_LIMIT = 500
 
 
 class ThemeOption(IntEnum):
@@ -88,6 +91,7 @@ class AppSettings(BaseDataFile):
     dont_create_items_on_enter: bool = False
     sort_added_tags_last: bool = True
     invert_suggest_box_scroll: bool = False
+    recent_tags_limit: int = DEFAULT_RECENT_TAGS_LIMIT
     theme: ThemeOption = ThemeOption.SYSTEM
     pill_shaped_tags: bool = True
     circular_badges: bool = True

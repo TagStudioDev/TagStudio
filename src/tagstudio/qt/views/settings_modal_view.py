@@ -27,13 +27,14 @@ from tagstudio.core.library.library_settings import (
 )
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
+from tagstudio.qt.app_settings import MAX_RECENT_TAGS_LIMIT, MIN_RECENT_TAGS_LIMIT
 from tagstudio.qt.controllers.badge import Badge
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD, MED_HEIGHT, PAD, RADIUS
 from tagstudio.qt.views.styles.tag_icons import tag_icon
 from tagstudio.qt.views.styles.tagstudio_style import set_joined_edges
 
-_LINE_EDIT_WIDTH = 96
+_LINE_EDIT_WIDTH = 72
 _ROW_HEIGHT = 24
 
 
@@ -144,6 +145,30 @@ class SettingsModalView(QVBoxLayout):
         page = QWidget()
         form_layout = _create_form_layout(page)
 
+        # Enable Media Player
+        self.enable_media_player_checkbox = QCheckBox()
+        _add_row(
+            form_layout,
+            Translations["settings.enable_media_player"],
+            self.enable_media_player_checkbox,
+        )
+
+        # Autoplay
+        self.autoplay_checkbox = QCheckBox()
+        self.autoplay_label = _add_row(
+            form_layout, Translations["settings.autoplay"], self.autoplay_checkbox
+        )
+
+        # Recent Tags Limit
+        self.recent_tags_limit = QLineEdit()
+        self.recent_tags_limit.setFixedWidth(_LINE_EDIT_WIDTH)
+        self.recent_tags_limit.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.recent_tags_limit_validator = QIntValidator(
+            MIN_RECENT_TAGS_LIMIT, MAX_RECENT_TAGS_LIMIT
+        )
+        self.recent_tags_limit.setValidator(self.recent_tags_limit_validator)
+        _add_row(form_layout, Translations["settings.recent_tags_limit"], self.recent_tags_limit)
+
         # Tag Click Action
         self.tag_click_action_combobox = QComboBox()
         _add_row(
@@ -172,19 +197,6 @@ class SettingsModalView(QVBoxLayout):
         self.filepath_combobox = QComboBox()
         _add_row(form_layout, Translations["settings.filepath.label"], self.filepath_combobox)
 
-        # Enable Media Player
-        self.enable_media_player_checkbox = QCheckBox()
-        _add_row(
-            form_layout,
-            Translations["settings.enable_media_player"],
-            self.enable_media_player_checkbox,
-        )
-
-        # Autoplay
-        self.autoplay_checkbox = QCheckBox()
-        self.autoplay_label = _add_row(
-            form_layout, Translations["settings.autoplay"], self.autoplay_checkbox
-        )
         return page
 
     def _build_search_box_settings(self) -> QWidget:

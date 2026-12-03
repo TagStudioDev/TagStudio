@@ -23,6 +23,9 @@ from tagstudio.core.library.library_settings import (
 )
 from tagstudio.i18n.translations import DEFAULT_TRANSLATION, LANGUAGES, Translations
 from tagstudio.qt.app_settings import (
+    DEFAULT_RECENT_TAGS_LIMIT,
+    MAX_RECENT_TAGS_LIMIT,
+    MIN_RECENT_TAGS_LIMIT,
     FileClickActionOption,
     FolderClickActionOption,
     ShowFilepathOption,
@@ -97,6 +100,7 @@ class SettingsModal(ModalContent):
         view = self.layout()
 
         view.open_last_lib_checkbox.setChecked(driver.app_settings.open_last_loaded_on_startup)
+        view.recent_tags_limit.setText(str(driver.app_settings.recent_tags_limit))
 
         for k in SettingsModal.filepath_option_map:
             view.filepath_combobox.addItem(Translations[SettingsModal.filepath_option_map[k]], k)
@@ -223,9 +227,17 @@ class SettingsModal(ModalContent):
 
     def get_app_settings(self) -> dict[str, Any]:
         view = self.layout()
+        recent_tags_limit, is_limit_number = view.recent_tags_limit_validator.locale().toInt(
+            view.recent_tags_limit.text() or str(DEFAULT_RECENT_TAGS_LIMIT)
+        )
+        if not is_limit_number:
+            recent_tags_limit = self._driver.app_settings.recent_tags_limit
         return {
             "language": view.language_combobox.currentData(),
             "open_last_loaded_on_startup": view.open_last_lib_checkbox.isChecked(),
+            "recent_tags_limit": min(
+                max(recent_tags_limit, MIN_RECENT_TAGS_LIMIT), MAX_RECENT_TAGS_LIMIT
+            ),
             "enable_media_player": view.enable_media_player_checkbox.isChecked(),
             "autoplay": view.autoplay_checkbox.isChecked(),
             "show_filepath": view.filepath_combobox.currentData(),
@@ -301,6 +313,8 @@ class SettingsModal(ModalContent):
         driver.app_settings.dont_create_items_on_enter = app_settings["dont_create_items_on_enter"]
         driver.app_settings.sort_added_tags_last = app_settings["sort_added_tags_last"]
         driver.app_settings.invert_suggest_box_scroll = app_settings["invert_suggest_box_scroll"]
+        driver.app_settings.recent_tags_limit = app_settings["recent_tags_limit"]
+        driver.tag_lists_state.trim_recent_tags()
         driver.app_settings.date_format = app_settings["date_format"]
         driver.app_settings.hour_format = app_settings["hour_format"]
         driver.app_settings.zero_padding = app_settings["zero_padding"]

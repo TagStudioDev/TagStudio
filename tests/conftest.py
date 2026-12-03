@@ -28,6 +28,7 @@ from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.alchemy.models import Entry, Tag
 from tagstudio.core.library.ignore import GLOBAL_IGNORE, Ignore, IgnoreMatcher
 from tagstudio.core.library.tag_cache import CachedTag, TagCache, TagCacheData
+from tagstudio.qt.app_settings import AppSettings
 from tagstudio.qt.controllers.pagination import Pagination
 from tagstudio.qt.controllers.thumb_grid import ThumbGrid
 from tagstudio.qt.entry_state import EntryState
@@ -275,7 +276,7 @@ def entry_state(library: Library, mock_thread_pool: Mock) -> EntryState:
 
 @pytest.fixture
 def tag_lists_state(library: Library) -> TagListsState:
-    state = TagListsState(library)
+    state = TagListsState(library, AppSettings())
     state.load()
     return state
 
@@ -303,7 +304,7 @@ def qt_driver(library: Library, library_dir: Path, mock_thread_pool: Mock):
         driver.library_pool = mock_thread_pool
         driver.entry_state = EntryState(library, driver.library_pool)
         driver.navigator = Navigator(library, driver.library_pool, driver.selection)
-        driver.tag_lists_state = TagListsState(library)
+        driver.tag_lists_state = TagListsState(library, driver.app_settings)
 
         driver.app = Mock()
         driver.main_window = Mock()

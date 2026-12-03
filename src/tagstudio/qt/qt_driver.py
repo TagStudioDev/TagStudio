@@ -226,7 +226,7 @@ class QtDriver(BaseDriver, QObject):
             )
 
         self.navigator = Navigator(self.lib, self.library_pool, self.selection)
-        self.tag_lists_state = TagListsState(self.lib)
+        self.tag_lists_state = TagListsState(self.lib, self.app_settings)
         Translations.change_language(self.app_settings.language)
 
     def init_workers(self):

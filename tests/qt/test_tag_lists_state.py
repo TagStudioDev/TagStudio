@@ -8,17 +8,18 @@ import pytest
 
 from tagstudio.core.constants import TAG_ARCHIVED, TAG_FAVORITE
 from tagstudio.core.library.alchemy.library import Library
+from tagstudio.qt.app_settings import AppSettings
 from tagstudio.qt.tag_lists_state import TagListsState
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
 def test_pinned_tags_load_from_library_state_file(library: Library):
-    state = TagListsState(library)
+    state = TagListsState(library, AppSettings())
     state.load()
     state.set_pinned(TAG_ARCHIVED, is_pinned=True)
     state.set_pinned(TAG_FAVORITE, is_pinned=True)
 
-    reloaded_state = TagListsState(library)
+    reloaded_state = TagListsState(library, AppSettings())
     reloaded_state.load()
 
     assert reloaded_state.pinned_tag_ids == {TAG_ARCHIVED, TAG_FAVORITE}

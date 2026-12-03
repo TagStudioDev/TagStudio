@@ -7,9 +7,8 @@ from PySide6.QtCore import QObject, Signal
 from tagstudio.core.constants import TS_FOLDER_NAME
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.utils.types import unwrap
+from tagstudio.qt.app_settings import AppSettings
 from tagstudio.qt.library_state import LIBRARY_STATE_NAME, LibraryState
-
-_RECENT_TAGS_LIMIT = 50  # TODO: Make a setting
 
 
 class TagListsState(QObject):
@@ -18,9 +17,10 @@ class TagListsState(QObject):
     pinned_tags_changed = Signal()
     recent_tags_changed = Signal()
 
-    def __init__(self, library: Library) -> None:
+    def __init__(self, library: Library, app_settings: AppSettings) -> None:
         super().__init__()
         self._lib = library
+        self._app_settings = app_settings
         self._library_state = LibraryState()
         self._pinned_tag_ids: set[int] = set()
         self._has_unsaved_recent_tags = False
@@ -62,7 +62,15 @@ class TagListsState(QObject):
             for tag_id in self._library_state.recent_tag_ids
             if tag_id not in tag_ids and self._lib.get_cached_tag(tag_id) is not None
         ]
-        self._library_state.recent_tag_ids = [*tag_ids, *older_tag_ids][:_RECENT_TAGS_LIMIT]
+        self._set_recent_tag_ids([*tag_ids, *older_tag_ids])
+
+    def trim_recent_tags(self) -> None:
+        """Remove the oldest recent tags beyond the limit from the settings."""
+        if len(self._library_state.recent_tag_ids) > self._app_settings.recent_tags_limit:
+            self._set_recent_tag_ids(self._library_state.recent_tag_ids)
+
+    def _set_recent_tag_ids(self, tag_ids: list[int]) -> None:
+        self._library_state.recent_tag_ids = tag_ids[: self._app_settings.recent_tags_limit]
         self._has_unsaved_recent_tags = True
         self.recent_tags_changed.emit()
 
