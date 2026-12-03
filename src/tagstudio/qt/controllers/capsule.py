@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
+import sys
 from typing import override
 
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, Signal, SignalInstance
@@ -95,7 +96,11 @@ class Capsule(QWidget):
         # our own custom icons. Or custom icons with fallbacks for people who really want that.
         if edit_label:
             self._edit_action = self._add_action(edit_label, self.on_edit)
-            self._edit_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailMessageNew))
+            if sys.platform in ("darwin", "win32"):
+                edit_icon = QIcon.fromTheme(QIcon.ThemeIcon.MailMessageNew)
+            else:
+                edit_icon = QIcon.fromTheme("document-edit")
+            self._edit_action.setIcon(edit_icon)
             self._edit_action.setIconVisibleInMenu(True)
         if search_label:
             search_action = self._add_action(search_label, self.on_search)
