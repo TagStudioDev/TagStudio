@@ -533,7 +533,7 @@ class PreviewThumb(QWidget):
             return
         mimedata = QMimeData()
         mimedata.setUrls([QUrl.fromLocalFile(path_on_disk(self._current_file))])
-        drag = QDrag(self)
+        drag = QDrag(self._driver)
         drag.setMimeData(mimedata)
         drag.exec(Qt.DropAction.CopyAction)
 
