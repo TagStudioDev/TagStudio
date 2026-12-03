@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, override
 
 import structlog
 from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QApplication
 
 from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
 from tagstudio.core.library.alchemy.enums import BrowsingState
@@ -55,6 +56,9 @@ class TagData(TileData):
         logger.info("[TagData] Tags:", tags=tags)
 
         layout = self.layout()
+        focus_widget = QApplication.focusWidget()
+        if focus_widget is not None and self.isAncestorOf(focus_widget):
+            focus_widget.clearFocus()  # Stops edited/removed tags from resetting scroll position
         while item := layout.takeAt(0):
             if widget := item.widget():
                 widget.hide()
