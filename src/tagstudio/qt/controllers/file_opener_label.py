@@ -32,7 +32,6 @@ class FileOpenerLabel(QLabel):
         """Set the file to name and open."""
         self.filepath = filepath
         self._name = filepath.name
-        self.setToolTip(self._name)
         self._fit_name()
 
     def _fit_name(self) -> None:

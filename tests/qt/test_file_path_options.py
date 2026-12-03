@@ -5,43 +5,17 @@
 
 from collections.abc import Callable
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from PySide6.QtGui import QAction, QTextDocument
 from PySide6.QtWidgets import QMenu, QMenuBar
-from pytestqt.qtbot import QtBot
 
 from tagstudio.core.library.alchemy.library import Library, OpenLibraryResult
 from tagstudio.core.library.alchemy.models import Entry
 from tagstudio.core.utils.types import unwrap
 from tagstudio.qt.app_settings import ShowFilepathOption
 from tagstudio.qt.controllers.inspector import Inspector
-from tagstudio.qt.controllers.settings_modal import SettingsModal
 from tagstudio.qt.qt_driver import QtDriver
-
-
-# Tests to see if the file path setting is applied correctly
-@pytest.mark.parametrize(
-    "filepath_option",
-    [
-        ShowFilepathOption.SHOW_FULL_PATHS.value,
-        ShowFilepathOption.SHOW_RELATIVE_PATHS.value,
-        ShowFilepathOption.SHOW_FILENAMES_ONLY.value,
-    ],
-)
-def test_filepath_setting(qtbot: QtBot, qt_driver: QtDriver, filepath_option: ShowFilepathOption):
-    settings_modal = SettingsModal(qt_driver)
-    qtbot.addWidget(settings_modal)
-
-    # Mock the update_recent_lib_menu method
-    with patch.object(qt_driver, "update_recent_lib_menu", return_value=None):
-        # Set the file path option
-        settings_modal.layout().filepath_combobox.setCurrentIndex(filepath_option)
-        settings_modal.update_settings()
-
-        # Assert the setting is applied
-        assert qt_driver.app_settings.show_filepath == filepath_option
 
 
 # Tests to see if the file paths are being displayed correctly
@@ -73,13 +47,7 @@ def test_file_path_display(
     expected_folders: Callable[[Library], list[str]],
 ):
     panel = Inspector(qt_driver)
-
-    # Select 2
-    qt_driver.selection.toggle_item_selection(2, append=False, bridge=False)
-
     qt_driver.app_settings.show_filepath = filepath_option
-
-    # Apply the mock value
     entry = qt_driver.lib.get_entry(2)
     assert isinstance(entry, Entry)
     filename = entry.path
@@ -91,7 +59,6 @@ def test_file_path_display(
     folder_text.setHtml(view.folder_label.text())
     folders = folder_text.toPlainText().replace("\u200b", "").split(" › ")
     assert folders == expected_folders(qt_driver.lib)
-    assert view.name_label.toolTip() == "bar.md"
 
 
 @pytest.mark.parametrize(

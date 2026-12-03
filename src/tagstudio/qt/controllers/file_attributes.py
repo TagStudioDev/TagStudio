@@ -3,6 +3,7 @@
 
 
 import html
+import re
 import typing
 from dataclasses import dataclass
 from datetime import datetime as dt
@@ -12,7 +13,7 @@ from typing import override
 import structlog
 from humanfriendly import format_size  # pyright: ignore[reportUnknownVariableType]
 from PIL import ImageFont
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QGuiApplication, QPalette
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
@@ -22,11 +23,11 @@ from tagstudio.core.library.ignore import Ignore
 from tagstudio.core.media_types import MediaTypes
 from tagstudio.core.query_lang.file_groups import SEARCH
 from tagstudio.core.utils.decompression import get_display_ext, get_inner_ext
-from tagstudio.core.utils.normalization import exists, path_on_disk
+from tagstudio.core.utils.normalization import exists, norm_path, path_on_disk
 from tagstudio.core.utils.str_formatting import format_duration
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
-from tagstudio.qt.app_settings import ShowFilepathOption
+from tagstudio.qt.app_settings import FolderClickActionOption, ShowFilepathOption
 from tagstudio.qt.controllers.size_animation import SizeAnimation
 from tagstudio.qt.views.file_attributes_view import FileAttributesView
 
@@ -58,6 +59,7 @@ class FileAttributes(QWidget):
         self._folders: list[Path] = []
         self._hovered_folder = ""
         self._is_expanded = True
+        self._right_clicked_folder: Path | None = None
 
         self.setLayout(FileAttributesView())
         self._details_animation = SizeAnimation(self.layout().details)
@@ -86,13 +88,16 @@ class FileAttributes(QWidget):
     def _connect_callbacks(self) -> None:
         view = self.layout()
         view.toggle_button.clicked.connect(self._toggle_details)
-        view.folder_label.linkActivated.connect(self._open_folder)
+        view.folder_label.linkActivated.connect(self._on_folder_clicked)
         view.folder_label.linkHovered.connect(self._underline_folder)
         view.name_label.clicked.connect(self._open_file)
         view.ignored_label.clicked.connect(self._driver.open_fix_ignored_entries_modal)
         view.unlinked_label.clicked.connect(self._driver.open_fix_unlinked_entries_modal)
         view.open_file_action.triggered.connect(self._open_file)
         view.show_in_file_manager_action.triggered.connect(self._show_in_file_manager)
+        view.open_folder_action.triggered.connect(self._open_right_clicked_folder)
+        view.search_for_path_action.triggered.connect(self._search_right_clicked_folder)
+        view.folder_label.installEventFilter(self)
         view.copy_filename_action.triggered.connect(self._copy_filename)
         view.copy_path_action.triggered.connect(self._copy_path)
 
@@ -248,8 +253,14 @@ class FileAttributes(QWidget):
             return _NOT_AVAILABLE
         return self._driver.app_settings.format_datetime(dt.fromtimestamp(timestamp))
 
-    def _open_folder(self, index: str) -> None:
-        self._driver.file_opener.open_folder(self._folders[int(index)])
+    def _on_folder_clicked(self, index: str) -> None:
+        folder = self._folders[int(index)]
+        query = self._folder_query(folder)
+        is_search = self._driver.app_settings.folder_click_action == FolderClickActionOption.SEARCH
+        if is_search and query is not None:
+            self._search(query)
+        else:
+            self._driver.file_opener.open_folder(folder)
 
     def _open_file(self) -> None:
         if self._filepath is not None:
@@ -258,6 +269,42 @@ class FileAttributes(QWidget):
     def _show_in_file_manager(self) -> None:
         if self._filepath is not None:
             self._driver.file_opener.show_in_file_manager(self._filepath)
+
+    def _open_right_clicked_folder(self) -> None:
+        if self._right_clicked_folder is not None:
+            self._driver.file_opener.open_folder(self._right_clicked_folder)
+
+    def _search_right_clicked_folder(self) -> None:
+        if self._right_clicked_folder is None:
+            return
+        query = self._folder_query(self._right_clicked_folder)
+        if query is not None:
+            self._search(query)
+
+    def _search(self, query: str) -> None:
+        navigator = self._driver.navigator
+        navigator.update_browsing_state(navigator.browsing_history.current.with_search_query(query))
+
+    def _folder_query(self, folder: Path) -> str | None:
+        """A path search for a folder and its contents."""
+        library_dir = unwrap(self._lib.library_dir)
+        if not folder.is_relative_to(library_dir):
+            return None
+        relative = norm_path(folder.relative_to(library_dir), case_sensitive=True).as_posix()
+        if relative == ".":
+            return 'path:"*"'
+        return f'path:"{re.sub(r"([[*?])", r"[\1]", relative)}/*"'
+
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.ContextMenu:
+            if not self._hovered_folder:
+                self._right_clicked_folder = None
+                return True
+            self._right_clicked_folder = self._folders[int(self._hovered_folder)]
+            is_searchable = self._folder_query(self._right_clicked_folder) is not None
+            self.layout().search_for_path_action.setVisible(is_searchable)
+        return super().eventFilter(watched, event)
 
     def _copy_filename(self) -> None:
         if self._filepath is not None:
