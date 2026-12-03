@@ -8,7 +8,17 @@ from time import gmtime
 from typing import override
 
 import structlog
-from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, QUrl, QVariantAnimation
+from PySide6.QtCore import (
+    QEvent,
+    QObject,
+    QPoint,
+    QRectF,
+    QSize,
+    Qt,
+    QUrl,
+    QVariantAnimation,
+    Signal,
+)
 from PySide6.QtGui import (
     QAction,
     QBrush,
@@ -21,6 +31,7 @@ from PySide6.QtGui import (
 from PySide6.QtMultimedia import QAudioOutput, QMediaDevices, QMediaPlayer, QtAudio
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (
+    QApplication,
     QGraphicsScene,
     QGraphicsView,
     QHBoxLayout,
@@ -42,6 +53,8 @@ if typing.TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
+_PLAYER_BAR_BUFFER = 6
+
 
 # TODO: Split to use MVC guidelines.
 class MediaPlayer(QGraphicsView):
@@ -51,6 +64,8 @@ class MediaPlayer(QGraphicsView):
     """
 
     video_preview: VideoPreview | None = None
+    drag_started = Signal()
+    double_clicked = Signal()
 
     def __init__(self, driver: QtDriver) -> None:
         super().__init__()
@@ -100,6 +115,7 @@ class MediaPlayer(QGraphicsView):
         retain_policy = QSizePolicy()
         retain_policy.setRetainSizeWhenHidden(True)
         self.filepath: Path | None = None
+        self._press_pos: QPoint | None = None
 
         # Graphics Scene
         self.installEventFilter(self)
@@ -303,13 +319,43 @@ class MediaPlayer(QGraphicsView):
     @override
     def mousePressEvent(self, event: QMouseEvent) -> None:
         # Pause media if background is clicked, with buffer around controls
-        buffer: int = 6
+        pos = event.position().toPoint()
         if (
-            event.y() < (self.height() - self.controls.height() - buffer)
+            pos.y() < (self.height() - self.controls.height() - _PLAYER_BAR_BUFFER)
             and event.button() == Qt.MouseButton.LeftButton
         ):
-            self.toggle_play()
+            self._press_pos = pos
         return super().mousePressEvent(event)
+
+    @override
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if (
+            event.position().y() < (self.height() - self.controls.height() - _PLAYER_BAR_BUFFER)
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            self.double_clicked.emit()
+            return
+        return super().mouseDoubleClickEvent(event)
+
+    @override
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        pos = event.position().toPoint()
+        if (
+            self._press_pos is not None
+            and event.buttons() == Qt.MouseButton.LeftButton
+            and (pos - self._press_pos).manhattanLength() >= QApplication.startDragDistance()
+        ):
+            self._press_pos = None
+            self.drag_started.emit()
+            return
+        return super().mouseMoveEvent(event)
+
+    @override
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._press_pos is not None and event.button() == Qt.MouseButton.LeftButton:
+            self._press_pos = None
+            self.toggle_play()
+        return super().mouseReleaseEvent(event)
 
     @override
     def eventFilter(self, arg__1: QObject, arg__2: QEvent) -> bool:

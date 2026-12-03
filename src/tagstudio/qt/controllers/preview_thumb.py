@@ -19,16 +19,20 @@ from PySide6.QtCore import (
     QBuffer,
     QByteArray,
     QEvent,
+    QMimeData,
     QObject,
+    QPoint,
     QRectF,
     QSize,
     Qt,
     QThreadPool,
+    QUrl,
     Signal,
 )
 from PySide6.QtGui import (
     QBrush,
     QColor,
+    QDrag,
     QGuiApplication,
     QMouseEvent,
     QMovie,
@@ -37,7 +41,7 @@ from PySide6.QtGui import (
     QResizeEvent,
 )
 from PySide6.QtMultimedia import QMediaPlayer
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 from rawpy import LibRawFileUnsupportedError, LibRawIOError  # pyright: ignore
 
 from tagstudio.core.media_types import MediaTypes
@@ -95,6 +99,7 @@ class PreviewThumb(QWidget):
         self._animation_size: QSize = QSize()
         self._current_file: Path | None = None
         self._entry_id: int | None = None
+        self._press_pos: QPoint | None = None
         self._date_modified: float | None = None
         self._image_ratio: float = 1.0
         self._preview_size: tuple[int, int] = PreviewThumbView.MINIMUM_SIZE
@@ -127,6 +132,8 @@ class PreviewThumb(QWidget):
         view.delete_action.triggered.connect(self._delete_action_callback)
         view.button_wrapper.installEventFilter(self)
         view.preview_animation.installEventFilter(self)
+        view.media_player.drag_started.connect(self._start_drag)
+        view.media_player.double_clicked.connect(self._open_file_action_callback)
 
         view.media_player.player.errorOccurred.connect(self._media_player_error_callback)
         # Need to watch for this to resize the player appropriately.
@@ -501,7 +508,34 @@ class PreviewThumb(QWidget):
         ):
             self._open_file_action_callback()
             return True
+        if isinstance(event, QMouseEvent):
+            pos = event.position().toPoint()
+            if (
+                event.type() == QEvent.Type.MouseButtonPress
+                and event.button() == Qt.MouseButton.LeftButton
+            ):
+                self._press_pos = pos
+            elif event.type() == QEvent.Type.MouseButtonRelease:
+                self._press_pos = None
+            elif (
+                event.type() == QEvent.Type.MouseMove
+                and self._press_pos is not None
+                and event.buttons() == Qt.MouseButton.LeftButton
+                and (pos - self._press_pos).manhattanLength() >= QApplication.startDragDistance()
+            ):
+                self._press_pos = None
+                self._start_drag()
+                return True
         return super().eventFilter(watched, event)
+
+    def _start_drag(self) -> None:
+        if self._current_file is None:
+            return
+        mimedata = QMimeData()
+        mimedata.setUrls([QUrl.fromLocalFile(path_on_disk(self._current_file))])
+        drag = QDrag(self)
+        drag.setMimeData(mimedata)
+        drag.exec(Qt.DropAction.CopyAction)
 
     @override
     def changeEvent(self, event: QEvent) -> None:
