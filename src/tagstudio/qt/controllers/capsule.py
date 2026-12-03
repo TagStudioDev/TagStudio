@@ -82,7 +82,7 @@ class Capsule(QWidget):
         self.has_remove = has_remove
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Minimum)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         self.setLayout(CapsuleView())
 
         self._fade = QGraphicsOpacityEffect(self)

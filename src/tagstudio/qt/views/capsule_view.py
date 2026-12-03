@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout
 
+from tagstudio.qt.views.elided_button import ElidedButton
 from tagstudio.qt.views.styles.stylesheets import (
     CAPSULE_HEIGHT,
     capsule_remove_button_style,
@@ -24,7 +25,7 @@ class CapsuleView(QVBoxLayout):
         self.setContentsMargins(0, 0, 0, 0)
 
         height = self.HEIGHT
-        self.button = QPushButton()
+        self.button = ElidedButton()
         self.button.setFlat(True)
         self.button.setMinimumSize(height * 2, height)
         self.button.setFixedHeight(height)

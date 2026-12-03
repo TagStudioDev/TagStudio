@@ -42,11 +42,11 @@ logger = structlog.get_logger(__name__)
 
 
 def _match_capsule_widths(section: QWidget) -> None:
-    """Widen every capsule in the section to the widest one."""
+    """Widen every capsule in the section up to the widest one."""
     capsules = section.findChildren(Capsule)
     width = max((capsule.sizeHint().width() for capsule in capsules), default=0)
     for capsule in capsules:
-        capsule.setFixedWidth(width)
+        capsule.setMaximumWidth(width)
 
 
 class CustomTableItem(QLineEdit):
@@ -281,7 +281,7 @@ class EditTagPanel(ModalContent):
         capsule.set_color_group(category.color)
         capsule.set_icon(tag_icon(category.id))
         capsule.on_edit.connect(partial(self._edit_tag, category.id, self._set_categories))
-        row.addWidget(capsule)
+        row.addWidget(capsule, stretch=1)
         row.addStretch()
 
         return include_checkbox, capsule.layout().button, container
@@ -346,7 +346,7 @@ class EditTagPanel(ModalContent):
         capsule.set_icon(tag_icon(tag.id))
         capsule.on_remove.connect(lambda t=parent_id: self._remove_parent_tag_callback(t))
         capsule.on_edit.connect(partial(self._edit_tag, tag.id, self._set_parent_tags))
-        row.addWidget(capsule)
+        row.addWidget(capsule, stretch=1)
         row.addStretch()
 
         return disam_button, capsule.layout().button, container

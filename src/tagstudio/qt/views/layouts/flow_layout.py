@@ -121,15 +121,16 @@ class FlowLayout(QLayout):
                 layout_spacing_x, layout_spacing_y = self._style_spacing(unwrap(item.widget()))
             space_x = spacing + layout_spacing_x
             space_y = spacing + layout_spacing_y
-            next_x = x + item.sizeHint().width() + space_x
+            width = min(item.sizeHint().width(), rect.width())
+            next_x = x + width + space_x
             if next_x - space_x > rect.right() and line_height > 0:
                 x = rect.x()
                 y = y + line_height + space_y
-                next_x = x + item.sizeHint().width() + space_x
+                next_x = x + width + space_x
                 line_height = 0
 
             if not test_only:
-                item.setGeometry(QRect(QPoint(x, y), item.sizeHint()))
+                item.setGeometry(QRect(QPoint(x, y), QSize(width, item.sizeHint().height())))
 
             x = next_x
             line_height = max(line_height, item.sizeHint().height())
