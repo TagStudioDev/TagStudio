@@ -121,7 +121,7 @@ class FileAttributesView(QVBoxLayout):
         self.duration_label = self._add_property("file.duration")
         self.font_family_label = self._add_property("file.font_family")
         self.font_style_label = self._add_property("file.font_style")
-        self.date_added_label = self._add_property("file.date_added")
+        self.date_added_label = self._add_property("entry.date_added")
         self.date_created_label = self._add_property("file.date_created")
         self.date_modified_label = self._add_property("file.date_modified")
         details_layout.addLayout(self._properties)
