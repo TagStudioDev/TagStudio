@@ -268,6 +268,7 @@ class Inspector(QWidget):
             if len(selected) == 0:
                 self._hide_entry_file()
                 self.layout().containers.hide_containers()
+                self.window().setWindowFilePath("")
 
             # One Item Selected
             elif len(selected) == 1:
@@ -284,6 +285,7 @@ class Inspector(QWidget):
                 self.layout().file_attrs.update_multi_selection(len(selected))
                 self.layout().file_attrs.update_dates()
                 self.layout().containers.hide_containers()  # TODO: Allow for mixed editing
+                self.window().setWindowFilePath("")
                 self._set_selection_callback()
 
         except Exception as e:
@@ -300,6 +302,8 @@ class Inspector(QWidget):
         else:
             entry = entries[0]
             filepath: Path = unwrap(self._lib.library_dir) / entry.path
+            # NOTE: Enables integration with Hookmark (see #448)
+            self.window().setWindowFilePath(str(filepath))
             if filepath != self.layout().preview_thumb.current_file:
                 self._current_stats = None
 
