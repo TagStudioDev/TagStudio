@@ -328,7 +328,7 @@
     "settings.dateformat.system": "Système",
     "settings.dont_create_items_on_enter": "Ne pas Créer de Nouveaux Éléments à la Saisie",
     "settings.edit_field_on_add": "Modifier le Champ après sont ajout",
-    "settings.edit_tag_on_create": "Modifier Après avoir Créé un Nouveau Tag",
+    "settings.edit_tag_on_create": "Modifier le Nouveaux Tag Après avoir ça Création",
     "settings.filepath.label": "Visibilités du Chemin de Fichier",
     "settings.filepath.option.full": "Afficher le Chemin Complet",
     "settings.filepath.option.name": "Afficher Seulement le Nom du Fichier",
