@@ -87,7 +87,7 @@ class BuildColorPanel(ModalContent):
         self.slug_field.setEnabled(False)
         self.slug_field.setFixedHeight(MED_HEIGHT)
         self.slug_field.setPlaceholderText(Translations["library_object.slug_required"])
-        self.form_layout.addRow(self.slug_title, self.slug_field)
+        # self.form_layout.addRow(self.slug_title, self.slug_field)
 
         # Primary --------------------------------------------------------------
         self.primary_title = QLabel(Translations["color.primary"])

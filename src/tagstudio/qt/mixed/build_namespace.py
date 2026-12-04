@@ -61,12 +61,12 @@ class BuildNamespacePanel(ModalContent):
         self.slug_layout.setSpacing(0)
         self.slug_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
         self.slug_title = QLabel(Translations["library_object.slug"])
-        self.slug_layout.addWidget(self.slug_title)
+        # self.slug_layout.addWidget(self.slug_title)
         self.slug_field = QLineEdit()
         self.slug_field.setFixedHeight(MED_HEIGHT)
         self.slug_field.setEnabled(False)
         self.slug_field.setPlaceholderText(Translations["library_object.slug_required"])
-        self.slug_layout.addWidget(self.slug_field)
+        # self.slug_layout.addWidget(self.slug_field)
 
         # Description ----------------------------------------------------------
         self.desc_label = QLabel(Translations["namespace.create.description"])

@@ -140,7 +140,7 @@ class TagColorManager(ModalContent):
                 ns_container = QWidget()
                 ns_layout = QHBoxLayout(ns_container)
                 ns_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                ns_layout.setContentsMargins(0, 18, 0, 18)
+                ns_layout.setContentsMargins(0, 0, 0, 0)
                 namespace_prompt = QPushButton(Translations["namespace.new.prompt"])
                 namespace_prompt.setFixedSize(namespace_prompt.sizeHint().width() + 8, 24)
                 namespace_prompt.clicked.connect(self.create_namespace)
@@ -176,7 +176,7 @@ class TagColorManager(ModalContent):
 
         self.create_namespace_modal.show()
 
-    def delete_namespace_dialog(self, prompt: str, callback: Callable[..., Any]) -> None:  # pyright: ignore[reportExplicitAny]
+    def delete_namespace_dialog(self, prompt: str, callback: Callable[..., Any]) -> None:
         message_box = QMessageBox()
         message_box.setText(prompt)
         message_box.setWindowTitle(Translations["color.namespace.delete.title"])

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.inset_scroll_box import InsetScrollBox
-from tagstudio.qt.views.styles.stylesheets import CAPSULE_BOX_MIN_HEIGHT
+from tagstudio.qt.views.styles.stylesheets import CAPSULE_BOX_MIN_HEIGHT, MED_HEIGHT, RADIUS
 
 
 class SearchPanelView(QVBoxLayout):
@@ -51,6 +51,8 @@ class SearchPanelView(QVBoxLayout):
 
         # Create button
         self.create_button = QPushButton(create_text)
+        self.create_button.setFixedHeight(MED_HEIGHT)
+        self.create_button.setProperty("radius", RADIUS)
         if not self.is_chooser:
             self.addWidget(self.create_button)
 

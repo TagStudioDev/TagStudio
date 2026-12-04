@@ -34,7 +34,7 @@ class TagColorSelection(ModalContent):
         self.lib = library
         self.selected_color: TagColorGroup | None = None
 
-        self.setMinimumSize(308, 540)
+        self.setMinimumSize(312, 540)
         self.root_layout = QVBoxLayout(self)
         self.root_layout.setContentsMargins(0, 0, 0, 0)
         self.root_layout.setSpacing(0)
