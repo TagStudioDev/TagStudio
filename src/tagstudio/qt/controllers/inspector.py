@@ -109,11 +109,11 @@ class Inspector(QWidget):
         self._driver.entry_state.tags_edited.connect(self._on_tags_edited)
         self._driver.selection.changed.connect(self.update_from_selection)
 
-    def _on_tags_changed(self, entry_ids: set[int]) -> None:
+    def _on_tags_changed(self, entry_ids: set[int], redraw: bool = False) -> None:
         selected = self._driver.selection.selected
         if len(selected) == 1 and selected[0] in entry_ids:
             containers = self.layout().containers
-            containers.show_current_tags(selected[0])
+            containers.show_current_tags(selected[0], redraw=redraw)
             self._update_added_tags()
             containers.update_from_entry(selected[0], on_loaded=self._update_added_tags)
 
@@ -121,7 +121,7 @@ class Inspector(QWidget):
         self.layout().tag_search_box.added = self.layout().containers.tags
 
     def _on_tags_edited(self, tag_ids: set[int]) -> None:  # pyright: ignore[reportUnusedParameter]
-        self._on_tags_changed(set(self._driver.selection.selected))
+        self._on_tags_changed(set(self._driver.selection.selected), redraw=True)
 
     def _set_item_mode(self, mode: _ItemMode | None):
         def hide_and_disable_buttons():

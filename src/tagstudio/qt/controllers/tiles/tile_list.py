@@ -180,12 +180,12 @@ class TileList(InsetFrame):
         for callback in on_loaded:
             callback()
 
-    def show_current_tags(self, entry_id: int) -> None:
+    def show_current_tags(self, entry_id: int, redraw: bool = False) -> None:
         """Show the entry's current tags from EntryState."""
         if self.cached_entries and self.cached_entries[0].id == entry_id:
-            self._show_entry(self.cached_entries[0])
+            self._show_entry(self.cached_entries[0], redraw=redraw)
 
-    def _show_entry(self, entry: Entry) -> None:
+    def _show_entry(self, entry: Entry, redraw: bool = False) -> None:
         """Show the entry's tags and fields."""
         tags: list[CachedTag] = []
         for tag_id in sorted(self.driver.entry_state.entry_tag_ids(entry.id)):
@@ -194,29 +194,33 @@ class TileList(InsetFrame):
                 tags.append(tag)
 
         contents = (entry.id, *tags, *((field.id, field) for field in entry.fields))
-        if contents == self._shown_contents:
+        if not redraw and contents == self._shown_contents:
             return
         self._shown_contents = contents
         self._shown_tag_ids = [tag.id for tag in tags]
-        self.update_granular(tags, entry.fields)
+        self.update_granular(self.get_tag_categories(tags), entry.fields)
 
-    def update_granular(self, entry_tags: list[CachedTag], entry_fields: list[BaseField]) -> None:
-        """Individually update elements of the item preview."""
+    def update_granular(
+        self,
+        entry_tag_categories: dict[CachedTag | None, set[CachedTag]],
+        entry_fields: list[BaseField],
+    ) -> None:
+        """Individually update elements of the Inspector."""
         container_len: int = len(entry_fields)
         container_index = 0
         # Write tag container(s)
-        if entry_tags:
-            categories = self.get_tag_categories(entry_tags)
-            for cat, tags in sorted(
-                categories.items(),
-                key=lambda item: (
-                    item[0] is None,
-                    item[0].name.casefold() if item[0] is not None else "",
-                ),
-            ):
-                self.write_tag_tile(container_index, tags=tags, category_tag=cat, is_mixed=False)
-                container_index += 1
-                container_len += 1
+        for category_tag, tags in sorted(
+            entry_tag_categories.items(),
+            key=lambda item: (
+                item[0] is None,
+                item[0].name.casefold() if item[0] is not None else "",
+            ),
+        ):
+            self.write_tag_tile(
+                container_index, tags=tags, category_tag=category_tag, is_mixed=False
+            )
+            container_index += 1
+            container_len += 1
 
         # Write field container(s)
         for index, field in enumerate(entry_fields, start=container_index):
@@ -260,7 +264,7 @@ class TileList(InsetFrame):
         """
         loop_cutoff = 1024  # Used for stopping the while loop
 
-        categories: dict[CachedTag | None, set[CachedTag]] = {None: set()}
+        tag_categories: dict[CachedTag | None, set[CachedTag]] = {None: set()}
 
         for tag in tags:
             has_category_parent = False
@@ -280,17 +284,17 @@ class TileList(InsetFrame):
                     if parent_tag is None:
                         continue
                     if parent_tag.is_category and parent_tag.id not in tag.exclusion_ids:
-                        categories.setdefault(parent_tag, set()).add(tag)
+                        tag_categories.setdefault(parent_tag, set()).add(tag)
                         has_category_parent = True
                     grandparent_ids.update(parent_tag.parent_ids)
                 parent_ids = tuple(grandparent_ids)
 
             if tag.is_category and tag.id not in tag.exclusion_ids:
-                categories.setdefault(tag, set()).add(tag)
+                tag_categories.setdefault(tag, set()).add(tag)
             elif not has_category_parent:
-                categories[None].add(tag)
+                tag_categories[None].add(tag)
 
-        return dict((c, d) for c, d in categories.items() if len(d) > 0)
+        return dict((c, d) for c, d in tag_categories.items() if len(d) > 0)
 
     def remove_field_prompt(self, name: str) -> str:
         return Translations.format("field.confirm_remove", name=name)
