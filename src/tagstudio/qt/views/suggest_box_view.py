@@ -5,7 +5,7 @@
 import structlog
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from tagstudio.qt.controllers.autofill_line_edit import AutofillLineEdit
 from tagstudio.qt.controllers.horizontal_scroll_area import HorizontalScrollArea
@@ -36,6 +36,7 @@ class SuggestBoxView(QVBoxLayout):
         contents = QWidget()
         self.content_layout = QHBoxLayout(contents)
         self.content_layout.setSpacing(HALF_PAD)
+        self.content_layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         self.content_layout.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         self.content_layout.setContentsMargins(side_inset, 0, side_inset, 0)
         self.scroll_area = HorizontalScrollArea()
