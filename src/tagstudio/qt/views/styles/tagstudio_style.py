@@ -82,7 +82,7 @@ _SCROLL_GUTTER_LIGHT_OPACITY = 0.16
 _SLIDER_HANDLE_SIZE = 18
 _SLIDER_TRACK_HEIGHT = 6
 
-_CHECK_MARK_SIZE = CHECKBOX_SIZE // 2
+_CHECK_MARK_SIZE = CHECKBOX_SIZE - 10
 _MENU_ARROW_SIZE = 16
 _CHECK_MARK_RADIUS = INNER_RADIUS - 1
 _JOINT_DIVIDER_OPACITY = 0.15
@@ -465,7 +465,7 @@ class TagStudioStyle(QProxyStyle):
         """Draw a checkbox or radio button indicator."""
         colors = widget.property("capsule_colors")
         is_round = isinstance(widget, QRadioButton) and widget.property("radius") is None
-        radius = self._radius(widget, option.rect.height() / 2 if is_round else RADIUS)
+        radius = self._radius(widget, option.rect.height() / 2 if is_round else INNER_RADIUS)
 
         if colors is None:
             colors = control_capsule_colors()

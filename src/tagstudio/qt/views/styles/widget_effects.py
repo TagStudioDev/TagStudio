@@ -238,7 +238,7 @@ def _outline_path(rect: QRectF, radius: float, width: float) -> QPainterPath:
     path = QPainterPath()
     path.addRoundedRect(rect, radius, radius)
     inner = rect.adjusted(width, width, -width, -width)
-    path.addRoundedRect(inner, radius - width, radius - width)
+    path.addRoundedRect(inner, radius - width + 0.5, radius - width + 0.5)
     return path
 
 
@@ -269,8 +269,10 @@ class WidgetEffects:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         strength = _gradient_strength(rect.height(), style)
         is_dark = always_dark or is_dark_theme()
+        debossed_inset = 1.5 if style == SurfaceStyle.DEBOSSED else 0  # Slight tweak for clarity
+
         self._paint_background(
-            painter, rect, radius, is_down, under_mouse, is_dark, style, strength
+            painter, rect, radius + debossed_inset, is_down, under_mouse, is_dark, style, strength
         )
         self.paint_outlines(painter, rect, radius, is_down, under_mouse, style, always_dark)
 
@@ -292,10 +294,27 @@ class WidgetEffects:
         rectf = QRectF(rect).adjusted(0.5, 0.5, -0.5, -0.5)
         strength = _gradient_strength(rect.height(), style)
         is_dark = always_dark or is_dark_theme()
-        self._paint_outer_outline(
-            painter, rectf, radius, is_down, under_mouse, is_dark, style, strength
-        )
-        self._paint_inner_outline(painter, rectf, radius, is_down, is_dark, style, strength)
+        debossed_inset = 1 if style == SurfaceStyle.DEBOSSED else 0  # Slight tweak for clarity
+
+        if style is SurfaceStyle.EMBOSSED:
+            self._paint_outer_outline(
+                painter, rectf, radius, is_down, under_mouse, is_dark, style, strength
+            )
+            self._paint_inner_outline(painter, rectf, radius, is_down, is_dark, style, strength)
+        else:
+            self._paint_outer_outline(
+                painter,
+                rectf,
+                radius + debossed_inset,
+                is_down,
+                under_mouse,
+                is_dark,
+                style,
+                strength,
+            )
+            self._paint_inner_outline(
+                painter, rectf, radius + debossed_inset, is_down, is_dark, style, strength
+            )
 
     def paint_debossed(self, painter: QPainter, rect: QRect, radius: float, color: QColor) -> None:
         """Paint a colored debossed surface."""
@@ -432,7 +451,7 @@ class WidgetEffects:
         path = QPainterPath()
         inset = 1
         inner_rect = rect.adjusted(inset, inset, -inset, -inset)
-        inner_radius = max(radius - inset, 0.0)
+        inner_radius = max(radius - inset + 0.5, 0.0)
         path.addRoundedRect(inner_rect, inner_radius, inner_radius)
 
         gradient = QLinearGradient(

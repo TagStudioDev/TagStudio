@@ -41,7 +41,7 @@ def paint_fallback_icon_border(
     """Paint the thick rounded border for fallback icons."""
     width = (OUTLINE_WIDTH + 2) * pixel_ratio
     inset = width / 2
-    radius = RADIUS * pixel_ratio - inset
+    radius = (RADIUS * pixel_ratio) - inset + 1.5
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(QPen(color, width))
     painter.setBrush(Qt.BrushStyle.NoBrush)
