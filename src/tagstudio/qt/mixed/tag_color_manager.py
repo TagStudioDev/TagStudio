@@ -10,12 +10,9 @@ from PySide6 import QtGui
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialogButtonBox,
-    QFrame,
     QHBoxLayout,
     QMessageBox,
     QPushButton,
-    QScrollArea,
-    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -23,13 +20,14 @@ from PySide6.QtWidgets import (
 from tagstudio.core.constants import RESERVED_NAMESPACE_PREFIX
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
-from tagstudio.qt.controllers.inset_frame import InsetFrame
+from tagstudio.qt.controllers.inset_scroll_box import InsetScrollBox
 from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.modal_content import ModalContent
 from tagstudio.qt.controllers.tiles.color_data import ColorData
 from tagstudio.qt.controllers.tiles.tile import Tile
 from tagstudio.qt.mixed.build_namespace import BuildNamespacePanel
 from tagstudio.qt.views.modal_view import ModalView
+from tagstudio.qt.views.styles.stylesheets import PAD
 
 logger = structlog.get_logger(__name__)
 
@@ -52,35 +50,17 @@ class TagColorManager(ModalContent):
         self.root_layout = QVBoxLayout(self)
         self.root_layout.setContentsMargins(0, 0, 0, 0)
 
-        self.scroll_layout = QVBoxLayout()
+        self.scroll_box = InsetScrollBox()
+        self.scroll_layout = self.scroll_box.layout().scroll_layout
         self.scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        self.scroll_layout.setContentsMargins(3, 3, 3, 3)
-        self.scroll_layout.setSpacing(6)
-
-        scroll_container: QWidget = InsetFrame()
-        scroll_container.setObjectName("entryScrollContainer")
-        scroll_container.setLayout(self.scroll_layout)
-
-        self.scroll_area = QScrollArea()
-        self.scroll_area.setObjectName("entryScrollArea")
-        self.scroll_area.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignCenter)
-        self.scroll_area.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setFrameShadow(QFrame.Shadow.Plain)
-        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-
-        self.scroll_area.setStyleSheet("QScrollArea { background: transparent; }")
-        self.scroll_area.setWidget(scroll_container)
-        # NOTE: setWidget() turns this on
-        scroll_container.setAutoFillBackground(False)
+        self.scroll_layout.setSpacing(PAD)
 
         self.setup_color_groups()
 
         self.new_namespace_button = QPushButton(Translations["namespace.new.button"])
         self.new_namespace_button.clicked.connect(self.create_namespace)
 
-        self.root_layout.addWidget(self.scroll_area)
+        self.root_layout.addWidget(self.scroll_box)
 
     @override
     def parent_post_init(self) -> None:
