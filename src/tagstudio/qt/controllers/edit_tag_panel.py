@@ -7,8 +7,8 @@ from functools import partial
 from typing import cast, override
 
 import structlog
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeyEvent
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QHideEvent, QKeyEvent, QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -75,6 +75,8 @@ class CustomTableItem(QLineEdit):
 
 
 class EditTagPanel(ModalContent):
+    _tags_edited = Signal(set)
+
     def __init__(self, library: Library, tag: Tag | None = None) -> None:
         super().__init__()
         self._lib = library
@@ -112,7 +114,32 @@ class EditTagPanel(ModalContent):
     def layout(self) -> EditTagPanelView:
         return super().layout()  # pyright: ignore[reportReturnType]
 
+    @override
+    def showEvent(self, event: QShowEvent) -> None:
+        # NOTE: hideEvent() removes this again, so hidden panels don't refresh on every tag edit
+        if self._tags_edited.emit not in self._lib.tag_edit_callbacks:
+            self._lib.tag_edit_callbacks.append(self._tags_edited.emit)
+        super().showEvent(event)
+
+    @override
+    def hideEvent(self, event: QHideEvent) -> None:
+        # NOTE: showEvent() adds this again, so hidden panels don't refresh on every tag edit
+        if self._tags_edited.emit in self._lib.tag_edit_callbacks:
+            self._lib.tag_edit_callbacks.remove(self._tags_edited.emit)
+        super().hideEvent(event)
+
+    def _on_tags_edited(self, tag_ids: set[int]) -> None:
+        """Show the parent tags and categories again after any tags are edited or deleted."""
+        deleted_ids = {tag_id for tag_id in tag_ids if self._lib.get_cached_tag(tag_id) is None}
+        self.parent_ids -= deleted_ids
+        self.exclusion_ids -= deleted_ids
+        if self._disambiguation_id in deleted_ids:
+            self._disambiguation_id = None
+        self._set_parent_tags()
+        self._set_categories()
+
     def _connect_callbacks(self) -> None:
+        self._tags_edited.connect(self._on_tags_edited)
         view = self.layout()
         view.name_field.textChanged.connect(self._on_name_change)
         view.aliases_add_button.clicked.connect(self._create_alias_callback)
@@ -199,7 +226,7 @@ class EditTagPanel(ModalContent):
             else Translations["color.title.no_color"]
         )
 
-    def _edit_tag(self, tag_id: int, on_saved: Callable[[], None]) -> None:
+    def _edit_tag(self, tag_id: int) -> None:
         """Open a nested modal to edit another tag, such as a parent or category."""
         tag = self._lib.get_tag(tag_id)
         if tag is None:
@@ -214,7 +241,6 @@ class EditTagPanel(ModalContent):
                 aliases=set(panel.aliases),
                 exclusion_ids=set(panel.exclusion_ids),
             )
-            on_saved()
 
         edit_modal.saved.connect(update_tag)
         edit_modal.show()
@@ -280,7 +306,7 @@ class EditTagPanel(ModalContent):
         capsule.set_text(self._lib.tag_display_name(category))
         capsule.set_color_group(category.color)
         capsule.set_icon(tag_icon(category.id))
-        capsule.on_edit.connect(partial(self._edit_tag, category.id, self._set_categories))
+        capsule.on_edit.connect(partial(self._edit_tag, category.id))
         row.addWidget(capsule, stretch=1)
         row.addStretch()
 
@@ -345,7 +371,7 @@ class EditTagPanel(ModalContent):
         capsule.set_color_group(tag.color)
         capsule.set_icon(tag_icon(tag.id))
         capsule.on_remove.connect(lambda t=parent_id: self._remove_parent_tag_callback(t))
-        capsule.on_edit.connect(partial(self._edit_tag, tag.id, self._set_parent_tags))
+        capsule.on_edit.connect(partial(self._edit_tag, tag.id))
         row.addWidget(capsule, stretch=1)
         row.addStretch()
 
