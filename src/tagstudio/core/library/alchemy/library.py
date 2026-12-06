@@ -383,7 +383,8 @@ class Library:
 
         # extension include/exclude list
         (unwrap(self.library_dir) / TS_FOLDER_NAME / IGNORE_NAME).write_text(
-            migrate_ext_list([x.strip(".") for x in json_lib.ext_list], json_lib.is_exclude_list)
+            migrate_ext_list([x.strip(".") for x in json_lib.ext_list], json_lib.is_exclude_list),
+            encoding="utf-8",
         )
 
         end_time = time.time()
