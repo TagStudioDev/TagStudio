@@ -33,7 +33,7 @@ from tagstudio.qt.views.styles.tagstudio_style import set_handles_hidden
 
 _REST_COLOR = QColor(210, 210, 210)
 _LIGHT_REST_COLOR = QColor(170, 170, 170)
-_OUTLINE_COLOR = QColor(0, 0, 0, 64)
+_OUTLINE_COLOR = QColor(0, 0, 0, 96)
 _OUTLINE_WIDTH = 1
 
 
@@ -336,26 +336,28 @@ class SplitterCornerHandle(QWidget):
         bracket_color = self._part_color(
             _Part.BRACKET, self._drag_part == _Part.BRACKET, is_at_largest
         )
-        corner = self._corner
+        offset = RESIZE_HANDLE_WIDTH % 2 / 2
+        corner = self._corner + QPointF(direction * offset, -offset)  # Snap to whole pixels
         side = self._BRACKET_SIDE_LENGTH
         path = QPainterPath(corner - QPointF(0, side))
         path.lineTo(corner - QPointF(0, RADIUS))
         path.quadTo(corner, corner + QPointF(direction * RADIUS, 0))
         path.lineTo(corner + QPointF(direction * side, 0))
-        self._stroke_outlined(painter, path, bracket_color)
+        self._draw_outlined(painter, path, bracket_color)
 
         is_line_down = self._drag_part == _Part.LINE or self._is_inner_handle_down
         line_color = self._part_color(_Part.LINE, is_line_down, is_line_at_limit)
         if not is_line_down and self._inner_splitter.handle(1).underMouse():
             line_color = item_thumb_hover_color()
         half_length = RESIZE_HANDLE_LENGTH / 2
-        line = QPainterPath(self._line_center - QPointF(half_length, 0))
-        line.lineTo(self._line_center + QPointF(half_length, 0))
-        self._stroke_outlined(painter, line, line_color)
+        line_center = self._line_center - QPointF(0, offset)
+        line = QPainterPath(line_center - QPointF(half_length, 0))
+        line.lineTo(line_center + QPointF(half_length, 0))
+        self._draw_outlined(painter, line, line_color)
 
     @staticmethod
-    def _stroke_outlined(painter: QPainter, path: QPainterPath, color: QColor) -> None:
-        """Stroke a handle over a dark outline."""
+    def _draw_outlined(painter: QPainter, path: QPainterPath, color: QColor) -> None:
+        """Draw a handle over a dark outline."""
         pen = QPen(_OUTLINE_COLOR, RESIZE_HANDLE_WIDTH + _OUTLINE_WIDTH * 2)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)

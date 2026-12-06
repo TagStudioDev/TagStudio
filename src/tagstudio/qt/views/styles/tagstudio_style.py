@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 
+import math
 from typing import override
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
@@ -725,6 +726,11 @@ class TagStudioStyle(QProxyStyle):
             color = Palette.icon()
 
         center = QRectF(option.rect).center()
+        offset = RESIZE_HANDLE_WIDTH % 2 / 2  # Used to snap to whole pixels
+        if is_horizontal:
+            center.setX(math.floor(center.x() - offset) + offset)
+        else:
+            center.setY(math.floor(center.y() - offset) + offset)
         # Horizontal splitters place panes side by side so their handles run vertically
         half_length = RESIZE_HANDLE_LENGTH / 2
         offset = QPointF(0, half_length) if is_horizontal else QPointF(half_length, 0)
