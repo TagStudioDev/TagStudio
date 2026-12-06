@@ -98,7 +98,6 @@ class InfoPopoverView(QVBoxLayout):
         capsule.set_text(text)
         capsule.set_color_group(color_group)
         capsule.layout().button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        capsule.layout().remove_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         if min_width:
             capsule.setMinimumWidth(min_width)
         return capsule

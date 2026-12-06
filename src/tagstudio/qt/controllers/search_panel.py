@@ -242,7 +242,6 @@ class SearchPanel[T](ModalContent):
             item_widget.setParent(view.scroll_contents)
             item_widget.set_clickable(self._are_capsules_clickable)
             item_widget.layout().button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
-            item_widget.layout().remove_button.setFocusPolicy(QtCore.Qt.FocusPolicy.NoFocus)
             new_slot = len(self._item_widgets)
             item_widget.layout().button.clicked.connect(
                 lambda checked=False, slot=new_slot: self._highlight_slot_row(slot)

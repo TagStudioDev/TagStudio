@@ -36,6 +36,7 @@ class CapsuleView(QVBoxLayout):
 
         self.remove_button = QPushButton("–")
         self.remove_button.setFlat(True)
+        self.remove_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Only shown on hover
         self.remove_button.setFixedSize(height - 2, height - 2)
         self.remove_button.setHidden(True)
         inner_layout.addWidget(self.remove_button)

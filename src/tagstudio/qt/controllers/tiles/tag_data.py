@@ -7,7 +7,7 @@ from functools import partial
 from typing import TYPE_CHECKING, override
 
 import structlog
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QApplication
 
 from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
@@ -82,6 +82,7 @@ class TagData(TileData):
                 remove_label=Translations["tag.remove_from_entry"],
                 is_tag=True,
             )
+            capsule.layout().button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # Keep grid focus
             capsule.set_text(self._lib.tag_display_name(tag))
             capsule.set_color_group(tag.color)
             capsule.set_icon(tag_icon(tag.id))

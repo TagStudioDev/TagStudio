@@ -34,6 +34,7 @@ class TileListView(QHBoxLayout):
 
         self.scroll_area = QScrollArea()
         self.scroll_area.setObjectName("tile_scroll_area")
+        self.scroll_area.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.scroll_area.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self.scroll_area.setWidgetResizable(True)
