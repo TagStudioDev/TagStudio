@@ -34,7 +34,7 @@ class SyncBanner(Banner):
     @property
     def is_awaiting_refresh(self) -> bool:
         """Whether the banner is asking the user to manually refresh the library view."""
-        return self.stage is SyncStage.NEW_FILES
+        return self.stage in {SyncStage.NEW_FILES, SyncStage.RELINKED}
 
     def set_preparing(self) -> None:
         self._show_progress(SyncStage.PREPARING, Translations["library.sync.preparing"])
@@ -87,10 +87,16 @@ class SyncBanner(Banner):
             action=self.review_requested,
         )
 
-    def finish(self, new_count: int, unlinked_count: int, relinked_count: int) -> None:
+    def finish(
+        self,
+        new_count: int,
+        unlinked_count: int,
+        relinked_count: int,
+        has_searched_since_saving: bool,
+    ) -> None:
         """Show whichever notice stage fits the sync's final results."""
         # New files count with a "Refresh" button
-        if new_count:
+        if new_count and not has_searched_since_saving:
             text = Translations.format(
                 "library.sync.new_files_banner.plural"
                 if new_count != 1
@@ -110,7 +116,7 @@ class SyncBanner(Banner):
         elif unlinked_count:
             self.set_unlinked(unlinked_count, relinked_count)
         # Relinked entries count
-        elif relinked_count:
+        elif relinked_count and not has_searched_since_saving:
             text = Translations.format(
                 "library.sync.relinked_banner.plural"
                 if relinked_count != 1

@@ -159,6 +159,8 @@ class QtDriver(BaseDriver, QObject):
 
         # Sync Engine
         self._sync_session_id: int = 0  # Prevent current sync from affecting subsequent libraries.
+        # Whether a search started after the sync saved its new entries
+        self._has_searched_since_saving: bool = False
         self._sync_pool = QThreadPool(self)
         self._sync_pool.setMaxThreadCount(1)
         self.file_scan_lock: bool = False  # Prevent multiple file scanning operations at once
@@ -493,6 +495,7 @@ class QtDriver(BaseDriver, QObject):
 
     def init_library_window(self):
         # Browsing and Navigation Signals
+        self.navigator.search_started.connect(self._on_search_started)
         self.main_window.search_bar.search_submitted.connect(self.submit_search)
         self.main_window.set_sorting_mode(self.navigator.browsing_history.current.sorting_mode)
         self.main_window.sorting_mode_changed.connect(self.sorting_mode_callback)
@@ -508,11 +511,14 @@ class QtDriver(BaseDriver, QObject):
             self.open_library_from_dialog
         )
 
-    def submit_search(self, query: str) -> None:
+    def _on_search_started(self) -> None:
+        self._has_searched_since_saving = True
         # Clear any banner asking for a manual refresh of the view
         sync_banner = self._sync_banner
         if sync_banner is not None and sync_banner.is_awaiting_refresh:
             sync_banner.hide_banner()
+
+    def submit_search(self, query: str) -> None:
         self.navigator.update_browsing_state(
             BrowsingState.from_search_query(query)
             .with_sorting_mode(self.main_window.sorting_mode)
@@ -927,7 +933,12 @@ class QtDriver(BaseDriver, QObject):
         if self.sync_engine.cancelled:
             sync_banner.hide_banner(force=True)
         else:
-            sync_banner.finish(new_count, unlinked_count, relinked_count)
+            sync_banner.finish(
+                new_count,
+                unlinked_count,
+                relinked_count,
+                has_searched_since_saving=self._has_searched_since_saving,
+            )
 
     @property
     def _sync_banner(self) -> SyncBanner | None:
@@ -958,16 +969,15 @@ class QtDriver(BaseDriver, QObject):
         return session_id != self._sync_session_id
 
     def _on_new_files_banner_refresh(self):
-        self.navigator.update_browsing_state()
-        self.main_window.inspector.update_from_selection()
         # If there are still unlinked entries after the automatic relinking step, show a notice.
         sync_banner = self._sync_banner
-        if sync_banner is None:
-            return
-        if self.lib.unlinked_entries_count > 0:
-            sync_banner.set_unlinked(self.lib.unlinked_entries_count)
-        else:
-            sync_banner.hide_banner(force=True)
+        if sync_banner is not None:
+            if self.lib.unlinked_entries_count > 0:
+                sync_banner.set_unlinked(self.lib.unlinked_entries_count)
+            else:
+                sync_banner.hide_banner(force=True)
+        self.navigator.update_browsing_state()
+        self.main_window.inspector.update_from_selection()
 
     def _on_unlinked_banner_review(self):
         if (sync_banner := self._sync_banner) is not None:
@@ -1025,6 +1035,7 @@ class QtDriver(BaseDriver, QObject):
         """Start refreshing cached stat() data for files already known to the library."""
         if self._is_sync_stale(session_id):
             return
+        self._has_searched_since_saving = False
         restat_count = engine.restat_count
 
         def on_progress(idx: int) -> None:
