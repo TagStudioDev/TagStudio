@@ -93,20 +93,20 @@ class Pagination(QWidget):
                 end_scale, start_scale = 1, 1
 
             if page_count >= 8:
-                end_size = view.BUTTON_SIZE.width() * end_scale + (3 * (end_scale - 1))
-                start_size = view.BUTTON_SIZE.width() * start_scale + (3 * (start_scale - 1))
+                end_size = view._BUTTON_SIZE.width() * end_scale + (3 * (end_scale - 1))
+                start_size = view._BUTTON_SIZE.width() * start_scale + (3 * (start_scale - 1))
                 view.end_ellipses.setMinimumWidth(end_size)
                 view.end_ellipses.setMaximumWidth(end_size)
                 view.start_ellipses.setMinimumWidth(start_size)
                 view.start_ellipses.setMaximumWidth(start_size)
 
             # Enable/Disable Ellipses
-            if index <= view.BUFFER_PAGE_COUNT + 1:
+            if index <= view._BUFFER_PAGE_COUNT + 1:
                 view.start_ellipses.setHidden(True)
             else:
                 view.start_ellipses.setHidden(False)
                 self._assign_click(view.start_button, 0)
-            if index >= (page_count - view.BUFFER_PAGE_COUNT - 2):
+            if index >= (page_count - view._BUFFER_PAGE_COUNT - 2):
                 view.end_ellipses.setHidden(True)
             else:
                 view.end_ellipses.setHidden(False)
@@ -145,10 +145,10 @@ class Pagination(QWidget):
                         button.setHidden(True)
                     view.current_page_field.setText(str(i + 1))
 
-                start_offset = max(0, index - view.BUFFER_PAGE_COUNT * 2)
+                start_offset = max(0, index - view._BUFFER_PAGE_COUNT * 2)
                 end_offset = min(page_count - 1, index)
                 if i < index:
-                    if (i != 0) and i >= index - view.BUFFER_PAGE_COUNT:
+                    if (i != 0) and i >= index - view._BUFFER_PAGE_COUNT:
                         if button := self._get_button_at(
                             view.start_buffer_layout, i - start_offset
                         ):
@@ -161,7 +161,7 @@ class Pagination(QWidget):
                         if button := self._get_button_at(view.end_buffer_layout, i):
                             button.setHidden(True)
                 elif i > index:
-                    if i != page_count - 1 and i <= index + view.BUFFER_PAGE_COUNT:
+                    if i != page_count - 1 and i <= index + view._BUFFER_PAGE_COUNT:
                         if button := self._get_button_at(view.end_buffer_layout, i - end_offset):
                             button.setHidden(False)
                             button.setText(str(i + 1))
@@ -169,7 +169,7 @@ class Pagination(QWidget):
                     else:
                         if button := self._get_button_at(view.end_buffer_layout, i):
                             button.setHidden(True)
-                        for j in range(0, view.BUFFER_PAGE_COUNT):
+                        for j in range(0, view._BUFFER_PAGE_COUNT):
                             if button := self._get_button_at(
                                 view.end_buffer_layout, i - end_offset + j
                             ):

@@ -64,8 +64,9 @@ class PaginationView(QHBoxLayout):
     #            ^^^^ <-- 2 Buffer Pages
     # Center Page Number is Editable Text
 
-    BUTTON_SIZE = QSize(32, 24)
-    BUFFER_PAGE_COUNT = 4
+    _BUTTON_SIZE = QSize(32, 24)
+    _ICON_SIZE = QSize(16, 16)
+    _BUFFER_PAGE_COUNT = 4
 
     def __init__(self) -> None:
         super().__init__()
@@ -74,21 +75,21 @@ class PaginationView(QHBoxLayout):
 
         # [<] ----------------------------------
         self.prev_button = QPushButton()
-        self.prev_button.setIconSize(QSize(12, 12))
-        self.prev_button.setMinimumSize(self.BUTTON_SIZE)
-        self.prev_button.setMaximumSize(self.BUTTON_SIZE)
+        self.prev_button.setIconSize(self._ICON_SIZE)
+        self.prev_button.setMinimumSize(self._BUTTON_SIZE)
+        self.prev_button.setMaximumSize(self._BUTTON_SIZE)
 
         # --- [1] ------------------------------
         self.start_button = QPushButton()
-        self.start_button.setMinimumSize(self.BUTTON_SIZE)
-        self.start_button.setMaximumSize(self.BUTTON_SIZE)
+        self.start_button.setMinimumSize(self._BUTTON_SIZE)
+        self.start_button.setMaximumSize(self._BUTTON_SIZE)
 
         # ------ ... ---------------------------
         self.start_ellipses = QLabel("<b>. . .</b>")
         self.start_ellipses.setStyleSheet("padding-bottom: 1px;")
         self.start_ellipses.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignBottom)
-        self.start_ellipses.setMinimumSize(self.BUTTON_SIZE)
-        self.start_ellipses.setMaximumSize(self.BUTTON_SIZE)
+        self.start_ellipses.setMinimumSize(self._BUTTON_SIZE)
+        self.start_ellipses.setMaximumSize(self._BUTTON_SIZE)
 
         # --------- [3][4] ---------------------
         self.start_buffer_container = QWidget()
@@ -98,8 +99,8 @@ class PaginationView(QHBoxLayout):
 
         # ---------------- [5] -----------------
         self.current_page_field = _PageField()
-        self.current_page_field.setMinimumSize(self.BUTTON_SIZE)
-        self.current_page_field.setMaximumSize(self.BUTTON_SIZE)
+        self.current_page_field.setMinimumSize(self._BUTTON_SIZE)
+        self.current_page_field.setMaximumSize(self._BUTTON_SIZE)
         self.current_page_field.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.validator = PageValidator(1, 0)
         self.current_page_field.setValidator(self.validator)
@@ -114,19 +115,19 @@ class PaginationView(QHBoxLayout):
         self.end_ellipses = QLabel("<b>. . .</b>")
         self.end_ellipses.setStyleSheet("padding-bottom: 1px;")
         self.end_ellipses.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignBottom)
-        self.end_ellipses.setMinimumSize(self.BUTTON_SIZE)
-        self.end_ellipses.setMaximumSize(self.BUTTON_SIZE)
+        self.end_ellipses.setMinimumSize(self._BUTTON_SIZE)
+        self.end_ellipses.setMaximumSize(self._BUTTON_SIZE)
 
         # ----------------------------- [42] ---
         self.end_button = QPushButton()
-        self.end_button.setMinimumSize(self.BUTTON_SIZE)
-        self.end_button.setMaximumSize(self.BUTTON_SIZE)
+        self.end_button.setMinimumSize(self._BUTTON_SIZE)
+        self.end_button.setMaximumSize(self._BUTTON_SIZE)
 
         # ---------------------------------- [>]
         self.next_button = QPushButton()
-        self.next_button.setIconSize(QSize(12, 12))
-        self.next_button.setMinimumSize(self.BUTTON_SIZE)
-        self.next_button.setMaximumSize(self.BUTTON_SIZE)
+        self.next_button.setIconSize(self._ICON_SIZE)
+        self.next_button.setMinimumSize(self._BUTTON_SIZE)
+        self.next_button.setMaximumSize(self._BUTTON_SIZE)
         self.set_button_icons()
 
         # Finalize Layout
@@ -147,22 +148,22 @@ class PaginationView(QHBoxLayout):
             button.setProperty("radius", RADIUS)
 
     def _populate_buffer_buttons(self) -> None:
-        for _ in range(max(self.BUFFER_PAGE_COUNT * 2, 5)):
+        for _ in range(max(self._BUFFER_PAGE_COUNT * 2, 5)):
             button = QPushButton()
-            button.setMinimumSize(self.BUTTON_SIZE)
-            button.setMaximumSize(self.BUTTON_SIZE)
+            button.setMinimumSize(self._BUTTON_SIZE)
+            button.setMaximumSize(self._BUTTON_SIZE)
             button.setHidden(True)
             button.setProperty("radius", RADIUS)
             self.start_buffer_layout.addWidget(button)
 
             end_button = QPushButton()
-            end_button.setMinimumSize(self.BUTTON_SIZE)
-            end_button.setMaximumSize(self.BUTTON_SIZE)
+            end_button.setMinimumSize(self._BUTTON_SIZE)
+            end_button.setMaximumSize(self._BUTTON_SIZE)
             end_button.setHidden(True)
             end_button.setProperty("radius", RADIUS)
             self.end_buffer_layout.addWidget(end_button)
 
     def set_button_icons(self) -> None:
         rm = ResourceManager()
-        set_svg_icon(self.prev_button, rm.bxs_left_arrow, Palette.contrast())
-        set_svg_icon(self.next_button, rm.bxs_right_arrow, Palette.contrast())
+        set_svg_icon(self.prev_button, rm.left_arrow, Palette.contrast())
+        set_svg_icon(self.next_button, rm.right_arrow, Palette.contrast())

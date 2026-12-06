@@ -5,6 +5,7 @@
 import typing
 from enum import IntEnum
 
+from PySide6.QtCore import QSize
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QSplitter,
@@ -28,6 +29,8 @@ from tagstudio.qt.views.toggle_group_view import Toggle
 
 if typing.TYPE_CHECKING:
     from tagstudio.qt.qt_driver import QtDriver
+
+_SIDE_PANEL_ICON_SIZE = QSize(30, 22)
 
 
 class SidePanelToggle(IntEnum):
@@ -67,7 +70,11 @@ class MainWindowView(QHBoxLayout):
                 Toggle(
                     rm.preview_icon, rm.preview_icon_solid, Translations["panel.inspector.preview"]
                 ),
-                Toggle(rm.info_outline, rm.info_solid, Translations["panel.inspector.file_info"]),
+                Toggle(
+                    rm.file_info_icon,
+                    rm.file_info_icon_solid,
+                    Translations["panel.inspector.file_info"],
+                ),
                 Toggle(
                     rm.tags_fields_icon,
                     rm.tags_fields_icon_solid,
@@ -84,7 +91,7 @@ class MainWindowView(QHBoxLayout):
         self.side_panel_button = FlatButton(
             svg=rm.right_side_panel_show_icon,
             solid_svg=rm.right_side_panel_collapse_icon,
-            icon_size=MED_HEIGHT,  # Special exception to MED_ICON_SIZE
+            icon_size=_SIDE_PANEL_ICON_SIZE,
         )
         self.side_panel_button.setFixedSize(MED_HEIGHT, MED_HEIGHT)
         self.side_panel_button.setCheckable(True)

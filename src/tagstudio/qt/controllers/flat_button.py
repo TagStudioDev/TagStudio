@@ -14,13 +14,14 @@ from tagstudio.qt.views.styles.stylesheets import FLAT_ICON_SIZE, MED_HEIGHT, it
 
 _SPIN_DURATION_MS = 2000
 _DISABLED_OPACITY = 0.5
+_ICON_SIZE = QSize(FLAT_ICON_SIZE, FLAT_ICON_SIZE)
 
 
 class FlatButton(QPushButton):
     """An icon-only button, using outlined/solid variants to indicate its state."""
 
     def __init__(
-        self, svg: bytes, solid_svg: bytes, icon_size: int = FLAT_ICON_SIZE, size: int = MED_HEIGHT
+        self, svg: bytes, solid_svg: bytes, icon_size: QSize = _ICON_SIZE, size: int = MED_HEIGHT
     ) -> None:
         super().__init__()
         self._svg = svg
@@ -65,15 +66,13 @@ class FlatButton(QPushButton):
     @override
     def paintEvent(self, arg__1: QPaintEvent) -> None:
         svg = self._solid_svg if self.isDown() or self.isChecked() else self._svg
-        side = self._icon_size
-        pixmap = svg_color_overlay(
-            svg, self._icon_color(), self.devicePixelRatioF(), QSize(side, side)
-        )
+        size = self._icon_size
+        pixmap = svg_color_overlay(svg, self._icon_color(), self.devicePixelRatioF(), size)
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         if self._is_spinning() or not self.isEnabled():
             painter.setOpacity(_DISABLED_OPACITY)
         painter.translate(QRectF(self.rect()).center())
         painter.rotate(self._angle)
-        painter.drawPixmap(QPointF(-side / 2, -side / 2), pixmap)
+        painter.drawPixmap(QPointF(-size.width() / 2, -size.height() / 2), pixmap)
         painter.end()

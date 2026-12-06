@@ -43,14 +43,6 @@
         "mode": "pil",
         "path": "qt/images/broken_link_icon.png"
     },
-    "bxs_left_arrow": {
-        "mode": "rb",
-        "path": "qt/images/search/bxs-left-arrow.svg"
-    },
-    "bxs_right_arrow": {
-        "mode": "rb",
-        "path": "qt/images/search/bxs-right-arrow.svg"
-    },
     "chevron_down": {
         "mode": "rb",
         "path": "qt/images/bxs-chevron-down.svg"
@@ -119,6 +111,14 @@
         "mode": "pil",
         "path": "qt/images/file_icons/file_generic.png"
     },
+    "file_info_icon": {
+        "mode": "rb",
+        "path": "qt/images/panels/file-info-outline-22.svg"
+    },
+    "file_info_icon_solid": {
+        "mode": "rb",
+        "path": "qt/images/panels/file-info-22.svg"
+    },
     "file_system_icons_view_icon": {
         "mode": "rb",
         "path": "qt/images/search/folder.svg"
@@ -137,7 +137,7 @@
     },
     "grid_view_icon": {
         "mode": "rb",
-        "path": "qt/images/search/view-grid.svg"
+        "path": "qt/images/search/view-grid-22.svg"
     },
     "hint_field_add": {
         "mode": "rb",
@@ -195,6 +195,10 @@
         "mode": "rb",
         "path": "qt/images/information-slab-circle.svg"
     },
+    "left_arrow": {
+        "mode": "rb",
+        "path": "qt/images/search/arrow-left-22.svg"
+    },
     "library_stats_icon": {
         "mode": "rb",
         "path": "qt/images/rail/chart-box-outline.svg"
@@ -209,7 +213,7 @@
     },
     "masonry_view_icon": {
         "mode": "rb",
-        "path": "qt/images/search/view-dashboard.svg"
+        "path": "qt/images/search/view-masonry-22.svg"
     },
     "material": {
         "mode": "pil",
@@ -241,11 +245,11 @@
     },
     "preview_icon": {
         "mode": "rb",
-        "path": "qt/images/panels/image-outline.svg"
+        "path": "qt/images/panels/preview-outline-22.svg"
     },
     "preview_icon_solid": {
         "mode": "rb",
-        "path": "qt/images/panels/image.svg"
+        "path": "qt/images/panels/preview-22.svg"
     },
     "program": {
         "mode": "pil",
@@ -254,6 +258,10 @@
     "recent_tags_icon_solid": {
         "mode": "rb",
         "path": "qt/images/panels/clock.svg"
+    },
+    "right_arrow": {
+        "mode": "rb",
+        "path": "qt/images/search/arrow-right-22.svg"
     },
     "right_side_panel_collapse_icon": {
         "mode": "rb",
@@ -265,11 +273,11 @@
     },
     "search_settings_icon": {
         "mode": "rb",
-        "path": "qt/images/search/tune-variant.svg"
+        "path": "qt/images/search/sliders-outline-22.svg"
     },
     "search_settings_icon_solid": {
         "mode": "rb",
-        "path": "qt/images/search/tune-variant-solid.svg"
+        "path": "qt/images/search/sliders-22.svg"
     },
     "settings_icon": {
         "mode": "rb",
@@ -329,19 +337,19 @@
     },
     "tagging_panel_icon": {
         "mode": "rb",
-        "path": "qt/images/panels/collage-outline.svg"
+        "path": "qt/images/panels/tools-outline-22.svg"
     },
     "tagging_panel_icon_solid": {
         "mode": "rb",
-        "path": "qt/images/panels/collage.svg"
+        "path": "qt/images/panels/tools-22.svg"
     },
     "tags_fields_icon": {
         "mode": "rb",
-        "path": "qt/images/panels/text-box-outline.svg"
+        "path": "qt/images/panels/data-outline-22.svg"
     },
     "tags_fields_icon_solid": {
         "mode": "rb",
-        "path": "qt/images/panels/text-box.svg"
+        "path": "qt/images/panels/data-22.svg"
     },
     "tags_icon": {
         "mode": "rb",

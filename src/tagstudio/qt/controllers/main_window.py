@@ -52,7 +52,6 @@ from tagstudio.qt.views.main_window_view import MainWindowView, SidePanelToggle
 from tagstudio.qt.views.styles.stylesheets import (
     LARGE_RADIUS,
     MED_HEIGHT,
-    PAD,
     WIN_PAD,
     window_style,
 )
@@ -74,7 +73,7 @@ if typing.TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-_CLOSED_SEARCH_BAR_INSET = PAD + MED_HEIGHT + WIN_PAD  # Side panel button room
+_CLOSED_SEARCH_BAR_INSET = WIN_PAD + MED_HEIGHT + WIN_PAD  # Side panel button room
 
 
 class MainWindow(QMainWindow):

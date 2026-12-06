@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
@@ -13,7 +13,7 @@ from tagstudio.qt.views.styles.stylesheets import HALF_PAD
 # TODO: There should be a global button theme somewhere.
 _BUTTON_SIZE = 22
 _ICON_MARGIN = 4
-_ICON_SIZE = _BUTTON_SIZE - _ICON_MARGIN
+_ICON_SIZE = QSize(_BUTTON_SIZE - _ICON_MARGIN, _BUTTON_SIZE - _ICON_MARGIN)
 
 
 class TileView(QVBoxLayout):

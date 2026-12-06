@@ -74,7 +74,7 @@ class MediaPlayer(QGraphicsView):
         ratio = self.devicePixelRatioF()
         icon_size = QSize(18, 18)
         rm = self.driver.rm
-        self.play_icon = svg_color_overlay(rm.bxs_right_arrow, white, ratio, icon_size)
+        self.play_icon = svg_color_overlay(rm.right_arrow, white, ratio, icon_size)
         self.pause_icon = svg_color_overlay(rm.pause_icon, white, ratio, icon_size)
         self.mute_icon = svg_color_overlay(rm.mute_icon, white, ratio, icon_size)
         self.volume_icon = svg_color_overlay(rm.volume_icon, white, ratio, icon_size)

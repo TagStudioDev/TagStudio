@@ -36,7 +36,7 @@ from tagstudio.qt.views.styles.tagstudio_style import set_joined_edges
 
 _ICON_SIZE = QSize(MED_ICON_SIZE, MED_ICON_SIZE)
 _SMALL_THUMB_ICON_SIZE = QSize(12, 12)
-_LARGE_THUMB_ICON_SIZE = QSize(18, 18)
+_LARGE_THUMB_ICON_SIZE = QSize(19, 19)
 _THUMB_SIZE_SLIDER_WIDTH = 72
 
 

@@ -24,11 +24,14 @@ from tagstudio.qt.views.styles.color_overlay import (
 from tagstudio.qt.views.styles.palette import Palette
 from tagstudio.qt.views.styles.stylesheets import (
     MED_HEIGHT,
+    MED_ICON_SIZE,
     RADIUS,
     WIN_PAD,
     item_thumb_hover_color,
 )
 from tagstudio.qt.views.styles.tagstudio_style import line_edit_icon_size, set_joined_edges
+
+_ICON_SIZE = QSize(MED_ICON_SIZE, MED_ICON_SIZE)
 
 
 class SearchBarView(QHBoxLayout):
@@ -42,6 +45,7 @@ class SearchBarView(QHBoxLayout):
         self.back_button.setProperty("radius", RADIUS)
         self.back_button.setObjectName("back_button")
         self.back_button.setFixedSize(QSize(MED_HEIGHT, MED_HEIGHT))
+        self.back_button.setIconSize(_ICON_SIZE)
         set_joined_edges(self.back_button, Qt.Edge.RightEdge)
         nav_layout.addWidget(self.back_button)
 
@@ -49,6 +53,7 @@ class SearchBarView(QHBoxLayout):
         self.forward_button.setProperty("radius", RADIUS)
         self.forward_button.setObjectName("forward_button")
         self.forward_button.setFixedSize(QSize(MED_HEIGHT, MED_HEIGHT))
+        self.forward_button.setIconSize(_ICON_SIZE)
         set_joined_edges(self.forward_button, Qt.Edge.LeftEdge)
         nav_layout.addWidget(self.forward_button)
         self.addLayout(nav_layout)
@@ -86,8 +91,8 @@ class SearchBarView(QHBoxLayout):
     def set_button_icons(self) -> None:
         """Color the buttons' icons for the current theme."""
         rm = ResourceManager()
-        set_svg_icon(self.back_button, rm.bxs_left_arrow, Palette.contrast())
-        set_svg_icon(self.forward_button, rm.bxs_right_arrow, Palette.contrast())
+        set_svg_icon(self.back_button, rm.left_arrow, Palette.contrast())
+        set_svg_icon(self.forward_button, rm.right_arrow, Palette.contrast())
         self.update_options_icon()
 
     def set_options_hovered(self, hovered: bool) -> None:

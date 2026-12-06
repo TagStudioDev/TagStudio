@@ -29,8 +29,6 @@ class ResourceManager:
     arrow_right_bottom: bytes
     audio: Image.Image
     broken_link_icon: Image.Image
-    bxs_left_arrow: bytes
-    bxs_right_arrow: bytes
     disambiguation_on: bytes
     disambiguation_off: bytes
     chevron_down: bytes
@@ -48,6 +46,8 @@ class ResourceManager:
     eye_closed: bytes
     favorite_icon: bytes
     file_generic: Image.Image
+    file_info_icon: bytes
+    file_info_icon_solid: bytes
     file_system_icons_view_icon: bytes
     file_system_list_view_icon: bytes
     font: Image.Image
@@ -67,6 +67,7 @@ class ResourceManager:
     image: Image.Image
     info_outline: bytes
     info_solid: bytes
+    left_arrow: bytes
     library_stats_icon: bytes
     library_stats_icon_solid: bytes
     list_view_icon: bytes
@@ -82,6 +83,7 @@ class ResourceManager:
     preview_icon_solid: bytes
     program: Image.Image
     recent_tags_icon_solid: bytes
+    right_arrow: bytes
     right_side_panel_collapse_icon: bytes
     right_side_panel_show_icon: bytes
     search_settings_icon: bytes
