@@ -45,6 +45,7 @@ class SearchPanel[T](ModalContent):
         self._item_widgets: list[Capsule] = []
         self._are_capsules_clickable = True
         self._highlighted_row: int | None = None
+        self._chosen_row: int | None = None
         self._shown_query = ""
         self._first_row = 0
         self._item_widget_rows: list[int | None] = []
@@ -118,6 +119,7 @@ class SearchPanel[T](ModalContent):
             capsule.set_clickable(clickable)
 
     def on_search_query_changed(self, query: str) -> None:
+        self._chosen_row = None
         self.layout().create_from_query_button.layout().button.setText(
             Translations.format(self._create_from_query_key, query=escape_text(query))
         )
@@ -125,8 +127,9 @@ class SearchPanel[T](ModalContent):
         self.scroll_to(0)
 
     def on_search_query_submitted(self, query: str) -> None:
-        # Focus search field if no query
-        if not query.strip() and self._highlighted_row is None:
+        # Close the modal if there's no query, or if the highlighted item was just chosen
+        is_chosen_row = self._chosen_row is not None and self._chosen_row == self._highlighted_row
+        if (not query.strip() and self._highlighted_row is None) or is_chosen_row:
             self.layout().search_field.setFocus()
             window = self.window()
             if isinstance(window, Modal):
@@ -152,6 +155,7 @@ class SearchPanel[T](ModalContent):
             return
 
         self._on_item_chosen(item)
+        self._chosen_row = row
         self.focus_search_box(select_all=True)
 
     def on_item_create(self) -> None:
@@ -304,6 +308,7 @@ class SearchPanel[T](ModalContent):
     def showEvent(self, event: QShowEvent) -> None:
         if isinstance(self.window(), Modal):
             self._highlighted_row = None
+            self._chosen_row = None
             self.update_items()
             self.scroll_to(0)
             self.clear_search_query()
