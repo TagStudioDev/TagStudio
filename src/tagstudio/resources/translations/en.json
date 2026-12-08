@@ -335,7 +335,6 @@
     "namespace.create.description_color": "Custom colors can only be added to user-created palettes.",
     "namespace.create.title": "Create Color Palette",
     "namespace.new.button": "New Color Palette",
-    "namespace.new.prompt": "Create Color Palette",
     "panel.inspector.file_info": "File Info",
     "panel.inspector.preview": "Preview",
     "panel.inspector.tags_fields": "Tags and Fields",
