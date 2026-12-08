@@ -78,7 +78,6 @@ pkgs.mkShellNoCC {
   ]
   ++ (with pkgs; [
     coreutils
-    ffmpeg-headless
     ripgrep
     uv
 

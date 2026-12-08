@@ -8,7 +8,6 @@ from typing import cast
 from warnings import deprecated
 
 import structlog
-import wcmatch.fnmatch as fnmatch
 from PySide6.QtCore import QObject, Qt, QThreadPool, Signal
 from PySide6.QtWidgets import (
     QApplication,
@@ -26,7 +25,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tagstudio.core.constants import (
-    IGNORE_NAME,
     LEGACY_TAG_FIELD_IDS,
     TAG_ARCHIVED,
     TAG_FAVORITE,
@@ -39,7 +37,7 @@ from tagstudio.core.library.alchemy.fields import LEGACY_FIELD_MAP
 from tagstudio.core.library.alchemy.joins import TagParent
 from tagstudio.core.library.alchemy.library import Library as SqliteLibrary
 from tagstudio.core.library.alchemy.models import Entry, TagAlias
-from tagstudio.core.library.ignore import PATH_GLOB_FLAGS, Ignore, ignore_to_glob
+from tagstudio.core.library.ignore import Ignore, IgnoreMatcher
 from tagstudio.core.library.json.library import Library as JsonLibrary
 from tagstudio.core.library.json.library import Tag as JsonTag
 from tagstudio.core.utils.types import unwrap
@@ -438,7 +436,6 @@ class JsonMigrationModal(QObject):
         self.update_parity_value(self.aliases_row, self.alias_parity)
         self.update_parity_value(self.colors_row, self.color_parity)
         self.update_parity_value(self.ext_row, self.ext_parity)
-        self.sql_lib.close()
 
     def update_sql_value_ui(self, show_msg_box: bool = True):
         """Update the SQL value count UI."""
@@ -465,10 +462,12 @@ class JsonMigrationModal(QObject):
                 Translations["json_migration.discrepancies_found.description"],
             )
             msg_box.setDetailedText("\n".join(self.discrepancies))
+            msg_box.addButton(Translations["generic.close"], QMessageBox.ButtonRole.AcceptRole)
             msg_box.exec()
 
     def finish_migration(self):
         """Finish the migration upon user approval."""
+        self.sql_lib.close()
         final_name = self.json_lib.library_dir / TS_FOLDER_NAME / SQL_FILENAME
         if self.temp_path.exists():
             self.temp_path.rename(final_name)
@@ -512,18 +511,14 @@ class JsonMigrationModal(QObject):
         return str(f"<b><a style='color: {color}'>{new_value}</a></b>")
 
     def assert_ignore_parity(self) -> None:
-        compiled_pats = fnmatch.compile(
-            ignore_to_glob(
-                Ignore._load_ignore_file(  # pyright: ignore[reportPrivateUsage]
-                    unwrap(self.json_lib.library_dir) / TS_FOLDER_NAME / IGNORE_NAME
-                )
-            ),
-            PATH_GLOB_FLAGS,
-        )  # copied from Ignore.get_patterns since that method modifies singleton state
-        path = self.json_lib.library_dir / "filename"
+        library_dir = unwrap(self.json_lib.library_dir)
+        matcher = IgnoreMatcher(Ignore.get_patterns(library_dir, update_state=False))
+        is_exclude_list = self.json_lib.is_exclude_list
         for ext in self.json_lib.ext_list:
-            assert compiled_pats.match(str(path / ext)) == self.json_lib.is_exclude_list
-        assert compiled_pats.match(str(path / ".not_a_real_ext")) != self.json_lib.is_exclude_list
+            filename = f"file.{ext.lstrip('.')}"
+            assert matcher.is_ignored(filename) == is_exclude_list
+            assert matcher.is_ignored(f"folder/{filename}") == is_exclude_list
+        assert matcher.is_ignored("folder/file.not_a_real_ext") != is_exclude_list
 
     def check_ignore_parity(self) -> bool:
         try:
@@ -688,14 +683,14 @@ class JsonMigrationModal(QObject):
     def check_name_parity(self) -> bool:
         """Check if all JSON tag names match the new SQL tag names."""
 
-        def sanitize(value):
-            """Return value or convert a "not" value into None."""
-            return value if value else None
+        def sanitize(value: str | None) -> str | None:
+            """Return the trimmed value, or `None` if it's empty."""
+            return (value or "").strip() or None
 
         for tag in self.sql_lib.tags:
             tag_id = tag.id  # Tag IDs start at 0
-            sql_name: str = unwrap(sanitize(tag.name))
-            json_name: str = unwrap(sanitize(self.json_lib.get_tag(tag_id).name))
+            sql_name = sanitize(tag.name)
+            json_name = sanitize(self.json_lib.get_tag(tag_id).name)
 
             logger.info(
                 "[Name Parity]",
@@ -718,9 +713,9 @@ class JsonMigrationModal(QObject):
     def check_shorthand_parity(self) -> bool:
         """Check if all JSON shorthands match the new SQL shorthands."""
 
-        def sanitize(value):
-            """Return value or convert a "not" value into None."""
-            return value if value else None
+        def sanitize(value: str | None) -> str | None:
+            """Return the trimmed value, or None if it's empty."""
+            return (value or "").strip() or None
 
         for tag in self.sql_lib.tags:
             tag_id = tag.id  # Tag IDs start at 0

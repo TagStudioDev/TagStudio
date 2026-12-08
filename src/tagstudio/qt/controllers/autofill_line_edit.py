@@ -6,12 +6,7 @@ from typing import override
 import structlog
 from PySide6 import QtCore, QtGui
 from PySide6.QtCore import QPoint, Signal
-from PySide6.QtWidgets import QLineEdit, QMenu, QWidget
-
-from tagstudio.qt.views.styles.stylesheets import (
-    autofill_scroll_top_focus_style,
-    autofill_scroll_top_style,
-)
+from PySide6.QtWidgets import QLineEdit, QMenu
 
 logger = structlog.get_logger(__name__)
 
@@ -21,20 +16,19 @@ class AutofillLineEdit(QLineEdit):
     shift_return_pressed = Signal()
     holding_shift = Signal(bool)
     index_updated = Signal(int)
-
-    def __init__(self, popup: QWidget) -> None:
-        super().__init__()
-        self._popup = popup
+    focus_lost = Signal(object)  # Focus reason
 
     @override
     def focusOutEvent(self, arg__1: QtGui.QFocusEvent) -> None:
-        if arg__1.reason() != QtCore.Qt.FocusReason.PopupFocusReason:
-            self._popup.setStyleSheet(autofill_scroll_top_style("container"))
-        return super().focusOutEvent(arg__1)
+        if (parent := self.parentWidget()) is not None:
+            parent.update()
+        super().focusOutEvent(arg__1)
+        self.focus_lost.emit(arg__1.reason())
 
     @override
     def focusInEvent(self, arg__1: QtGui.QFocusEvent) -> None:
-        self._popup.setStyleSheet(autofill_scroll_top_focus_style("container"))
+        if (parent := self.parentWidget()) is not None:
+            parent.update()
         return super().focusInEvent(arg__1)
 
     @override
@@ -58,7 +52,8 @@ class AutofillLineEdit(QLineEdit):
             elif (
                 arg__1.key() == QtCore.Qt.Key.Key_Enter or arg__1.key() == QtCore.Qt.Key.Key_Return
             ):
-                if arg__1.modifiers() == QtCore.Qt.KeyboardModifier.ShiftModifier:
+                modifiers = arg__1.modifiers() & ~QtCore.Qt.KeyboardModifier.KeypadModifier
+                if modifiers == QtCore.Qt.KeyboardModifier.ShiftModifier:
                     self.shift_return_pressed.emit()
                 else:
                     self.return_pressed.emit()

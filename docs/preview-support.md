@@ -12,7 +12,7 @@ TagStudio offers built-in preview and thumbnail support for a wide variety of fi
 
 ### :material-image-outline: Images
 
-Images will generate thumbnails the first time they are viewed or since the last time they were modified. Thumbnails are used in the grid view, but not in the Preview Panel. Animated images will play in the Preview Panel.
+Images will generate thumbnails the first time they are viewed or since the last time they were modified. Thumbnails are used in the grid view, but not in the Inspector panel. Animated images will play in the Inspector.
 
 | Filetype             | Extensions                                         |              Animation              |
 | -------------------- | -------------------------------------------------- | :---------------------------------: |
@@ -47,36 +47,36 @@ Images will generate thumbnails the first time they are viewed or since the last
 
 ### :material-movie-open: Videos
 
-Video thumbnails will default to the closest viable frame from the middle of the video. Both thumbnail generation and video playback in the Preview Panel requires [FFmpeg](install.md#optional-dependencies) installed on your system.
+Video thumbnails will default to the closest viable frame from the middle of the video.
 
-| Filetype              | Extensions              | Dependencies |
-| --------------------- | ----------------------- | :----------: |
-| 3GP                   | `.3gp`                  |    FFmpeg    |
-| AVI                   | `.avi`                  |    FFmpeg    |
-| AVIF                  | `.avif`                 |    FFmpeg    |
-| FLV                   | `.flv`                  |    FFmpeg    |
-| HEVC                  | `.hevc`                 |    FFmpeg    |
-| Matroska              | `.mkv`                  |    FFmpeg    |
-| MP4                   | `.mp4` , `.m4p`         |    FFmpeg    |
-| MPEG Transport Stream | `.ts`                   |    FFmpeg    |
-| QuickTime             | `.mov`, `.movie`, `.qt` |    FFmpeg    |
-| WebM                  | `.webm`                 |    FFmpeg    |
-| WMV                   | `.wmv`                  |    FFmpeg    |
+| Filetype              | Extensions              |
+| --------------------- | ----------------------- |
+| 3GP                   | `.3gp`                  |
+| AVI                   | `.avi`                  |
+| AVIF                  | `.avif`                 |
+| FLV                   | `.flv`                  |
+| HEVC                  | `.hevc`                 |
+| Matroska              | `.mkv`                  |
+| MP4                   | `.mp4` , `.m4p`         |
+| MPEG Transport Stream | `.ts`                   |
+| QuickTime             | `.mov`, `.movie`, `.qt` |
+| WebM                  | `.webm`                 |
+| WMV                   | `.wmv`                  |
 
 ### :material-sine-wave: Audio
 
-Audio thumbnails will default to embedded cover art (if any) and fallback to generated waveform thumbnails. Audio file playback is supported in the Preview Panel if you have [FFmpeg](install.md#optional-dependencies) installed on your system. Audio waveforms are currently not cached.
+Audio thumbnails will default to embedded cover art (if any) and fallback to generated waveform thumbnails. Audio file playback is supported in the Inspector.
 
-| Filetype            | Extensions               | Dependencies |
-| ------------------- | ------------------------ | :----------: |
-| AAC                 | `.aac`, `.m4a`           |    FFmpeg    |
-| AIFF                | `.aiff`, `.aif`, `.aifc` |    FFmpeg    |
-| Apple Lossless[^2]  | `.alac`, `.aac`          |    FFmpeg    |
-| FLAC                | `.flac`                  |    FFmpeg    |
-| MP3                 | `.mp3`                   |    FFmpeg    |
-| Ogg                 | `.ogg`                   |    FFmpeg    |
-| WAVE                | `.wav`, `.wave`          |    FFmpeg    |
-| Windows Media Audio | `.wma`                   |    FFmpeg    |
+| Filetype            | Extensions               |
+| ------------------- | ------------------------ |
+| AAC                 | `.aac`, `.m4a`           |
+| AIFF                | `.aiff`, `.aif`, `.aifc` |
+| Apple Lossless[^2]  | `.alac`, `.aac`          |
+| FLAC                | `.flac`                  |
+| MP3                 | `.mp3`                   |
+| Ogg                 | `.ogg`                   |
+| WAVE                | `.wav`, `.wave`          |
+| Windows Media Audio | `.wma`                   |
 
 ### :material-file-chart: Documents
 
@@ -103,7 +103,7 @@ Preview support for office documents or well-known project file formats varies b
 
 ### :material-archive: Archives
 
-Archive thumbnails will display the first image from the archive within the Preview Panel.
+Archive thumbnails will display the first image from the archive within the Inspector.
 
 | Filetype        | Extensions                                             |
 | --------------- | ------------------------------------------------------ |
@@ -134,7 +134,7 @@ Archive thumbnails will display the first image from the archive within the Prev
 
 ### :material-format-font: Fonts
 
-Font thumbnails will use a "Aa" example preview of the font, with a full alphanumeric of the font available in the Preview Panel.
+Font thumbnails will use a "Aa" example preview of the font, with a full alphanumeric of the font available in the Inspector.
 
 | Filetype             | Extensions        |
 | -------------------- | ----------------- |
@@ -148,7 +148,7 @@ Font thumbnails will use a "Aa" example preview of the font, with a full alphanu
 !!! info "Plain Text Support"
     TagStudio supports the *vast* majority of files considered to be "[plain text](https://en.wikipedia.org/wiki/Plain_text)". If an extension or format is not listed here, odds are it's still supported anyway.
 
-Text files render the first 256 bytes of text information to an image preview for thumbnails and the Preview Panel. Improved thumbnails, full scrollable text, and syntax highlighting are on our [roadmap](roadmap.md#uiux) for future features.
+Text files render the first 256 bytes of text information to an image preview for thumbnails and the Inspector. Improved thumbnails, full scrollable text, and syntax highlighting are on our [roadmap](roadmap.md#uiux) for future features.
 
 | Filetype   | Extensions                                    |        Syntax Highlighting         |
 | ---------- | --------------------------------------------- | :--------------------------------: |

@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from tagstudio.core.enums import Theme
+from tagstudio.previews.enums import Theme
 from tagstudio.previews.file_renderer import FileRenderer
 from tagstudio.previews.renderers.archive import ArchivePreview
 
@@ -69,7 +69,7 @@ def test_render_compressed_tarball(
     source = tmp_path / filename
     source.write_bytes(compress(_example_tar_bytes()))
 
-    assert FileRenderer._find_preview(source) is ArchivePreview
+    assert FileRenderer._find_renderer(source) is ArchivePreview
     image = ArchivePreview.render(
         source, is_small=True, theme=Theme.DARK, size=(128, 128), dpi_scale=1.0
     )

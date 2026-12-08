@@ -25,8 +25,8 @@ logger = structlog.get_logger(__name__)
 
 
 class FieldSuggestBox(SuggestBox[BaseFieldTemplate]):
-    def __init__(self, library: Library, settings: AppSettings, placeholder_text: str = ""):
-        super().__init__(library, settings, placeholder_text)
+    def __init__(self, library: Library, app_settings: AppSettings, placeholder_text: str = ""):
+        super().__init__(library, app_settings, placeholder_text)
 
         # Context Menu Actions
         self._edit_on_add_action = QAction(Translations["settings.edit_field_on_add"], self)
@@ -39,12 +39,12 @@ class FieldSuggestBox(SuggestBox[BaseFieldTemplate]):
 
     def _toggle_edit_on_field_add(self, checked: bool) -> None:
         """Toggle the setting for opening the edit window after adding a field."""
-        self._settings.edit_field_on_add = checked
-        self._settings.save()
+        self._app_settings.edit_field_on_add = checked
+        self._app_settings.save()
 
     @override
     def showEvent(self, event: QShowEvent) -> None:
-        self._edit_on_add_action.setChecked(self._settings.edit_field_on_add)
+        self._edit_on_add_action.setChecked(self._app_settings.edit_field_on_add)
         return super().showEvent(event)
 
     @override
@@ -83,21 +83,23 @@ class FieldSuggestBox(SuggestBox[BaseFieldTemplate]):
         self.done.emit("*")
 
     @override
-    def _search_items(self, query: str) -> tuple[list[BaseFieldTemplate], list[BaseFieldTemplate]]:
-        if query != "":
-            return self._lib.search_field_templates(name=query, limit=0), []
-        else:
-            return ([], [])
+    def _search_items(self, query: str | None) -> list[BaseFieldTemplate]:
+        if not query:
+            return []
+        field_templates = self._lib.search_field_templates(query)
+        if self._limit > 0:
+            field_templates = field_templates[: self._limit]
+        return field_templates
 
     @override
     def _update_hint_icon(self) -> None:
         if self._is_shift_held:
             self.set_hint_icon(self._rm.hint_field_create)
-        elif self.layout().search_field.text() and len(self._search_results) > 0:
+        elif self._has_query() and len(self._search_results) > 0:
             self.set_hint_icon(self._rm.hint_field_add)
         elif self._is_query_invalid():
             self.set_hint_icon(self._rm.hint_field_issue)
-        elif self.layout().search_field.text():
+        elif self._has_query():
             self.set_hint_icon(self._rm.hint_field_create)
         else:
             self.set_hint_icon(None)
@@ -105,7 +107,7 @@ class FieldSuggestBox(SuggestBox[BaseFieldTemplate]):
     @override
     def _set_item_widget(self, item: BaseFieldTemplate | None, index: int) -> None:
         """Set the field template of a field template capsule at a specific index."""
-        underlined_widget: UnderlinedWidget = self._get_item_widget(index, self._lib)
+        underlined_widget: UnderlinedWidget = self._get_item_widget(index)
         capsule = underlined_widget.widget
         assert isinstance(capsule, Capsule)
         capsule.has_remove = False
@@ -151,12 +153,12 @@ class FieldSuggestBox(SuggestBox[BaseFieldTemplate]):
         self._update_items(self.layout().search_field.text())
 
     @override
-    def _get_item_widget(self, index: int, library: Library | None) -> UnderlinedWidget:
+    def _get_item_widget(self, index: int) -> UnderlinedWidget:
         """Gets the item widget at a specific index."""
         # Create any new item widgets needed up to the given index
         if self.layout().content_layout.count() <= index:
             while self.layout().content_layout.count() <= index:
-                capsule = Capsule(has_edit=True)
+                capsule = Capsule(edit_label=Translations["field_template.edit"])
                 widget = UnderlinedWidget(capsule)
                 widget.setHidden(True)
                 self.layout().content_layout.addWidget(widget)

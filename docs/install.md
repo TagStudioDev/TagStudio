@@ -18,7 +18,7 @@ TagStudio has builds for :fontawesome-brands-windows: **Windows**, :fontawesome-
 
 <!-- prettier-ignore -->
 !!! info "Optional Dependencies"
-    You may need to install [optional third-party dependencies](#optional-dependencies) such as [FFmpeg](https://ffmpeg.org/download.html) to use the full feature set of TagStudio.
+    You may need to install [optional third-party dependencies](#optional-dependencies) to use the full feature set of TagStudio.
 
 <!-- prettier-ignore -->
 !!! warning ":fontawesome-brands-apple: macOS "Privacy & Security" Popup"
@@ -69,7 +69,6 @@ Some external dependencies are required for TagStudio to execute. Below is a tab
 | Package                                                                          | Reason                                                                           |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | [dbus](https://repology.org/project/dbus)                                        | required for Qt; opening desktop applications                                    |
-| [ffmpeg](https://repology.org/project/ffmpeg)                                    | audio/video playback                                                             |
 | libstdc++                                                                        | required for Qt                                                                  |
 | [libva](https://repology.org/project/libva)                                      | hardware rendering with [VAAPI](https://www.freedesktop.org/wiki/Software/vaapi) |
 | [libvdpau](https://repology.org/project/libvdpau)                                | hardware rendering with [VDPAU](https://www.freedesktop.org/wiki/Software/VDPAU) |
@@ -227,15 +226,11 @@ Don't forget to rebuild!
 
 ## Optional Dependencies
 
-Some TagStudio functionality such as multimedia thumbnails and playback, RAR archive thumbnails, and improved directory scanning performance will require installing optional third-party dependencies. Depending on your system, you may already have one or more of these installed. To check
+Some TagStudio functionality such as RAR archive thumbnails and improved directory scanning performance will require installing optional third-party dependencies. Depending on your system, you may already have one or more of these installed.
 
 <!-- prettier-ignore -->
 !!! tip
     You can check to see if these dependencies are correctly located by launching TagStudio and going to "About TagStudio" in the menu bar.
-
-### FFmpeg/FFprobe
-
-For audio/video thumbnails and playback you'll need [FFmpeg](https://ffmpeg.org/download.html) installed on your system. If you encounter any issues with this, please reference our [FFmpeg Help](./help/ffmpeg.md) guide.
 
 ### RAR Extractor
 

@@ -12,14 +12,14 @@ from typing import override
 import structlog
 from PIL.Image import Image
 from PIL.Image import open as open_image
-from PySide6.QtCore import QBuffer, QFile, QFileDevice, QIODeviceBase, QSizeF
+from PySide6.QtCore import QBuffer, QSizeF
 from PySide6.QtGui import QImage
 from PySide6.QtPdf import QPdfDocument, QPdfDocumentRenderOptions
 
-from tagstudio.core.enums import Theme
 from tagstudio.core.media_types import MediaTypes
 from tagstudio.previews.base_preview import RENDER, BasePreview
-from tagstudio.qt.views.styles.image_effects import replace_transparent_pixels
+from tagstudio.previews.enums import Theme
+from tagstudio.previews.image_effects import replace_transparent_pixels
 
 logger = structlog.get_logger(__name__)
 
@@ -55,14 +55,11 @@ def pdf_thumb(filepath: Path, size: tuple[int, int]) -> Image | None:
     """
     im: Image | None = None
 
-    file: QFile = QFile(filepath)
-    success: bool = file.open(QIODeviceBase.OpenModeFlag.ReadOnly, QFileDevice.Permission.ReadUser)
-    if not success:
-        logger.error("Couldn't render thumbnail", filepath=filepath)
-        return im
     document: QPdfDocument = QPdfDocument()
-    document.load(file)
-    file.close()
+    error: QPdfDocument.Error = document.load(str(filepath))
+    if error != QPdfDocument.Error.None_:
+        logger.error("Couldn't render thumbnail", filepath=filepath, error=error)
+        return im
     # Transform page_size in points to pixels with proper aspect ratio
     page_size: QSizeF = document.pagePointSize(0)
     ratio_hw: float = page_size.height() / page_size.width()

@@ -12,9 +12,13 @@ icon: material/mouse
 
 To create or open a [library](libraries.md), go to **File -> Open/Create Library** in the menu bar or use <kbd>Ctrl</kbd>+<kbd>O</kbd> (<kbd>⌘ Command </kbd>+<kbd>O</kbd> on macOS) and chose a folder with file contents you'd like to use as a TagStudio library. If a `.TagStudio` folder doesn't already exist inside the directory, TagStudio will create one and automatically scan the folder for files to include. Otherwise, the pre-existing library is opened.
 
-### :material-database-refresh: Refreshing Directories
+### :material-database-sync: Library Syncing
 
-TagStudio automatically scans for new or updated files when opening a library by default. Manually refresh by going to **File -> Refresh Directories** in the menu or by using <kbd>Ctrl</kbd>+<kbd>R</kbd> (<kbd>⌘ Command </kbd>+<kbd>R</kbd> on macOS).
+A TagStudio library gets synced with the files found in your content folders. This is a **non-destructive, read-only** process and none of your files are moved, modified, or deleted. Syncing is indicated by a temporary progress bar, and you can continue to use TagStudio normally while syncing occurs.
+
+### :material-link-variant: Automatic Relinking
+
+Files that become moved, renamed, or modified will try to be automatically relinked during syncing. If a file cannot be found or a match cannot be safely made, it will stay unlinked until the entries are manually deleted under "Fix Unlinked Entries". _Manual relinking is a high priority feature for future versions._
 
 <!-- prettier-ignore -->
 !!! abstract "TagStudio Libraries"
@@ -24,7 +28,7 @@ TagStudio automatically scans for new or updated files when opening a library by
 
 ## :material-tag-text: Tagging
 
-With one or more file entries selected, you can **search for** or **create a new tag** by clicking the "Add Tag" button at the bottom of the inspector or by pressing <kbd>Ctrl</kbd>+<kbd>T</kbd>.
+With one or more file entries selected, you can **search for** or **create a new tag** by clicking the "Add Tag" button at the bottom of the Inspector panel or by pressing <kbd>Ctrl</kbd>+<kbd>T</kbd>.
 
 This will open the the **"Tag Bar"**, a combination search/creation bar that is designed to allow you to quickly create and apply tags that don't exist yet, find and apply existing tags from your library, and verify if certain tags already exist and/or are applied to your selection.
 
@@ -115,27 +119,13 @@ Creating and adding fields to entries is extremely similar to how [tagging](#tag
 
 ---
 
-## Relinking Moved Files
-
-Inevitably some of the files inside your library will be renamed, moved, or deleted. If a file has been renamed or moved, TagStudio will display the thumbnail as a red broken chain link. To relink moved files or delete these entries, select the "Manage Unlinked Entries" option under the Tools menu. Click the "Refresh" button to scan your library for unlinked entries. Once complete, you can attempt to "Search & Relink" any unlinked file entries to their respective files, or "Delete Unlinked Entries" in the event the original files have been deleted and you no longer wish to keep their entries inside your library.
-
-<!-- prettier-ignore -->
-!!! warning
-    There is currently no method to relink entries to files that have been renamed - only moved or deleted. This is a high priority for future releases.
-
-<!-- prettier-ignore -->
-!!! warning
-    If multiple matches for a moved file are found (matches are currently defined as files with a matching filename as the original), TagStudio will currently ignore the match groups. Adding a GUI for manual selection, as well as smarter automated relinking, are high priorities for future versions.
-
----
-
 ## Launch Arguments
 
 There are a handful of launch arguments you can pass to TagStudio via the command line or a desktop shortcut.
 
-| Argument                 | Short | Description                                            |
-| ------------------------ | ----- | ------------------------------------------------------ |
-| `--cache-file <path>`    | `-c`  | Path to a TagStudio .ini or .plist cache file to use.  |
-| `--open <path>`          | `-o`  | Path to a TagStudio Library folder to open on start.   |
-| `--settings-file <path>` | `-s`  | Path to a TagStudio .toml global settings file to use. |
-| `--version`              | `-v`  | Displays TagStudio version information.                |
+| Argument                 | Short | Description                                                 |
+| ------------------------ | ----- | ----------------------------------------------------------- |
+| `--open <path>`          | `-o`  | Path to a TagStudio Library folder to open on start.        |
+| `--settings-file <path>` | `-s`  | Path to a TagStudio .toml application settings file to use. |
+| `--state-file <path>`    |       | Path to a TagStudio .json application state file to use.    |
+| `--version`              | `-v`  | Displays TagStudio version information.                     |

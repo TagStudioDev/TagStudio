@@ -2,14 +2,13 @@
 # SPDX-License-Identifier: MIT
 
 
-import math
 from io import BytesIO
 from pathlib import Path
 from typing import override
-from warnings import catch_warnings
 
 import numpy as np
 import structlog
+from av.filter import Graph
 from mutagen import flac, id3, mp4
 from mutagen._util import MutagenError
 from PIL import ImageDraw
@@ -17,20 +16,21 @@ from PIL.Image import Image, Resampling
 from PIL.Image import new as new_image
 from PIL.Image import open as open_image
 
-from tagstudio.core.enums import Theme
 from tagstudio.core.media_types import MediaTypes
 from tagstudio.previews.base_preview import RENDER, BasePreview
 from tagstudio.previews.effects import apply_overlay_color
-from tagstudio.previews.vendored.pydub.audio_segment import (
-    _AudioSegment as AudioSegment,  # pyright: ignore[reportPrivateUsage]
-)
+from tagstudio.previews.enums import Theme
 from tagstudio.qt.views.styles.palette import UiColor
 
 logger = structlog.get_logger(__name__)
 
+_WAVEFORM_SAMPLE_RATE = 8000  # Good enough for the waveforms while still being small bits of data
+
 
 class AudioPreview(BasePreview):
     media_type_name = "audio"
+    has_theme_variants = True
+    has_small_variant = True
     priority = 70
 
     @override
@@ -62,7 +62,7 @@ class AudioPreview(BasePreview):
     ) -> Image | None:
 
         return cls.audio_album_thumb(filepath) or cls.audio_waveform_thumb(
-            filepath, theme, size, dpi_scale
+            filepath, is_small, theme, size
         )
 
     @staticmethod
@@ -108,61 +108,67 @@ class AudioPreview(BasePreview):
 
     @staticmethod
     def audio_waveform_thumb(
-        filepath: Path, theme: Theme, size: tuple[int, int], dpi_scale: float
+        filepath: Path,
+        is_small: bool,
+        theme: Theme,
+        size: tuple[int, int],
     ) -> Image | None:
         """Render a waveform image from an audio file.
 
         Args:
             filepath (Path): The path of the file.
+            is_small (bool): If the thumbnail has a small variant.
             theme (Theme): The system color theme.
             size (int): The size of the thumbnail.
-            dpi_scale (float): The screen pixel ratio.
         """
         # BASE_SCALE used for drawing on a larger image and resampling down
         # to provide an antialiased effect.
         base_scale: int = 2
-        samples_per_bar: int = 3
         size_scaled: int = size[0] * base_scale  # TODO: Allow for non-square sizes
         allow_small_min: bool = False
         im: Image | None = None
 
         try:
-            bar_count: int = min(math.floor((size[0] // dpi_scale) / 5), 64)
-            audio = AudioSegment.from_file(filepath, filepath.suffix.lower()[1:])  # pyright: ignore[reportUnknownVariableType]
-            data = np.frombuffer(buffer=audio._data, dtype=np.int16)
-            data_indices = np.linspace(1, len(data), num=bar_count * samples_per_bar)
-            bar_margin: float = ((size_scaled / (bar_count * 3)) * base_scale) / 2
-            line_width: float = ((size_scaled - bar_margin) / (bar_count * 3)) * base_scale
-            bar_height: float = (size_scaled) - (size_scaled // bar_margin)
+            bar_count: int = 32 if is_small else 64
+            # Build an FFmpeg filter graph to process the audio data for waveform rendering
+            graph = Graph()
+            graph.link_nodes(
+                graph.add("amovie", filename=str(filepath)),  # Audio stream
+                graph.add(
+                    "aformat",
+                    sample_fmts="s16",  # 16-bit samples
+                    channel_layouts="mono",
+                    sample_rates=str(_WAVEFORM_SAMPLE_RATE),
+                ),
+                # Only pull a frame every x samples to stop the threads from hogging the GIL
+                graph.add("asetnsamples", nb_out_samples=str(_WAVEFORM_SAMPLE_RATE), pad="0"),
+                graph.add("abuffersink"),
+            ).configure()
+            frame_samples: list[np.ndarray] = []
+            while True:
+                try:
+                    frame_samples.append(graph.pull().to_ndarray()[0])
+                except EOFError:
+                    break
+            data = np.concatenate(frame_samples)
+            # Bars are twice as wide as the gaps between them, with double gaps at the edges
+            bar_margin: float = size_scaled / (bar_count * 3 + 3)
+            line_width: float = bar_margin * 2
+            bar_height: float = size_scaled * 0.7
 
-            count: int = 0
-            maximum_item: int = 0
-            max_array: list[int] = []
-            highest_line: int = 0
-
-            for i in range(-1, len(data_indices)):
-                d = data[math.ceil(data_indices[i]) - 1]
-                if count < samples_per_bar:
-                    count = count + 1
-                    with catch_warnings(record=True):
-                        if abs(d) > maximum_item:
-                            maximum_item = int(abs(d))
-                else:
-                    max_array.append(maximum_item)
-
-                    if maximum_item > highest_line:
-                        highest_line = maximum_item
-
-                    maximum_item = 0
-                    count = 1
-
-            line_ratio = max(highest_line / bar_height, 1)
+            # Each bar shows the RMS-adjusted waveforms of its section of the audio.
+            # RMS waveforms display nicer than raw ones, especially for loud files.
+            chunks = np.array_split(data, bar_count)
+            levels: list[float] = [
+                float(np.sqrt(np.mean(np.square(c, dtype=np.float64)))) for c in chunks
+            ]
+            line_ratio = max(*levels, 1) / bar_height
 
             im = new_image("RGB", (size_scaled, size_scaled), color="#000000")
             draw = ImageDraw.Draw(im)
 
-            current_x = bar_margin
-            for item in max_array:
+            current_x = bar_margin * 2
+            for item in levels:
                 item_height = item / line_ratio
 
                 # If small minimums are not allowed, raise all values
@@ -170,7 +176,7 @@ class AudioPreview(BasePreview):
                 if not allow_small_min:
                     item_height = max(item_height, line_width)
 
-                current_y = (bar_height - item_height + (size_scaled // bar_margin)) // 2
+                current_y = (size_scaled - item_height) // 2
 
                 draw.rounded_rectangle(
                     (
@@ -181,13 +187,11 @@ class AudioPreview(BasePreview):
                     ),
                     radius=100 * base_scale,
                     fill=("#FF0000"),
-                    outline=("#FFFF00"),
-                    width=max(math.ceil(line_width / 6), base_scale),
                 )
 
                 current_x = current_x + line_width + bar_margin
 
-            im.resize(size, Resampling.BILINEAR)
+            im = im.resize(size, Resampling.BILINEAR)
             im = apply_overlay_color(im, UiColor.GREEN, theme)
 
         except Exception as e:

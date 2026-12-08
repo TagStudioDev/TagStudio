@@ -32,16 +32,17 @@ from pygments.token import (
     Text,
 )
 
-from tagstudio.core.enums import Theme
 from tagstudio.core.media_types import MediaTypes
 from tagstudio.core.utils.encoding import detect_char_encoding
 from tagstudio.previews.base_preview import RENDER, BasePreview
+from tagstudio.previews.enums import Theme
 
 logger = structlog.get_logger(__name__)
 
 
 class TextPreview(BasePreview):
     media_type_name = "plaintext"
+    has_theme_variants = True
     font = ImageFont.load_default(20)
 
     @override

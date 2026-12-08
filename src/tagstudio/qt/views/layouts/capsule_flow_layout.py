@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: (c) TagStudio Contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
+
+from tagstudio.qt.views.layouts.flow_layout import FlowLayout
+from tagstudio.qt.views.styles.stylesheets import HALF_PAD
+
+
+class CapsuleFlowLayout(FlowLayout):
+    """A flow layout for capsules."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.enable_grid_optimizations(value=False)
+        self.setContentsMargins(0, 0, 0, 0)
+        self.setSpacing(HALF_PAD)

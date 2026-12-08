@@ -4,15 +4,18 @@
 
 import re
 import shutil
+import sqlite3
 import sys
 import time
 import unicodedata
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from os import makedirs
 from pathlib import Path
-from typing import TYPE_CHECKING
+from threading import Lock
+from typing import TYPE_CHECKING, NamedTuple
 
 import structlog
 from humanfriendly import format_timespan  # pyright: ignore[reportUnknownVariableType]
@@ -20,31 +23,29 @@ from sqlalchemy import (
     URL,
     ColumnExpressionArgument,
     Engine,
-    NullPool,
     ScalarResult,
+    String,
     Update,
     and_,
     asc,
     create_engine,
     delete,
     desc,
-    exists,
+    event,
     func,
-    inspect,
     or_,
     select,
     text,
+    type_coerce,
     update,
 )
 from sqlalchemy.dialects import sqlite
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import (
-    InstanceState,
     Session,
     contains_eager,
     joinedload,
     make_transient,
-    noload,
     selectinload,
 )
 
@@ -55,6 +56,7 @@ from tagstudio.core.constants import (
     RESERVED_NAMESPACE_PREFIX,
     RESERVED_TAG_END,
     RESERVED_TAG_START,
+    SETTINGS_NAME,
     TAG_ARCHIVED,
     TAG_FAVORITE,
     TAG_META,
@@ -62,13 +64,13 @@ from tagstudio.core.constants import (
 )
 from tagstudio.core.library.alchemy import default_color_groups
 from tagstudio.core.library.alchemy.constants import (
+    CANCEL_SEARCH_INTERVAL,
     DB_VERSION,
     DB_VERSION_CURRENT_KEY,
     DB_VERSION_INITIAL_KEY,
     DEFAULT_FIELD_TEMPLATES,
     JSON_FILENAME,
     SQL_FILENAME,
-    TAG_CHILDREN_QUERY,
 )
 from tagstudio.core.library.alchemy.db import Base as ModelBase
 from tagstudio.core.library.alchemy.enums import MAX_SQL_VARIABLES, BrowsingState, SortingModeEnum
@@ -94,6 +96,11 @@ from tagstudio.core.library.alchemy.models import (
 from tagstudio.core.library.alchemy.visitors import SQLBoolExpressionBuilder
 from tagstudio.core.library.ignore import migrate_ext_list
 from tagstudio.core.library.json.library import Library as JsonLibrary
+from tagstudio.core.library.library_settings import LibrarySettings
+from tagstudio.core.library.tag_cache import CachedTag, TagCache
+from tagstudio.core.utils.filesystem import is_fs_case_sensitive
+from tagstudio.core.utils.normalization import norm_str
+from tagstudio.core.utils.stat import get_date_created, get_date_modified, get_file_size
 from tagstudio.core.utils.types import unwrap
 
 if TYPE_CHECKING:
@@ -203,25 +210,71 @@ class OpenLibraryResult:
     needs_json_migration: bool = False
 
 
+class StatTuple(NamedTuple):
+    """Cached `stat()` fields. Matches the ones stored in file entries."""
+
+    date_created: float
+    date_modified: float
+    file_size: int
+
+
+class FileEntryTuple(NamedTuple):
+    """An entry's ID, path, and file stats."""
+
+    id: int
+    path: str
+    stat: StatTuple | None
+
+
 class Library:
     """Class for the Library object, and all CRUD operations made upon it."""
 
     library_dir: Path | None = None
     engine: Engine | None = None
-    included_files: set[Path] = set()
+    path_cache: dict[str, int] | None = None
+    duplicate_path_entry_ids: list[int] | None = None
 
     def __init__(self) -> None:
         self.dupe_entries_count: int = -1  # NOTE: For internal management.
         self.dupe_files_count: int = -1
         self.ignored_entries_count: int = -1
         self.unlinked_entries_count: int = -1
+        # TODO: Make this dependant on the filesystem(s) of the library root directories.
+        self.is_fs_case_sensitive = is_fs_case_sensitive()
+        self.tag_edit_callbacks: list[Callable[[set[int]], None]] = []
+        self._path_cache_lock = Lock()
+        self._tag_cache = TagCache(self.engine)
+        self.settings = LibrarySettings()
+
+    def _on_tags_edited(self, tag_ids: set[int]) -> None:
+        """Call functions registered to run when one or more tags are edited."""
+        if tag_ids:
+            for callback in list(self.tag_edit_callbacks):
+                callback(tag_ids)
+
+    @staticmethod
+    def _tag_ids_with_colors(session: Session, colors: Iterable[TagColorGroup]) -> set[int]:
+        """The IDs of tags that use any of the given colors."""
+        tag_ids: set[int] = set()
+        for color in colors:
+            tag_ids.update(
+                session.scalars(
+                    select(Tag.id).where(
+                        and_(Tag.color_namespace == color.namespace, Tag.color_slug == color.slug)
+                    )
+                )
+            )
+        return tag_ids
 
     def close(self):
         if self.engine:
             self.engine.dispose()
         self.library_dir = None
         self.folder = None
-        self.included_files = set()
+        self.path_cache = None
+        self.duplicate_path_entry_ids = None
+        self._tag_cache = TagCache(self.engine)
+        self.settings = LibrarySettings()
 
         self.dupe_entries_count = -1
         self.dupe_files_count = -1
@@ -232,6 +285,7 @@ class Library:
         """Migrate JSON library data to the SQLite database."""
         logger.info("Starting Library Conversion...")
         start_time = time.time()
+        self._tag_cache = TagCache(self.engine)
 
         # Tags
         for tag in json_lib.tags:
@@ -329,27 +383,17 @@ class Library:
 
         # extension include/exclude list
         (unwrap(self.library_dir) / TS_FOLDER_NAME / IGNORE_NAME).write_text(
-            migrate_ext_list([x.strip(".") for x in json_lib.ext_list], json_lib.is_exclude_list)
+            migrate_ext_list([x.strip(".") for x in json_lib.ext_list], json_lib.is_exclude_list),
+            encoding="utf-8",
         )
 
         end_time = time.time()
         logger.info(f"Library Converted! ({format_timespan(end_time - start_time)})")
 
-    def tag_display_name(self, tag: Tag | None) -> str:
+    def tag_display_name(self, tag: Tag | CachedTag | None) -> str:
         if not tag:
             return "<NO TAG>"
-
-        if tag.disambiguation_id:
-            with Session(self.engine) as session:
-                disam_tag = session.scalar(select(Tag).where(Tag.id == tag.disambiguation_id))
-                if not disam_tag:
-                    return "<NO DISAM TAG>"
-                disam_name = disam_tag.shorthand
-                if not disam_name:
-                    disam_name = disam_tag.name
-                return f"{tag.name} ({disam_name})"
-        else:
-            return tag.name
+        return self._tag_cache.display_name(tag.name, tag.disambiguation_id)
 
     def open_library(self, library_dir: Path, in_memory: bool = False) -> OpenLibraryResult:
         """Wrapper for open_sqlite_library and create_sqlite_library.
@@ -373,40 +417,84 @@ class Library:
                 )
 
         if is_new:
-            return self.create_sqlite_library(library_dir, in_memory)
-
-        return self.open_sqlite_library(library_dir, in_memory)
+            open_status = self.create_sqlite_library(library_dir, in_memory)
+        else:
+            open_status = self.open_sqlite_library(library_dir, in_memory)
+        if open_status.success:
+            self._tag_cache = TagCache(self.engine)
+            self._tag_cache.load()
+            settings_path = library_dir / TS_FOLDER_NAME / SETTINGS_NAME
+            self.settings = LibrarySettings.load(settings_path)
+            if not in_memory and not settings_path.exists():
+                self.settings.save()
+        return open_status
 
     @staticmethod
-    def __get_engine(library_dir: Path, in_memory: bool, sql_filename: str):
+    def needs_migration(library_dir: Path) -> bool:
+        """Whether a library requires a migration."""
+        if not (library_dir / TS_FOLDER_NAME / SQL_FILENAME).exists():
+            return False
+        try:
+            with DBMigrations(library_dir, SQL_FILENAME) as migrations:
+                return migrations.required
+        except Exception:
+            return False
+
+    @staticmethod
+    def _use_wal_if_supported(db_path: Path) -> None:
+        """Set the database to WAL mode, or to rollback journal mode if WAL can't be used.
+
+        An example of a setup where WAL will fail to open is SMB shares.
+        """
+        try:
+            with closing(sqlite3.connect(db_path, autocommit=True)) as conn:
+                conn.execute("PRAGMA journal_mode=WAL")
+            return
+        except sqlite3.OperationalError as e:
+            logger.info("[Library] Could not use WAL mode, switching to rollback mode", error=e)
+
+        # NOTE: locking_mode=EXCLUSIVE lets an existing WAL database open without shared memory,
+        # meaning it can fall back to the default rollback journal mode behavior.
+        # See: https://www.sqlite.org/wal.html ("8. Use of WAL Without Shared-Memory")
+        try:
+            with closing(sqlite3.connect(db_path, autocommit=True)) as conn:
+                conn.execute("PRAGMA locking_mode=EXCLUSIVE")
+                conn.execute("PRAGMA journal_mode=DELETE")  # Rollback journal mode
+        except sqlite3.OperationalError as e:
+            logger.warning("[Library] Could not set journal mode", error=e)
+
+    @staticmethod
+    def _enable_foreign_keys(connection: sqlite3.Connection, _connection_record: object) -> None:
+        """Turn on foreign key enforcement for a new connection."""
+        # NOTE: SQLite silently ignores this PRAGMA if autocommit is False
+        connection.autocommit = True
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.autocommit = False
+
+    @staticmethod
+    def _get_engine(library_dir: Path, in_memory: bool, sql_filename: str):
+        db_path = library_dir / TS_FOLDER_NAME / sql_filename
         connection_string = URL.create(
             drivername="sqlite",
-            database=(
-                ":memory:" if in_memory else str(library_dir / TS_FOLDER_NAME / sql_filename)
-            ),
+            database=":memory:" if in_memory else str(db_path),
         )
-        # NOTE: File-based databases should use NullPool to create new DB connection in order to
-        # keep connections on separate threads, which prevents the DB files from being locked
-        # even after a connection has been closed.
-        # SingletonThreadPool (the default for :memory:) should still be used for in-memory DBs.
-        # More info can be found on the SQLAlchemy docs:
-        # https://docs.sqlalchemy.org/en/20/changelog/migration_07.html
-        # Under -> sqlite-the-sqlite-dialect-now-uses-nullpool-for-file-based-databases
-        poolclass = None if in_memory else NullPool
 
-        logger.info(
-            "[Library] Creating SQLAlchemy Engine",
-            connection_string=connection_string,
-            poolclass=poolclass,
-        )
-        return create_engine(
-            connection_string, poolclass=poolclass, connect_args={"autocommit": False}
-        )
+        logger.info("[Library] Creating SQLAlchemy Engine", connection_string=connection_string)
+        engine = create_engine(connection_string, connect_args={"autocommit": False, "timeout": 60})
+        event.listen(engine, "connect", Library._enable_foreign_keys)
+        return engine
 
     def create_sqlite_library(
         self, library_dir: Path, in_memory: bool, sql_filename: str = SQL_FILENAME
     ) -> OpenLibraryResult:
-        self.engine = self.__get_engine(library_dir, in_memory, sql_filename)
+        if not in_memory:
+            db_path = library_dir / TS_FOLDER_NAME / sql_filename
+            # NOTE: The page size needs to be written before WAL mode is set to take effect
+            with closing(sqlite3.connect(db_path, autocommit=True)) as conn:
+                conn.execute("PRAGMA page_size = 32768")
+                conn.execute("VACUUM")
+            Library._use_wal_if_supported(db_path)
+        self.engine = self._get_engine(library_dir, in_memory, sql_filename)
 
         logger.info(
             "[Library] Opening SQLite Library",
@@ -492,6 +580,23 @@ class Library:
                     "CREATE INDEX IF NOT EXISTS idx_tag_entries_entry_id ON tag_entries (entry_id)"
                 )
             )
+            session.execute(text("CREATE INDEX IF NOT EXISTS idx_entries_id ON entries (id)"))
+            session.execute(
+                text("CREATE INDEX IF NOT EXISTS idx_entries_suffix ON entries (suffix)")
+            )
+            # NOTE: These two indexes are used alongside the foreign key constraints.
+            # See: https://www.sqlite.org/foreignkeys.html#fk_indexes
+            session.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS idx_text_fields_entry_id ON text_fields (entry_id)"
+                )
+            )
+            session.execute(
+                text(
+                    "CREATE INDEX IF NOT EXISTS idx_datetime_fields_entry_id "
+                    "ON datetime_fields (entry_id)"
+                )
+            )
 
             session.commit()
 
@@ -503,6 +608,9 @@ class Library:
         self, library_dir: Path, in_memory: bool, sql_filename: str = SQL_FILENAME
     ) -> OpenLibraryResult:
         logger.info("[Library] Opening SQLite Library", library_dir=library_dir)
+
+        if not in_memory:
+            Library._use_wal_if_supported(library_dir / TS_FOLDER_NAME / sql_filename)
 
         # migrate if necessary
         try:
@@ -516,7 +624,7 @@ class Library:
             return OpenLibraryResult(success=False, error_description=e.args[0])
 
         # open up-to-date library
-        self.engine = self.__get_engine(library_dir, in_memory, sql_filename)
+        self.engine = self._get_engine(library_dir, in_memory, sql_filename)
         self.library_dir = library_dir
         return OpenLibraryResult(success=True, library_path=library_dir)
 
@@ -590,10 +698,29 @@ class Library:
             return entry
 
     def get_entries(self, entry_ids: Iterable[int]) -> list[Entry]:
+        entry_ids = list(entry_ids)
+        entries: dict[int, Entry] = {}
+        for sub_list in [
+            entry_ids[i : i + MAX_SQL_VARIABLES]
+            for i in range(0, len(entry_ids), MAX_SQL_VARIABLES)
+        ]:
+            with Session(self.engine) as session:
+                statement = select(Entry).where(Entry.id.in_(sub_list))
+                entries.update((e.id, e) for e in session.scalars(statement))
+        return [entries[id] for id in entry_ids if id in entries]
+
+    def removed_entry_ids(self, entry_ids: Iterable[int]) -> set[int]:
+        """Return IDs from `entry_ids` that no longer exist in the library."""
+        entry_ids = list(entry_ids)
+        existing: set[int] = set()
+
         with Session(self.engine) as session:
-            statement = select(Entry).where(Entry.id.in_(entry_ids))
-            entries = dict((e.id, e) for e in session.scalars(statement))
-            return [entries[id] for id in entry_ids]
+            for sub_list in [
+                entry_ids[i : i + MAX_SQL_VARIABLES]
+                for i in range(0, len(entry_ids), MAX_SQL_VARIABLES)
+            ]:
+                existing.update(session.scalars(select(Entry.id).where(Entry.id.in_(sub_list))))
+        return set(entry_ids) - existing
 
     def get_entries_full(self, entry_ids: list[int] | set[int]) -> Iterator[Entry]:
         """Load entry and join with all joins and all tags."""
@@ -649,6 +776,66 @@ class Library:
             make_transient(entry)
             return entry
 
+    def refresh_entries_stats(self, entries: list[tuple[int, str]]) -> int:
+        """Check and update os.stat() metadata for multiple file entries in bulk.
+
+        Only file entries that have differing stat data will be updated.
+
+        Args:
+            entries (list[tuple[int, str]]): A list of (ID, path) tuples to check.
+
+        Returns:
+            int: The number of entries that were updated.
+        """
+        if not entries:
+            return 0
+
+        library_dir = unwrap(self.library_dir)
+        entry_ids = [entry_id for entry_id, _ in entries]
+
+        stored_stats = {entry.id: entry.stat for entry in self.get_file_entry_tuples(entry_ids)}
+
+        updates: dict[int, StatTuple] = {}
+        for entry_id, path in entries:
+            stored_stat = stored_stats.get(entry_id)
+            full_path = library_dir / path
+
+            try:
+                file_stat = full_path.stat()
+            except OSError as e:
+                logger.error(
+                    "[Library] Could not stat file while refreshing entry metadata",
+                    path=full_path,
+                    error=e,
+                )
+                continue
+
+            current_stat = StatTuple(
+                get_date_created(file_stat),
+                get_date_modified(file_stat),
+                get_file_size(file_stat),
+            )
+
+            if stored_stat == current_stat:
+                continue
+
+            updates[entry_id] = current_stat
+
+        if not updates:
+            return 0
+
+        with Session(self.engine) as session:
+            session.execute(
+                update(Entry),
+                [
+                    {"id": entry_id, **entry_stat._asdict()}
+                    for entry_id, entry_stat in updates.items()
+                ],
+            )
+            session.commit()
+
+        return len(updates)
+
     def get_tag_entries(
         self, tag_ids: Iterable[int], entry_ids: Iterable[int]
     ) -> dict[int, set[int]]:
@@ -684,7 +871,7 @@ class Library:
                     contains_eager(Entry.tags),
                 )
 
-            stmt = stmt.distinct()
+            stmt = stmt.distinct().order_by(Entry.id)
 
             entries = session.execute(stmt).scalars()
             if with_joins:
@@ -727,11 +914,51 @@ class Library:
         full_ts_path.mkdir(parents=True, exist_ok=True)
         return False
 
+    def path_cache_key(self, path: str) -> str:
+        """Return the path cache key for the given POSIX path."""
+        return norm_str(path, case_sensitive=self.is_fs_case_sensitive)
+
+    def _add_to_path_cache(self, entry_id: int, path: Path) -> None:
+        """Keep the path cache consistent with a newly added or relinked entry."""
+        with self._path_cache_lock:
+            if self.path_cache is None:
+                return
+            key = self.path_cache_key(path.as_posix())
+            if key in self.path_cache:
+                duplicate_id = self.path_cache[key]
+                logger.warning(
+                    "[Library] Duplicate path discovered in path cache while normalizing path, "
+                    "adding the duplicate entry to the unlinked list "
+                    "to be merged into a single entry.",
+                    path=path,
+                    duplicate_entry_id=duplicate_id,
+                    entry_id=entry_id,
+                )
+                if self.duplicate_path_entry_ids is None:
+                    self.duplicate_path_entry_ids = []
+                self.duplicate_path_entry_ids.append(duplicate_id)
+            self.path_cache[key] = entry_id
+
+    def _remove_from_path_cache(self, entry_paths: dict[int, str]) -> None:
+        """Keep the path cache consistent with removed entries."""
+        if not entry_paths:
+            return
+        with self._path_cache_lock:
+            if self.path_cache is not None:
+                for entry_id, path in entry_paths.items():
+                    key = self.path_cache_key(path)
+                    if self.path_cache.get(key) == entry_id:
+                        del self.path_cache[key]
+            if self.duplicate_path_entry_ids:
+                self.duplicate_path_entry_ids = [
+                    eid for eid in self.duplicate_path_entry_ids if eid not in entry_paths
+                ]
+
     def add_entries(self, items: list[Entry]) -> list[int]:
-        """Add multiple Entry records to the Library."""
+        """Add multiple entries to the library."""
         assert items
 
-        with Session(self.engine) as session:
+        with Session(self.engine, expire_on_commit=False) as session:
             # add all items
 
             try:
@@ -745,22 +972,106 @@ class Library:
             new_ids = [item.id for item in items]
             session.expunge_all()
 
+        for entry_id, item in zip(new_ids, items, strict=True):
+            self._add_to_path_cache(entry_id, item.path)
+
         return new_ids
 
     def remove_entries(self, entry_ids: list[int]) -> None:
-        """Remove Entry items matching supplied IDs from the Library."""
+        """Remove entries from the library."""
+        removed_paths: dict[int, str] = {}
         with Session(self.engine) as session:
             for sub_list in [
                 entry_ids[i : i + MAX_SQL_VARIABLES]
                 for i in range(0, len(entry_ids), MAX_SQL_VARIABLES)
             ]:
-                session.query(Entry).where(Entry.id.in_(sub_list)).delete()
+                session.execute(delete(TagEntry).where(TagEntry.entry_id.in_(sub_list)))
+                session.execute(delete(TextField).where(TextField.entry_id.in_(sub_list)))
+                session.execute(delete(DatetimeField).where(DatetimeField.entry_id.in_(sub_list)))
+                rows = session.execute(
+                    delete(Entry)
+                    .where(Entry.id.in_(sub_list))
+                    .returning(Entry.id, type_coerce(Entry.path, String).label("path"))
+                )
+                removed_paths.update({row.id: row.path for row in rows})
             session.commit()
+        self._remove_from_path_cache(removed_paths)
 
-    def has_entry_with_path(self, path: Path) -> bool:
-        """Check if an entry with this path is in the library."""
+    def get_entry_id_from_path(self, path: Path) -> int:
+        """Attempt to return an Entry ID given a filepath, else return -1."""
         with Session(self.engine) as session:
-            return session.query(exists().where(Entry.path == path)).scalar()
+            return session.scalar(select(Entry.id).where(Entry.path == path).limit(1)) or -1
+
+    def get_file_entry_tuples(self, entry_ids: list[int]) -> Iterator[FileEntryTuple]:
+        """Yield the ID, path, and file stats of each Entry in `entry_ids`."""
+        for sub_list in [
+            entry_ids[i : i + MAX_SQL_VARIABLES]
+            for i in range(0, len(entry_ids), MAX_SQL_VARIABLES)
+        ]:
+            with Session(self.engine) as session:
+                rows = session.execute(
+                    select(
+                        Entry.id,
+                        type_coerce(Entry.path, String).label("path"),
+                        Entry.date_created,
+                        Entry.date_modified,
+                        Entry.file_size,
+                    ).where(Entry.id.in_(sub_list))
+                ).all()
+            for row in rows:
+                stat = None
+                if None not in (row.date_created, row.date_modified, row.file_size):
+                    stat = StatTuple(row.date_created, row.date_modified, row.file_size)
+                yield FileEntryTuple(row.id, row.path, stat)
+
+    def get_or_build_path_cache(
+        self, is_cancelled: Callable[[], bool] | None = None
+    ) -> dict[str, int]:
+        """Return the dict cache of normalized paths -> entry IDs."""
+        # Return an existing cache if there is one
+        if self.path_cache is not None:
+            return self.path_cache
+
+        # Init an empty cache
+        path_cache: dict[str, int] = {}
+        with self._path_cache_lock:
+            self.path_cache = path_cache
+            self.duplicate_path_entry_ids = []
+
+        # Build the cache in chunks
+        coerced_path = type_coerce(Entry.path, String)
+        last_path = ""
+        while True:
+            if is_cancelled is not None and is_cancelled():
+                with self._path_cache_lock:
+                    self.path_cache = None
+                    self.duplicate_path_entry_ids = None
+                return path_cache
+            # NOTE: A session per chunk lets writes commit between them in rollback journal mode.
+            with self._path_cache_lock:
+                with Session(self.engine) as session:
+                    rows = session.execute(
+                        select(Entry.id, coerced_path.label("path"))
+                        .where(coerced_path > last_path)
+                        .order_by(coerced_path)
+                        .limit(10_000)
+                    ).all()
+                for row in rows:
+                    key = self.path_cache_key(row.path)
+                    if key in path_cache:
+                        logger.warning(
+                            "[Library] Duplicate normalized path created while building cache, "
+                            "adding the duplicate entry to the unlinked list "
+                            "to be merged into a single entry.",
+                            path=row.path,
+                            duplicate_entry_id=path_cache[key],
+                            entry_id=row.id,
+                        )
+                        unwrap(self.duplicate_path_entry_ids).append(path_cache[key])
+                    path_cache[key] = row.id
+            if not rows:
+                return path_cache
+            last_path = rows[-1].path
 
     def get_paths(self, limit: int = -1) -> list[str]:
         path_strings: list[str] = []
@@ -776,10 +1087,12 @@ class Library:
         self,
         search: BrowsingState,
         page_size: int | None,
+        is_cancelled: Callable[[], bool] | None = None,
     ) -> SearchResult:
         """Filter library by search query.
 
-        :return: number of entries matching the query and one page of results.
+        Returns:
+            SearchResult: number of entries matching the query and one page of results.
         """
         assert isinstance(search, BrowsingState)
         assert self.library_dir
@@ -806,9 +1119,9 @@ class Library:
             if ast:
                 start_time = time.time()
                 statement = statement.where(SQLBoolExpressionBuilder(self).visit(ast))
-                end_time = time.time()
                 logger.info(
-                    f"SQL Expression Builder finished ({format_timespan(end_time - start_time)})"
+                    f"[Library] SQL Expression Builder finished "
+                    f"({format_timespan(time.time() - start_time)})"
                 )
 
             statement = statement.distinct(Entry.id)
@@ -817,8 +1130,14 @@ class Library:
             match search.sorting_mode:
                 case SortingModeEnum.DATE_ADDED:
                     sort_on = Entry.id
+                case SortingModeEnum.DATE_CREATED:
+                    sort_on = Entry.date_created
+                case SortingModeEnum.DATE_MODIFIED:
+                    sort_on = Entry.date_modified
                 case SortingModeEnum.FILE_NAME:
                     sort_on = func.lower(Entry.filename)
+                case SortingModeEnum.FILE_SIZE:
+                    sort_on = Entry.file_size
                 case SortingModeEnum.PATH:
                     sort_on = func.lower(Entry.path)
                 case SortingModeEnum.RANDOM:
@@ -827,100 +1146,69 @@ class Library:
             statement = statement.order_by(asc(sort_on) if search.ascending else desc(sort_on))
 
             logger.info(
-                "searching library",
+                "[Library] Searching library...",
                 filter=search,
                 query_full=str(statement.compile(compile_kwargs={"literal_binds": True})),
             )
 
             start_time = time.time()
-            if page_size:
-                rows = session.execute(statement).fetchall()
-                ids = []
-                total_count = 0
-                for row in rows:
-                    ids.append(row[0])
-                    total_count = row[1]
-            else:
-                ids = list(session.scalars(statement))
-                total_count = len(ids)
-            end_time = time.time()
-            logger.info(f"SQL Execution finished ({format_timespan(end_time - start_time)})")
 
-            res = SearchResult(
-                total_count=total_count,
-                ids=ids,
-            )
+            connection = session.connection()
+            dbapi_connection = connection.connection.dbapi_connection
+            assert isinstance(dbapi_connection, sqlite3.Connection)
+            # Allow for the search to be cancelled via the progress handler
+            dbapi_connection.set_progress_handler(is_cancelled, CANCEL_SEARCH_INTERVAL)
 
-            session.expunge_all()
-
-            return res
-
-    def search_tags(self, name: str | None, limit: int = 100) -> tuple[list[Tag], list[Tag]]:
-        """Return a list of Tag records matching the query."""
-        if limit <= 0:
-            limit = sys.maxsize
-
-        search_query: str = name.lower() if name else ""
-
-        def sort_key(text: str):
-            priority = text.startswith(search_query)
-            p_ordering = len(text) if priority else sys.maxsize
-            return not priority, p_ordering, text
-
-        with Session(self.engine) as session:
-            query = select(Tag.id, Tag.name)
-
-            if limit > 0 and not search_query:
-                query = query.order_by(Tag.name).limit(limit)
-
-            if search_query:
-                query = query.where(
-                    or_(
-                        Tag.name.icontains(search_query),
-                        Tag.shorthand.icontains(search_query),
-                    )
-                )
-
-            tags = list(session.execute(query))
-
-            if search_query:
-                query = select(TagAlias.tag_id, TagAlias.name).where(
-                    TagAlias.name.icontains(search_query)
-                )
-                tags.extend(session.execute(query))
-
-            tags.sort(key=lambda t: sort_key(t[1]))
-            # Use order from Tag.name or TagAlias.name depending on which comes first for each tag.
-            # Value=0 to avoid unnecessary copying of tag names.
-            tag_ids = list(dict((id, 0) for id, _ in tags).keys())
+            try:
+                if page_size:
+                    rows = connection.execute(statement).fetchall()
+                    ids = []
+                    total_count = 0
+                    for row in rows:
+                        ids.append(row[0])
+                        total_count = row[1]
+                else:
+                    ids = list(connection.execute(statement).scalars())
+                    total_count = len(ids)
+            finally:
+                dbapi_connection.set_progress_handler(None, 0)
 
             logger.info(
-                "searching tags",
-                search=search_query,
-                limit=limit,
-                statement=str(query),
-                results=len(tag_ids),
+                f"[Library] SQL Execution finished ({format_timespan(time.time() - start_time)})"
             )
-            tag_ids = tag_ids[:limit]
+            result = SearchResult(total_count=total_count, ids=ids)
+            session.expunge_all()
 
-            all_ids = set(tag_ids)
-            for tag_id in tag_ids:
-                if len(all_ids) >= limit:
-                    break
-                for id in session.scalars(TAG_CHILDREN_QUERY, {"tag_id": tag_id}):
-                    all_ids.add(id)
-                    if len(all_ids) >= limit:
-                        break
+            return result
 
-            hierarchy = self.get_tag_hierarchy(all_ids)
+    def search_tags(self, query: str | None) -> list[int]:
+        """Return IDs of tags matched by the query. Case-insensitive.
 
-            direct_tags = [hierarchy.pop(id) for id in tag_ids]
+        Tags are matched by display name, shorthand, aliases, and descendants of matching parents.
+        Names starting with the query come first, shortest first. An empty query returns every tag.
+        """
+        tag_ids = self._tag_cache.search(query or "")
+        logger.info("[Library] Searching tags...", search=query, results=len(tag_ids))
+        return tag_ids
 
-            all_ids.difference_update(tag_ids)
-            descendant_tags = [hierarchy.pop(id) for id in all_ids]
-            descendant_tags.sort(key=lambda t: sort_key(t.name))
+    def get_cached_tag(self, tag_id: int) -> CachedTag | None:
+        """Return the cached tag with this ID, or `None` if it's missing."""
+        return self._tag_cache.get(tag_id)
 
-            return direct_tags, descendant_tags
+    def get_tag_ids_by_name(self, name: str) -> set[int]:
+        """Return the IDs of tags with a name, shorthand, or alias equal to this name.
+
+        Case-insensitive. Spaces and underscores are interchangeable.
+        """
+        return self._tag_cache.tag_ids_by_name(name)
+
+    def get_tag_ids_with_descendants(self, tag_ids: Iterable[int]) -> set[int]:
+        """Return these tag IDs plus the IDs of all their descendant tags."""
+        return self._tag_cache.with_descendants(tag_ids)
+
+    def get_tag_ids_with_ancestors(self, tag_ids: Iterable[int]) -> set[int]:
+        """Return these tag IDs plus the IDs of all their ancestor tags."""
+        return self._tag_cache.with_ancestors(tag_ids)
 
     def add_field_template(self, field_template: BaseFieldTemplate) -> BaseFieldTemplate | None:
         """Add a new field template to the library."""
@@ -1030,12 +1318,9 @@ class Library:
 
         return True
 
-    def search_field_templates(self, name: str | None, limit: int = 100) -> list[BaseFieldTemplate]:
+    def search_field_templates(self, query: str | None) -> list[BaseFieldTemplate]:
         """Return field template rows matching the query, detached from the session."""
-        if limit <= 0:
-            limit = sys.maxsize
-
-        search_query: str = name.lower() if name else ""
+        search_query: str = query.lower() if query else ""
 
         def sort_key(template: BaseFieldTemplate) -> tuple[str] | tuple[bool, int, str]:
             text = template.name.lower()
@@ -1059,16 +1344,14 @@ class Library:
                 *session.scalars(datetime_stmt),
             ]
             field_templates.sort(key=sort_key)
-            field_templates = field_templates[:limit]
 
             for ft in field_templates:
                 session.expunge(ft)
                 make_transient(ft)
 
             logger.info(
-                "Searching field templates",
+                "[Library] Searching field templates...",
                 search=search_query,
-                limit=limit,
                 results=len(field_templates),
             )
             return field_templates
@@ -1078,10 +1361,15 @@ class Library:
 
         Returns True if the action succeeded and False if the path already exists.
         """
-        if self.has_entry_with_path(path):
+        if self.get_entry_id_from_path(path) >= 0:
             return False
         if isinstance(entry_id, Entry):
             entry_id = entry_id.id
+
+        with Session(self.engine) as session:
+            old_path = session.scalar(
+                select(type_coerce(Entry.path, String)).where(Entry.id == entry_id)
+            )
 
         with Session(self.engine) as session:
             update_stmt = (
@@ -1096,16 +1384,42 @@ class Library:
 
             session.execute(update_stmt)
             session.commit()
+
+        if old_path is not None:
+            self._remove_from_path_cache({entry_id: old_path})
+        self._add_to_path_cache(entry_id, path)
         return True
 
     def remove_tag(self, tag_id: int) -> bool:
         with Session(self.engine, expire_on_commit=False) as session:
             try:
+                edited_tag_ids = {tag_id}
+                edited_tag_ids.update(
+                    session.scalars(select(TagParent.child_id).where(TagParent.parent_id == tag_id))
+                )
+                edited_tag_ids.update(
+                    session.scalars(
+                        select(CategoryExclusion.tag_id).where(
+                            CategoryExclusion.category_id == tag_id
+                        )
+                    )
+                )
+                edited_tag_ids.update(
+                    session.scalars(select(Tag.id).where(Tag.disambiguation_id == tag_id))
+                )
                 session.execute(delete(TagAlias).where(TagAlias.tag_id == tag_id))
                 session.execute(delete(TagEntry).where(TagEntry.tag_id == tag_id))
                 session.execute(
                     delete(TagParent).where(
                         or_(TagParent.child_id == tag_id, TagParent.parent_id == tag_id)
+                    )
+                )
+                session.execute(
+                    delete(CategoryExclusion).where(
+                        or_(
+                            CategoryExclusion.tag_id == tag_id,
+                            CategoryExclusion.category_id == tag_id,
+                        )
                     )
                 )
                 session.execute(
@@ -1120,6 +1434,8 @@ class Library:
                 logger.error(e)
                 session.rollback()
                 return False
+        self._tag_cache.refresh_tags(edited_tag_ids)
+        self._on_tags_edited(edited_tag_ids)
         return True
 
     def remove_entry_field(
@@ -1219,28 +1535,6 @@ class Library:
 
         return True
 
-    def tag_from_strings(self, strings: list[str] | str) -> list[int]:
-        """Create a Tag from a given string."""
-        # TODO: Port over tag searching with aliases fallbacks
-        # and context clue ranking for string searches.
-        tags: list[int] = []
-
-        if isinstance(strings, str):
-            strings = [strings]
-
-        with Session(self.engine) as session:
-            for string in strings:
-                tag = session.scalar(select(Tag).where(Tag.name == string))
-                if tag:
-                    tags.append(tag.id)
-                else:
-                    new = session.add(Tag(name=string))
-                    if new:
-                        tags.append(new.id)
-                        session.flush()
-            session.commit()
-        return tags
-
     def add_namespace(self, namespace: Namespace) -> bool:
         """Add a namespace value to the library.
 
@@ -1297,15 +1591,23 @@ class Library:
 
                 if not namespace_:
                     raise Exception
-                session.delete(namespace_)
-                session.flush()
 
-                colors = session.scalars(
-                    select(TagColorGroup).where(TagColorGroup.namespace == namespace_.namespace)
+                colors = list(
+                    session.scalars(
+                        select(TagColorGroup).where(TagColorGroup.namespace == namespace_.namespace)
+                    )
+                )
+                edited_tag_ids = self._tag_ids_with_colors(session, colors)
+                session.execute(
+                    update(Tag)
+                    .where(Tag.color_namespace == namespace_.namespace)
+                    .values(color_namespace=None, color_slug=None)
                 )
                 for color in colors:
                     session.delete(color)
                     session.flush()
+                session.delete(namespace_)
+                session.flush()
 
                 session.commit()
 
@@ -1313,6 +1615,8 @@ class Library:
                 logger.error(e)
                 session.rollback()
                 return None
+        self._tag_cache.refresh_tags(edited_tag_ids)
+        self._on_tags_edited(edited_tag_ids)
 
     def add_tag(
         self,
@@ -1321,6 +1625,9 @@ class Library:
         aliases: Iterable[TagAlias] | None = None,
         exclusion_ids: list[int] | set[int] | None = None,
     ) -> Tag | None:
+        tag.name = tag.name.strip()
+        if tag.shorthand is not None:
+            tag.shorthand = tag.shorthand.strip()
         with Session(self.engine, expire_on_commit=False) as session:
             try:
                 session.add(tag)
@@ -1341,12 +1648,13 @@ class Library:
 
                 session.commit()
                 session.expunge(tag)
-                return tag
 
             except IntegrityError as e:
                 logger.error(e)
                 session.rollback()
                 return None
+        self._tag_cache.refresh_tags({tag.id})
+        return tag
 
     def add_tags_to_entries(
         self, entry_ids: int | Iterable[int], tag_ids: int | Iterable[int]
@@ -1436,6 +1744,12 @@ class Library:
     def delete_color(self, color: TagColorGroup):
         with Session(self.engine, expire_on_commit=False) as session:
             try:
+                edited_tag_ids = self._tag_ids_with_colors(session, [color])
+                session.execute(
+                    update(Tag)
+                    .where(Tag.color_namespace == color.namespace, Tag.color_slug == color.slug)
+                    .values(color_namespace=None, color_slug=None)
+                )
                 session.delete(color)
                 session.commit()
 
@@ -1443,6 +1757,8 @@ class Library:
                 logger.error(e)
                 session.rollback()
                 return None
+        self._tag_cache.refresh_tags(edited_tag_ids)
+        self._on_tags_edited(edited_tag_ids)
 
     @staticmethod
     def save_library_backup_to_disk(library_dir: Path) -> Path:
@@ -1450,17 +1766,18 @@ class Library:
         makedirs(str(library_dir / TS_FOLDER_NAME / BACKUP_FOLDER_NAME), exist_ok=True)
 
         filename = f"ts_library_backup_{datetime.now(UTC).strftime('%Y_%m_%d_%H%M%S')}.sqlite"
+        library_backup_path = library_dir / TS_FOLDER_NAME / BACKUP_FOLDER_NAME / filename
 
-        target_path = library_dir / TS_FOLDER_NAME / BACKUP_FOLDER_NAME / filename
+        with (
+            closing(sqlite3.connect(library_dir / TS_FOLDER_NAME / SQL_FILENAME)) as library,
+            closing(sqlite3.connect(library_backup_path)) as library_backup,
+        ):
+            library.backup(library_backup)
+            library_backup.execute("PRAGMA journal_mode=DELETE")  # Don't use WAL for backups
 
-        shutil.copyfile(
-            library_dir / TS_FOLDER_NAME / SQL_FILENAME,
-            target_path,
-        )
+        logger.info("[Library] Library backup saved to disk", path=library_backup_path)
 
-        logger.info("Library backup saved to disk.", path=target_path)
-
-        return target_path
+        return library_backup_path
 
     def get_tag(self, tag_id: int) -> Tag | None:
         with Session(self.engine) as session:
@@ -1519,54 +1836,6 @@ class Library:
 
             return session.scalar(statement)
 
-    def get_tag_hierarchy(self, tag_ids: Iterable[int]) -> dict[int, Tag]:
-        """Get a dictionary containing tags in `tag_ids` and all of their ancestor tags."""
-        current_tag_ids: set[int] = set(tag_ids)
-        all_tag_ids: set[int] = set()
-        all_tags: dict[int, Tag] = {}
-        all_tag_parents: dict[int, list[int]] = {}
-
-        with Session(self.engine) as session:
-            while len(current_tag_ids) > 0:
-                all_tag_ids.update(current_tag_ids)
-                statement = select(TagParent).where(TagParent.child_id.in_(current_tag_ids))
-                tag_parents = session.scalars(statement).fetchall()
-                current_tag_ids.clear()
-                for tag_parent in tag_parents:
-                    all_tag_parents.setdefault(tag_parent.child_id, []).append(tag_parent.parent_id)
-                    current_tag_ids.add(tag_parent.parent_id)
-                current_tag_ids = current_tag_ids.difference(all_tag_ids)
-
-            statement = select(Tag).where(Tag.id.in_(all_tag_ids))
-            statement = statement.options(
-                noload(Tag.parent_tags),
-                selectinload(Tag.aliases),
-                selectinload(Tag.category_exclusions),
-                joinedload(Tag.color),
-            )
-            tags = session.scalars(statement).fetchall()
-            for tag in tags:
-                all_tags[tag.id] = tag
-            for tag in all_tags.values():
-                try:
-                    # Sqlalchemy tracks this as a change to the parent_tags field
-                    tag.parent_tags = {all_tags[p] for p in all_tag_parents.get(tag.id, [])}
-                    # When calling session.add with this tag instance sqlalchemy will
-                    # attempt to create TagParents that already exist.
-
-                    state: InstanceState[Tag] = inspect(tag)
-                    # Prevent sqlalchemy from thinking fields are different from what's committed
-                    # committed_state contains original values for fields that have changed.
-                    # empty when no fields have changed
-                    state.committed_state.clear()
-                except KeyError as e:
-                    logger.error(
-                        "[LIBRARY][get_tag_hierarchy] Tag referenced by TagParent does not exist!",
-                        error=e,
-                    )
-
-        return all_tags
-
     def add_parent_tag(self, parent_id: int, child_id: int) -> bool:
         if parent_id == child_id:
             return False
@@ -1581,11 +1850,12 @@ class Library:
             try:
                 session.add(parent_tag)
                 session.commit()
-                return True
             except IntegrityError:
                 session.rollback()
                 logger.error("IntegrityError")
                 return False
+        self._tag_cache.refresh_tags({child_id})
+        return True
 
     def add_alias(self, name: str, tag_id: int) -> bool:
         with Session(self.engine) as session:
@@ -1600,20 +1870,24 @@ class Library:
             try:
                 session.add(alias)
                 session.commit()
-                return True
             except IntegrityError:
                 session.rollback()
                 logger.error("IntegrityError")
                 return False
+        self._tag_cache.refresh_tags({tag_id})
+        return True
 
-    def remove_parent_tag(self, base_id: int, remove_tag_id: int) -> bool:
+    def add_category_exclusion(self, tag_id: int, category_id: int) -> bool:
         with Session(self.engine) as session:
-            p_id = base_id
-            r_id = remove_tag_id
-            remove = session.query(TagParent).filter_by(parent_id=p_id, child_id=r_id).one()
-            session.delete(remove)
-            session.commit()
-
+            try:
+                session.add(CategoryExclusion(tag_id=tag_id, category_id=category_id))
+                session.commit()
+            except IntegrityError:
+                session.rollback()
+                logger.error("IntegrityError")
+                return False
+        self._tag_cache.refresh_tags({tag_id})
+        self._on_tags_edited({tag_id})
         return True
 
     def update_tag(
@@ -1625,6 +1899,7 @@ class Library:
     ) -> None:
         """Edit a Tag in the Library."""
         self.add_tag(tag, parent_ids, aliases, exclusion_ids)
+        self._on_tags_edited({tag.id})
 
     def update_color(self, old_color_group: TagColorGroup, new_color_group: TagColorGroup) -> None:
         """Update a TagColorGroup in the Library. If it doesn't already exist, create it."""
@@ -1638,6 +1913,10 @@ class Library:
                 )
             )
             if existing_color:
+                edited_tag_ids = self._tag_ids_with_colors(session, [old_color_group])
+                # Defer the foreign key check to the next commit, so the compound key
+                # is allowed to change over the span of two statements (lasts for this transaction)
+                session.execute(text("PRAGMA defer_foreign_keys = ON"))
                 update_color_stmt = (
                     update(TagColorGroup)
                     .where(
@@ -1672,30 +1951,25 @@ class Library:
                 )
                 session.execute(update_tags_stmt)
                 session.commit()
+                self._tag_cache.refresh_tags(edited_tag_ids)
+                self._on_tags_edited(edited_tag_ids)
                 return
 
         # "if not existing_color", out of the session context
         self.add_color(new_color_group)
 
-    def update_aliases(self, tag: Tag, aliases: Iterable[TagAlias], session: Session) -> bool:
+    def update_aliases(self, tag: Tag, aliases: Iterable[TagAlias], session: Session) -> None:
         """Update TagAliases for a given Tag."""
-        unique_alias_names: set[str] = set()
         # Remove aliases that are no longer on the Tag
-        try:
-            old_aliases = session.scalars(select(TagAlias).where(TagAlias.tag_id == tag.id)).all()
-            unique_alias_names = set([x.name for x in old_aliases])
-            old_alias_ids: list[int] = [a.id for a in old_aliases]
-            for old_alias in old_aliases:
-                if old_alias.id not in [a.id for a in aliases] or not old_alias.name:
-                    logger.warning(
-                        "[Library] Deleting removed alias", id=old_alias.id, name=old_alias.name
-                    )
-                    session.delete(old_alias)
-            session.commit()
-        except IntegrityError as e:
-            session.rollback()
-            logger.error("[Library] Could not update aliases", error=e)
-            return False
+        old_aliases = session.scalars(select(TagAlias).where(TagAlias.tag_id == tag.id)).all()
+        unique_alias_names = set([x.name for x in old_aliases])
+        old_alias_ids: list[int] = [a.id for a in old_aliases]
+        for old_alias in old_aliases:
+            if old_alias.id not in [a.id for a in aliases] or not old_alias.name:
+                logger.warning(
+                    "[Library] Deleting removed alias", id=old_alias.id, name=old_alias.name
+                )
+                session.delete(old_alias)
 
         # Update or Add aliases
         for alias in aliases:
@@ -1704,20 +1978,11 @@ class Library:
             if not alias.name or alias.name in unique_alias_names:
                 continue
 
-            try:
-                if alias.id in old_alias_ids:
-                    stmt = update(TagAlias).where(TagAlias.id == alias.id).values(name=alias.name)
-                    session.execute(stmt)
-                else:
-                    session.add(alias)
-            except IntegrityError as e:
-                session.rollback()
-                logger.error("[Library] Could not update or add alias", error=e)
-                return False
-
-        session.commit()
-
-        return True
+            if alias.id in old_alias_ids:
+                stmt = update(TagAlias).where(TagAlias.id == alias.id).values(name=alias.name)
+                session.execute(stmt)
+            else:
+                session.add(alias)
 
     def update_parent_tags(self, tag: Tag, parent_ids: list[int] | set[int], session: Session):
         if tag.id in parent_ids:

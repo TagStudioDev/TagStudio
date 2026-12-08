@@ -11,12 +11,11 @@ from typing import override
 
 import structlog
 from PIL.Image import Image
-from PIL.Image import new as new_image
 from PIL.Image import open as open_image
 
-from tagstudio.core.enums import Theme
 from tagstudio.core.media_types import MediaTypes
 from tagstudio.previews.base_preview import RENDER, BasePreview
+from tagstudio.previews.enums import Theme
 
 logger = structlog.get_logger(__name__)
 
@@ -68,10 +67,6 @@ def paint_dot_net_thumb(filepath: Path) -> Image | None:
             if encoded_png:
                 decoded_png = base64.b64decode(encoded_png)
                 im = open_image(BytesIO(decoded_png))
-                if im.mode == "RGBA":
-                    new_bg = new_image("RGB", im.size, color="#1e1e1e")
-                    new_bg.paste(im, mask=im.getchannel(3))
-                    im = new_bg
         except Exception as e:
             logger.error("Couldn't render thumbnail", filepath=filepath, error=type(e).__name__)
 

@@ -8,12 +8,6 @@ icon: material/file-document-remove
 
 # :material-file-document-remove: Ignoring Files & Directories
 
-<!-- prettier-ignore -->
-!!! warning "Legacy File Extension Ignoring"
-    TagStudio versions prior to v9.5.4 use a different, more limited method to exclude or include file extensions from your library and subsequent searches. Opening a pre-exiting library in v9.5.4 or later will non-destructively convert this to the newer, more extensive `.ts_ignore` format.
-
-    If you're still running an older version of TagStudio in the meantime, you can access the legacy system by going to "Edit -> Manage File Extensions" in the menubar.
-
 TagStudio offers the ability to ignore specific files and directories via a `.ts_ignore` file located inside your [library's](libraries.md) `.TagStudio` folder. This file is designed to use very similar [glob](<https://en.wikipedia.org/wiki/Glob_(programming)>)-style pattern matching as the [`.gitignore`](https://git-scm.com/docs/gitignore) file used by Git™[^1]. It can be edited within TagStudio or opened to edit with an external program by going to the "Edit -> Ignore Files" option in the menubar.
 
 This file is only referenced when scanning directories for new files to add to your library, and does not apply to files that have already been added to your library.
@@ -54,10 +48,6 @@ Minecraft/Website
 <!-- prettier-ignore -->
 !!! note ""
     _This section sourced and adapted from Git's[^1] `.gitignore` [documentation](https://git-scm.com/docs/gitignore)._
-
-### Internal Processes
-
-When scanning your library directories, the `.ts_ignore` file is read by either the [`wcmatch`](https://facelessuser.github.io/wcmatch/glob/) library or [`ripgrep`](https://github.com/BurntSushi/ripgrep) in glob mode depending if you have the later installed on your system and it's detected by TagStudio. Ripgrep is the preferred method for scanning directories due to its improved performance and identical pattern matching to `.gitignore`. This mixture of tools may lead to slight inconsistencies if not using `ripgrep`.
 
 ---
 
@@ -131,14 +121,15 @@ The forward slash "`/`" is used as the directory separator. Separators may occur
 A `!` prefix before a pattern negates the pattern, allowing any files matched matched by previous patterns to be un-matched.
 
 - Any matching file excluded by a previous pattern will become included again.
-- **It is not possible to re-include a file if a parent directory of that file is excluded.**
+- **An excluded parent directory can not have files within it reincluded!** (e.g. `Photos/`)
+    - Alternatively, if one or more files within a directory is excluded (e.g. `!Photos/*.jpg`) then files within can be reincluded from there (e.g. `Photos/a.jpg`).
 
 <!-- prettier-ignore-start -->
 === "Example negation"
     ```toml
     # All .jpg files will be ignored, except any located in the 'Photos' folder.
     *.jpg
-    Photos/!*.jpg
+    !Photos/*.jpg
     ```
 === "Escape a ! Symbol"
     ```toml
@@ -276,18 +267,22 @@ Character sets and ranges are specific and powerful forms of wildcards that use 
     ```
 === "Ignore all files EXCEPT .jpg files"
     ```toml
+    # Ignore everything to start,
+    # reinclude subfolders,
+    # then reinclude .jpg files located anywhere
     *
+    !*/
     !*.jpg
     ```
 === "Ignore all .jpg files in specific folders"
     ```toml
-    ./Photos/Worst Vacation/*.jpg
+    Photos/Worst Vacation/*.jpg
     Music/Artwork Art/*.jpg
     ```
 
 <!-- prettier-ignore -->
 !!! tip "Ensuring Complete Extension Matches"
-    For some filetypes, it may be nessisary to specify different casing and alternative spellings in order to match with all possible variations of an extension in your library.
+    For some filetypes, it may be necessary to specify different casing and alternative spellings in order to match with all possible variations of an extension in your library.
 
     ```toml title="Ignore (Most) Possible JPEG File Extensions"
     # The JPEG Cinematic Universe
@@ -306,7 +301,8 @@ Character sets and ranges are specific and powerful forms of wildcards that use 
 <!-- prettier-ignore -->
 === "Ignore all "Cache" folders"
     ```toml
-    # Matches any folder called "Cache" no matter where it is in your library.
+    # Matches any folder called "cache"/"Cache" no matter where it is in your library.
+    Cache/
     cache/
     ```
 === "Ignore a "Downloads" folder"

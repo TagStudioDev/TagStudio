@@ -6,50 +6,52 @@ from pathlib import Path
 from typing import override
 
 import structlog
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QMouseEvent
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtGui import QEnterEvent, QFont, QMouseEvent
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from tagstudio.core.utils.types import unwrap
-from tagstudio.qt.utils.file_opener import FileOpenerHelper
+from tagstudio.qt.views.elided_label import ElidedLabel
 
 logger = structlog.get_logger(__name__)
 
 
-class FileOpenerLabel(QLabel):
+class FileOpenerLabel(ElidedLabel):
+    """A file's name that opens the file when clicked."""
+
+    clicked = Signal()
+
     def __init__(self, parent: QWidget | None = None) -> None:
-        """Initialize the FileOpenerLabel.
-
-        Args:
-            parent (QWidget, optional): The parent widget. Defaults to None.
-        """
+        super().__init__(parent=parent)
         self.filepath: Path | None = None
-
-        super().__init__(parent)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        font = self.font()
+        font.setWeight(QFont.Weight.DemiBold)
+        self.setFont(font)
 
     def set_file_path(self, filepath: Path) -> None:
-        """Set the filepath to open.
-
-        Args:
-            filepath (Path): The path to the file to open.
-        """
+        """Set the file to name and open."""
         self.filepath = filepath
+        self.setText(filepath.name)
+
+    def _set_underlined(self, underlined: bool) -> None:
+        font = self.font()
+        font.setUnderline(underlined)
+        self.setFont(font)
+
+    @override
+    def enterEvent(self, event: QEnterEvent) -> None:
+        self._set_underlined(underlined=True)
+        super().enterEvent(event)
+
+    @override
+    def leaveEvent(self, event: QEvent) -> None:
+        self._set_underlined(underlined=False)
+        super().leaveEvent(event)
 
     @override
     def mousePressEvent(self, ev: QMouseEvent) -> None:
-        """Handle mouse press events.
-
-        On a left click, open the file in the default file explorer.
-        On a right click, show a context menu.
-
-        Args:
-            ev (QMouseEvent): The mouse press event.
-        """
-        if ev.button() == Qt.MouseButton.LeftButton:
-            opener = FileOpenerHelper(unwrap(self.filepath))
-            opener.open_explorer()
-        elif ev.button() == Qt.MouseButton.RightButton:
-            # Show context menu
-            pass
+        if ev.button() == Qt.MouseButton.LeftButton and self.filepath is not None:
+            self.clicked.emit()
         else:
             super().mousePressEvent(ev)

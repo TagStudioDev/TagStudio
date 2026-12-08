@@ -4,11 +4,11 @@
 
 import structlog
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialogButtonBox, QLabel, QVBoxLayout
 
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.modal_content import ModalContent
-from tagstudio.qt.views.styles.stylesheets import header
+from tagstudio.qt.views.styles.stylesheets import PAD, WIN_PAD, header
 
 logger = structlog.get_logger(__name__)
 
@@ -26,30 +26,28 @@ class ModalView(QVBoxLayout):
     ):
         super().__init__()
         self.content_widget = content_widget
-        self.setContentsMargins(6, 6 if inline_title else 12, 6, 6)
+        self.setContentsMargins(WIN_PAD, PAD if inline_title else PAD * 2, WIN_PAD, WIN_PAD)
 
-        self.button_container = QWidget()
-        self.button_layout = QHBoxLayout(self.button_container)
-        self.button_layout.setContentsMargins(6, 6, 6, 6)
-        self.button_layout.addStretch(1)
+        self.button_box = QDialogButtonBox()
+        self.button_box.setContentsMargins(0, PAD, 0, 0)
 
-        # [Done]
-        # - OR -
-        # [Cancel] [Save]
         if not is_savable:
-            done_button = QPushButton(Translations["generic.done"])
+            done_button = self.button_box.addButton(
+                Translations["generic.done"], QDialogButtonBox.ButtonRole.AcceptRole
+            )
             done_button.setAutoDefault(True)
             self.content_widget.done_button = done_button
-            self.button_layout.addWidget(done_button)
         else:
-            cancel_button = QPushButton(Translations["generic.cancel"])
+            cancel_button = self.button_box.addButton(
+                Translations["generic.cancel"], QDialogButtonBox.ButtonRole.RejectRole
+            )
             self.content_widget.cancel_button = cancel_button
-            self.button_layout.addWidget(cancel_button)
 
-            save_button = QPushButton(Translations["generic.save"])
+            save_button = self.button_box.addButton(
+                Translations["generic.save"], QDialogButtonBox.ButtonRole.AcceptRole
+            )
             save_button.setAutoDefault(True)
             self.content_widget.save_button = save_button
-            self.button_layout.addWidget(save_button)
 
         if inline_title:
             self.title_label = QLabel()
@@ -59,6 +57,9 @@ class ModalView(QVBoxLayout):
             self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             self.addWidget(self.title_label)
 
+            if not title:
+                self.title_label.setVisible(False)
+
         self.addWidget(content_widget)
         self.setStretch(1, 2)
-        self.addWidget(self.button_container)
+        self.addWidget(self.button_box)

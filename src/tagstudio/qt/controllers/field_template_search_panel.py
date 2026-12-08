@@ -7,7 +7,7 @@ from warnings import catch_warnings
 
 import structlog
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QMessageBox
 
 from tagstudio.core.library.alchemy.fields import BaseFieldTemplate
 from tagstudio.core.library.alchemy.library import Library
@@ -40,20 +40,14 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
         )
         self.__lib = library
 
-        self._unlimited_limit_item_label = Translations["field_template.all_field_templates"]
-        self._create_and_add_button_key = "field_template.create_add"
-
     @override
-    def on_item_create(self, add_to_entry: bool = False) -> None:
-        """Opens panel to create a new field template and optionally add it to an entry.
+    def on_item_create(self) -> None:
+        """Opens panel to create a new field template.
 
         Populates name field using current search query.
-
-        Args:
-            add_to_entry (bool): Should this item be added to currently selected entries?
         """
         query: str = self.get_search_query()
-        logger.info("[FieldTemplateSearch] Create and Add Field Template", name=query)
+        logger.info("[FieldTemplateSearch] Create Field Template", name=query)
 
         panel: EditFieldTemplateModal = EditFieldTemplateModal()
         modal: Modal = Modal(
@@ -66,7 +60,7 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
         if query.strip():
             panel.name_field.setText(query)
 
-        modal.saved.connect(lambda: self.create_item(panel, choose_item=add_to_entry))
+        modal.saved.connect(lambda: self.create_item(panel))
         modal.show()
 
     @override
@@ -89,11 +83,18 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
             return
 
         message_box = QMessageBox(
-            QMessageBox.Icon.Question,
+            QMessageBox.Icon.Warning,
             Translations["field_template.delete"],
             Translations.format("field_template.confirm_delete", field_template_name=item.name),
             QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
         )
+        unwrap(message_box.button(QMessageBox.StandardButton.Ok)).setText(
+            Translations["generic.delete_alt"]
+        )
+        unwrap(message_box.button(QMessageBox.StandardButton.Cancel)).setText(
+            Translations["generic.cancel_alt"]
+        )
+        message_box.setDefaultButton(QMessageBox.StandardButton.Cancel)
 
         result = message_box.exec()
 
@@ -108,18 +109,13 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
         self.field_template_chosen.emit(item)
 
     @override
-    def search_items(self, query: str) -> tuple[list[BaseFieldTemplate], list[BaseFieldTemplate]]:
-        return self.__lib.search_field_templates(name=query, limit=self._get_limit()[1]), []
+    def search_items(self, query: str | None) -> list[BaseFieldTemplate]:
+        return self.__lib.search_field_templates(query)
 
     @override
-    def set_item_widget(self, item: BaseFieldTemplate | None, index: int) -> None:
+    def set_item_widget(self, item: BaseFieldTemplate, index: int) -> None:
         """Set the field template for a capsule widget at a specific index."""
-        capsule = self.get_item_widget(index, self.__lib)
-        capsule.setHidden(item is None)
-
-        if item is None:
-            return
-
+        capsule = self.get_item_widget(index)
         capsule.set_text(f"{item.name} ({field_type_name(item.class_name)})")
         capsule.has_remove = not self._is_chooser
 
@@ -135,15 +131,10 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
         capsule.on_click.connect(lambda item_=item: self._on_item_chosen(item_))
 
     @override
-    def create_item(self, edit_item_panel: ModalContent, choose_item: bool = False) -> None:
+    def create_item(self, edit_item_panel: ModalContent) -> None:
 
         if isinstance(edit_item_panel, EditFieldTemplateModal):
-            template: BaseFieldTemplate = edit_item_panel.build_field_template()
-            self.__lib.add_field_template(template)
-
-            if choose_item:
-                self._on_item_chosen(template)
-                self.clear_search_query()
+            self.__lib.add_field_template(edit_item_panel.build_field_template())
 
         edit_item_panel.hide()
         self.on_search_query_changed(self.get_search_query())
@@ -159,16 +150,5 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
         self.update_items(self.layout().search_field.text())
 
     @override
-    def get_item_widget(self, index: int, library: Library | None) -> Capsule:
-        """Gets the item widget at a specific index."""
-        # Create any new item widgets needed up to the given index
-        if self.layout().scroll_layout.count() <= index:
-            while self.layout().scroll_layout.count() <= index:
-                pad_capsule = Capsule(has_edit=True)
-                pad_capsule.setHidden(True)
-                self.layout().scroll_layout.addWidget(pad_capsule)
-
-        item = unwrap(self.layout().scroll_layout.itemAt(index))
-        capsule: QWidget = unwrap(item.widget())
-        assert isinstance(capsule, Capsule)
-        return capsule
+    def _new_item_widget(self) -> Capsule:
+        return Capsule(edit_label=Translations["field_template.edit"])

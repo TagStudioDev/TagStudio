@@ -5,17 +5,18 @@
 import shutil
 import subprocess
 import sys
-import traceback
 from pathlib import Path
 
 import structlog
 
+from tagstudio.core.utils.normalization import exists, is_file, path_on_disk
 from tagstudio.core.utils.silent_subprocess import silent_popen  # pyright: ignore
+from tagstudio.qt.app_settings import AppSettings
 
 logger = structlog.get_logger(__name__)
 
 
-def open_file(path: str | Path, file_manager: bool = False, windows_start_command: bool = False):
+def _open(path: str | Path, file_manager: bool = False, windows_start_command: bool = False):
     """Open a file in the default application or file explorer.
 
     Args:
@@ -26,17 +27,17 @@ def open_file(path: str | Path, file_manager: bool = False, windows_start_comman
             on Windows for opening files. This fixes issues on some systems in niche cases.
     """
     path = Path(path)
-    logger.info("Opening file", path=path)
-    if not path.exists():
-        logger.error("File not found", path=path)
+    logger.info("[FileOpener] Opening file...", path=path)
+    if not exists(path):
+        logger.error("[FileOpener] File not found", path=path)
         return
 
+    path = str(path_on_disk(path).resolve())
     try:
         if sys.platform == "win32":
-            normpath = str(Path(path).resolve())
             if file_manager:
                 command_name = "explorer"
-                command_arg = f'/select,"{normpath}"'
+                command_arg = f'/select,"{path}"'
 
                 # For some reason, if the args are passed in a list, this will error when the
                 # path has spaces, even while surrounded in double quotes.
@@ -51,8 +52,8 @@ def open_file(path: str | Path, file_manager: bool = False, windows_start_comman
                 if windows_start_command:
                     command_name = "start"
                     # First parameter is for title, NOT filepath
-                    command_args = ["", normpath]
-                    subprocess.Popen(
+                    command_args = ["", path]
+                    silent_popen(
                         [command_name] + command_args,
                         shell=True,
                         close_fds=True,
@@ -60,7 +61,7 @@ def open_file(path: str | Path, file_manager: bool = False, windows_start_comman
                         | subprocess.CREATE_BREAKAWAY_FROM_JOB,
                     )
                 else:
-                    command = f'"{normpath}"'
+                    command = f'"{path}"'
                     silent_popen(
                         command,
                         shell=True,
@@ -73,8 +74,7 @@ def open_file(path: str | Path, file_manager: bool = False, windows_start_comman
                 command_name = "open"
                 command_args = [str(path)]
                 if file_manager:
-                    # will reveal in Finder
-                    command_args.append("-R")
+                    command_args.append("-R")  # Reveal in Finder
             else:
                 if file_manager:
                     command_name = "dbus-send"
@@ -85,7 +85,7 @@ def open_file(path: str | Path, file_manager: bool = False, windows_start_comman
                         "--type=method_call",
                         "/org/freedesktop/FileManager1",
                         "org.freedesktop.FileManager1.ShowItems",
-                        f"array:string:file://{str(path)}",
+                        f"array:string:{Path(path).as_uri()}",
                         "string:",
                     ]
                 else:
@@ -95,34 +95,27 @@ def open_file(path: str | Path, file_manager: bool = False, windows_start_comman
             if command is not None:
                 silent_popen([command] + command_args, close_fds=True)
             else:
-                logger.info("Could not find command on system PATH", command=command_name)
-    except Exception:
-        traceback.print_exc()
+                logger.info(
+                    "[FileOpener] Could not find command on system PATH", command=command_name
+                )
+    except Exception as e:
+        logger.error("[FileOpener] Could not open file", path=path, error=e)
 
 
-class FileOpenerHelper:
-    def __init__(self, filepath: Path):
-        """Initialize the FileOpenerHelper.
+class FileOpener:
+    def __init__(self, app_settings: AppSettings) -> None:
+        self._app_settings = app_settings
 
-        Args:
-            filepath (Path): The path to the file to open.
-        """
-        self.filepath = filepath
+    def open_file(self, path: Path) -> None:
+        """Open a file in its default application."""
+        if is_file(path):
+            _open(path, windows_start_command=self._app_settings.windows_start_command)
 
-    def set_filepath(self, filepath: Path):
-        """Set the filepath to open.
+    def open_folder(self, path: Path) -> None:
+        """Open a folder in the file manager."""
+        _open(path)
 
-        Args:
-            filepath (Path): The path to the file to open.
-        """
-        self.filepath = filepath
-
-    def open_file(self):
-        """Open the file in the default application."""
-        if Path(self.filepath).is_file():
-            open_file(self.filepath)
-
-    def open_explorer(self):
-        """Open the file in the default file explorer."""
-        if Path(self.filepath).is_file():
-            open_file(self.filepath, file_manager=True)
+    def show_in_file_manager(self, path: Path) -> None:
+        """Show a file in the file manager."""
+        if is_file(path):
+            _open(path, file_manager=True)

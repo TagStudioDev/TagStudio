@@ -1,0 +1,108 @@
+# SPDX-FileCopyrightText: (c) TagStudio Contributors
+# SPDX-License-Identifier: GPL-3.0-only
+
+
+from typing import override
+
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import QWidget
+
+from tagstudio.core.library.alchemy.library import Library
+from tagstudio.i18n.translations import Translations
+from tagstudio.qt.app_state import AppState
+from tagstudio.qt.controllers.tag_capsule_box import TagCapsuleBox
+from tagstudio.qt.controllers.tag_search_panel import TagSearchPanel
+from tagstudio.qt.entry_state import EntryState
+from tagstudio.qt.tag_lists_state import TagListsState
+from tagstudio.qt.views.search_panel_view import SearchPanelView
+from tagstudio.qt.views.tagging_panel_view import TaggingPanelView
+
+_STARTING_WIDTH = 240
+
+
+class TaggingPanel(QWidget):
+    """A panel of tagging tools in collapsible sections."""
+
+    def __init__(
+        self, library: Library, entry_state: EntryState, tag_lists_state: TagListsState
+    ) -> None:
+        super().__init__()
+        self._tag_lists_state = tag_lists_state
+        self.tag_search = TagSearchPanel(
+            library,
+            view=SearchPanelView(Translations["home.search_tags"]),
+            tag_lists_state=tag_lists_state,
+            has_search=True,
+            has_copy=True,
+            has_delete=True,
+        )
+        self.tag_search.setMinimumSize(0, 0)
+        self.tag_search.layout().setContentsMargins(0, 0, 0, 0)
+        self.pinned_tags = TagCapsuleBox(
+            library,
+            entry_state,
+            tag_lists_state,
+            sort_key=lambda tag: library.tag_display_name(tag).casefold(),
+        )
+        self.pinned_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
+        self.pinned_tags.clear_requested.connect(tag_lists_state.clear_pinned_tags)
+        self.recent_tags = TagCapsuleBox(library, entry_state, tag_lists_state)
+        self.recent_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
+        self.recent_tags.clear_requested.connect(tag_lists_state.clear_recent_tags)
+        self.setLayout(TaggingPanelView(self.tag_search, self.pinned_tags, self.recent_tags))
+        section_splitter = self.layout().section_splitter
+        for index, section in enumerate(section_splitter.sections[1:], start=1):
+            section_splitter.toggle_collapsed(index)
+            section.finish_contents()
+
+        tag_lists_state.pinned_tags_changed.connect(self._show_pinned_tags)
+        tag_lists_state.recent_tags_changed.connect(self._show_recent_tags)
+
+    def focus_tag_search(self) -> None:
+        """Focus the tag search field if its section is expanded."""
+        if not self.layout().section_splitter.sections[0].is_collapsed:
+            self.tag_search.focus_search_box(select_all=True)
+
+    def restore_state(self, app_state: AppState) -> None:
+        """Set the sections' heights and whether they're expanded from the app state."""
+        self.layout().section_splitter.restore(
+            collapsed=[
+                not app_state.tag_search_expanded,
+                not app_state.pinned_tags_expanded,
+                not app_state.recent_tags_expanded,
+            ],
+            open_heights=[
+                app_state.tag_search_height,
+                app_state.pinned_tags_height,
+                app_state.recent_tags_height,
+            ],
+        )
+
+    def record_state(self, app_state: AppState) -> None:
+        """Record the sections' heights and whether they're expanded in the app state."""
+        sections = self.layout().section_splitter.sections
+        heights = self.layout().section_splitter.open_heights
+        app_state.tag_search_expanded = not sections[0].is_collapsed
+        app_state.pinned_tags_expanded = not sections[1].is_collapsed
+        app_state.recent_tags_expanded = not sections[2].is_collapsed
+        app_state.tag_search_height = heights[0]
+        app_state.pinned_tags_height = heights[1]
+        app_state.recent_tags_height = heights[2]
+
+    def _show_pinned_tags(self) -> None:
+        """Show the pinned tags."""
+        self.pinned_tags.set_tag_ids(list(self._tag_lists_state.pinned_tag_ids))
+
+    def _show_recent_tags(self) -> None:
+        """Show the recent tags."""
+        self.recent_tags.set_tag_ids(self._tag_lists_state.recent_tag_ids)
+
+    @override
+    def layout(self) -> TaggingPanelView:
+        layout = super().layout()
+        assert isinstance(layout, TaggingPanelView)
+        return layout
+
+    @override
+    def sizeHint(self) -> QSize:
+        return QSize(_STARTING_WIDTH, super().sizeHint().height())

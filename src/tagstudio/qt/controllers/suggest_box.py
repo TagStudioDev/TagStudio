@@ -5,9 +5,8 @@ from functools import partial
 from typing import Any, override
 
 import structlog
-from PIL import Image, ImageQt
-from PySide6.QtCore import Signal
-from PySide6.QtGui import QAction, QPixmap, QShowEvent, Qt
+from PySide6.QtCore import QEvent, QThreadPool, Signal
+from PySide6.QtGui import QAction, QMouseEvent, QPainter, QPaintEvent, QPixmap, QShowEvent, Qt
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
 from tagstudio.core.library.alchemy.library import Library
@@ -18,18 +17,17 @@ from tagstudio.qt.controllers.autofill_line_edit import QtCore, QtGui
 from tagstudio.qt.controllers.modal_content import ModalContent
 from tagstudio.qt.controllers.underlined_widget import UnderlinedWidget
 from tagstudio.qt.resource_manager import ResourceManager
-from tagstudio.qt.views.styles.color_overlay import auto_theme_overlay
-from tagstudio.qt.views.styles.stylesheets import (
-    autofill_line_edit_style,
-    autofill_line_edit_top_style,
-)
+from tagstudio.qt.views.styles.color_overlay import svg_color_overlay, theme_foreground_color
+from tagstudio.qt.views.styles.stylesheets import FADED_OPACITY, RADIUS
+from tagstudio.qt.views.styles.tagstudio_style import line_edit_icon_size
+from tagstudio.qt.views.styles.widget_effects import SurfaceStyle, WidgetEffects
 from tagstudio.qt.views.suggest_box_view import SuggestBoxView
 
 logger = structlog.get_logger(__name__)
 
 
 def _item_id(item: object) -> int:
-    item_id: Any = getattr(item, "id")  # noqa: B009  # pyright: ignore[reportExplicitAny]
+    item_id: Any = getattr(item, "id")  # noqa: B009
 
     if isinstance(item_id, int):
         return item_id
@@ -37,30 +35,31 @@ def _item_id(item: object) -> int:
         raise AttributeError()
 
 
-def _item_name(item: object) -> str:
-    item_name: Any = getattr(item, "name")  # noqa: B009  # pyright: ignore[reportExplicitAny]
-
-    if isinstance(item_name, str):
-        return item_name
-    else:
-        raise AttributeError()
-
-
 class SuggestBox[T](QWidget):
     item_chosen = Signal(object)
     done = Signal(str)  # Query
+    _items_found = Signal(int, object)  # (Search ID, Items)
 
-    def __init__(self, library: Library, settings: AppSettings, placeholder_text: str = "") -> None:
+    def __init__(
+        self, library: Library, app_settings: AppSettings, placeholder_text: str = ""
+    ) -> None:
         super().__init__()
         self._lib = library
-        self._settings = settings
+        self._hint_icon: bytes | None = None
+        self._app_settings = app_settings
         self._rm = ResourceManager()
         self._limit = 25
         self._is_shift_held = False
         self._search_results: list[T] = []
         self._selection_index = 0
         self.added: list[int] = []
-        self.excluded: list[int] = []
+        self._effect = WidgetEffects()
+        self._search_id = 0  # Generation of the search, used to invalidate stale searches
+        self._shown_search_id = 0
+        self._submits_when_found = False
+        self._search_pool = QThreadPool(self)
+        self._search_pool.setMaxThreadCount(1)
+        self._items_found.connect(self._on_items_found)
 
         self.setLayout(SuggestBoxView(placeholder_text))
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
@@ -95,17 +94,17 @@ class SuggestBox[T](QWidget):
         )
 
     def _toggle_keep_open(self, checked: bool) -> None:
-        self._settings.keep_suggest_boxes_open = checked
-        self._settings.save()
+        self._app_settings.keep_suggest_boxes_open = checked
+        self._app_settings.save()
 
     def _toggle_dont_create_on_enter(self, checked: bool) -> None:
-        self._settings.dont_create_items_on_enter = checked
-        self._settings.save()
+        self._app_settings.dont_create_items_on_enter = checked
+        self._app_settings.save()
         self._on_search_query_changed(self.layout().search_field.text())
 
     def _toggle_invert_scroll(self, checked: bool) -> None:
-        self._settings.invert_suggest_box_scroll = checked
-        self._settings.save()
+        self._app_settings.invert_suggest_box_scroll = checked
+        self._app_settings.save()
         self.layout().scroll_area.set_inverted(checked)
 
     def set_placeholder_text(self, text: str) -> None:
@@ -118,7 +117,7 @@ class SuggestBox[T](QWidget):
 
     def _connect_callbacks(self) -> None:
         self.layout().search_field.textChanged.connect(self._on_search_query_changed)
-        self.layout().search_field.editingFinished.connect(self._editing_finished_callback)
+        self.layout().search_field.focus_lost.connect(self._on_focus_lost)
         self.layout().search_field.return_pressed.connect(
             lambda: self._on_search_query_submitted(self.layout().search_field.text())
         )
@@ -131,10 +130,18 @@ class SuggestBox[T](QWidget):
         self.layout().search_field.holding_shift.connect(partial(self._on_shift_held))
         self.layout().search_field.index_updated.connect(partial(self._on_index_updated))
 
-    def set_hint_icon(self, icon: Image.Image | None) -> None:
+    def set_hint_icon(self, icon: bytes | None) -> None:
+        self._hint_icon = icon
         if icon:
-            pixmap = QPixmap.fromImage(ImageQt.ImageQt(auto_theme_overlay(icon)))
-            self.layout().hint_icon_action.setIcon(pixmap)
+            field = self.layout().search_field
+            self.layout().hint_icon_action.setIcon(
+                svg_color_overlay(
+                    icon,
+                    theme_foreground_color(),
+                    field.devicePixelRatioF(),
+                    line_edit_icon_size(field),
+                )
+            )
         else:
             self.layout().hint_icon_action.setIcon(QPixmap())
 
@@ -146,7 +153,7 @@ class SuggestBox[T](QWidget):
 
             if held and i == self._selection_index:
                 opacity_effect = QGraphicsOpacityEffect(self)
-                opacity_effect.setOpacity(0.3)
+                opacity_effect.setOpacity(FADED_OPACITY)
                 underlined_widget.widget.setGraphicsEffect(opacity_effect)
             elif (
                 len(self._search_results) > i
@@ -154,7 +161,7 @@ class SuggestBox[T](QWidget):
             ):
                 underlined_widget.widget.setGraphicsEffect(None)  # pyright: ignore[reportArgumentType]
         self._update_hint_icon()
-        self._update_search_field_style()
+        self.update()
 
     def _on_index_updated(self, delta: int) -> None:
         # Initialize the widget count (non-hidden)
@@ -199,26 +206,29 @@ class SuggestBox[T](QWidget):
     def _clear_search_query(self) -> None:
         self.layout().search_field.setText("")
 
-    def _get_item_widget(self, index: int, library: Library) -> Any:  # pyright: ignore
+    def _get_item_widget(self, index: int) -> QWidget:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError()
 
     def _on_search_query_changed(self, query: str) -> None:
         self._update_items(query.strip())
-        self._update_hint_icon()
 
     def _on_search_query_submitted(self, query: str, always_create: bool = False) -> None:
         # Focus search field if no query
-        if not query:
-            self.done.emit(query)
+        if not query.strip():
+            self.done.emit("")
             return
         elif not self.isHidden():
             self.layout().search_field.setFocus()
+
+        if not always_create and self._shown_search_id != self._search_id:
+            self._submits_when_found = True
+            return
 
         if always_create:
             self._on_item_create()
         elif self._search_results:
             self._on_item_chosen(self._search_results[self._selection_index])
-        elif not self._settings.dont_create_items_on_enter:
+        elif not self._app_settings.dont_create_items_on_enter:
             self._on_item_create()
         else:
             return
@@ -235,22 +245,23 @@ class SuggestBox[T](QWidget):
     def _on_item_chosen(self, item: T) -> None:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError()
 
-    def _is_excluded(self, item: T) -> bool:
-        return _item_id(item) in self.excluded
-
     def _is_selected_item_added(self) -> bool:
         return bool(
             len(self._search_results) > self._selection_index
             and _item_id(self._search_results[self._selection_index]) in self.added
         )
 
+    def _has_query(self) -> bool:
+        """Return whether the search field has text other than whitespace."""
+        return bool(self.layout().search_field.text().strip())
+
     def _is_query_invalid(self) -> bool:
         """If the query is invalid, for example if "Item Creation on Enter" is toggled off."""
         return bool(
-            self._settings.dont_create_items_on_enter
+            self._app_settings.dont_create_items_on_enter
             and not self._is_shift_held
             and not self._search_results
-            and self.layout().search_field.text()
+            and self._has_query()
         )
 
     def _update_hint_icon(self) -> None:
@@ -258,7 +269,28 @@ class SuggestBox[T](QWidget):
 
     def _update_items(self, query: str | None = None) -> None:
         """Update the item list given a search query."""
-        logger.info("[SearchPanel] Updating items", limit=self._limit)
+        logger.info("[SearchPanel] Updating items...", limit=self._limit)
+        self._submits_when_found = False
+        self._search_id += 1
+        search_id = self._search_id
+
+        def search() -> None:
+            if search_id != self._search_id:
+                return
+            try:
+                items = self._search_items(query)
+            except Exception as e:
+                logger.error("[SearchPanel] Error searching items", query=query, error=e)
+                return
+            self._items_found.emit(search_id, items)
+
+        self._search_pool.clear()
+        self._search_pool.start(search)
+
+    def _on_items_found(self, search_id: int, items: list[T]) -> None:
+        if search_id != self._search_id:
+            return
+        self._shown_search_id = search_id
         self._selection_index = 0
         if self.layout().content_layout.count() > 0:
             self.layout().scroll_area.ensureWidgetVisible(
@@ -267,74 +299,43 @@ class SuggestBox[T](QWidget):
                 ymargin=0,
             )
 
-        # Get results for the search query
-        query_lower = "" if not query else query.lower()
-        search_results: tuple[list[T], list[T]] = self._search_items(query_lower)
-
-        # Sort and prioritize the results
-        direct_results = list({item for item in search_results[0] if not self._is_excluded(item)})
-        direct_results.sort(key=lambda item: _item_name(item).lower())
-
-        ancestor_results = list({item for item in search_results[1] if not self._is_excluded(item)})
-        ancestor_results.sort(key=lambda item: _item_name(item).lower())
-
-        raw_results = list(direct_results + ancestor_results)
-        priority_results: set[T] = set()
-
-        if query and query.strip():
-            for raw_item in raw_results:
-                if _item_name(raw_item).lower().startswith(query_lower):
-                    priority_results.add(raw_item)
-
-        all_results: list[T] = sorted(list(priority_results), key=lambda i: len(_item_name(i))) + [
-            item for item in raw_results if item not in priority_results
-        ]
-
-        # Target items already added to a selection and move them to the end of the list
-        if self._settings.sort_added_tags_last:
-            already_added: list[T] = [i for i in all_results if _item_id(i) in self.added]
-            for item in already_added:
-                if item in all_results:
-                    all_results.remove(item)
-            all_results = all_results + already_added
-
-        if self._limit > 0:
-            all_results = all_results[: self._limit]
-
-        self._search_results = all_results
+        self._search_results = items
         logger.info("[SearchPanel] Search results", results=self._search_results)
 
         for i in range(0, self._limit):
-            item: T | None = all_results[i] if i < len(all_results) else None
+            item: T | None = items[i] if i < len(items) else None
             self._set_item_widget(item=item, index=i)
 
-        if self.layout().content_layout.isEmpty():
-            self.layout().scroll_area.setHidden(True)
-            self.layout().content_layout.setContentsMargins(0, 0, 0, 0)
-        else:
-            self.layout().scroll_area.setHidden(False)
-            self.layout().content_layout.setContentsMargins(4, 6, 4, 6)
-        self._update_search_field_style()
+        view = self.layout()
+        view.set_suggestions_visible(not view.content_layout.isEmpty())
+        self._update_hint_icon()
+        self.update()
 
-    def _update_search_field_style(self) -> None:
-        if self.layout().content_layout.isEmpty():
-            style = autofill_line_edit_style(is_invalid=self._is_query_invalid())
-        else:
-            style = autofill_line_edit_top_style()
+        if self._submits_when_found:
+            self._submits_when_found = False
+            self._on_search_query_submitted(self.layout().search_field.text())
 
-        if style != self.layout().search_field.styleSheet():
-            self.layout().search_field.setStyleSheet(style)
+    @override
+    def paintEvent(self, event: QPaintEvent) -> None:
+        view = self.layout()
+        painter = QPainter(self)
+        self._effect.paint_surface(painter, self.rect(), RADIUS, style=SurfaceStyle.DEBOSSED)
+        if self._is_query_invalid():
+            self._effect.paint_invalid_ring(painter, self.rect(), RADIUS)
+        elif view.search_field.hasFocus():
+            self._effect.paint_focus_ring(painter, self.rect(), RADIUS)
+        painter.end()
 
-    def _search_items(self, query: str) -> tuple[list[T], list[T]]:  # pyright: ignore[reportUnusedParameter]
+    def _search_items(self, query: str | None) -> list[T]:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError()
 
     def _set_item_widget(self, item: T | None, index: int) -> None:  # pyright: ignore[reportUnusedParameter]
         raise NotImplementedError()
 
-    def _editing_finished_callback(self) -> None:
-        # Only trigger when the search field is clicked off of and there's no query.
-        # NOTE: The search field is already cleared by this point when pressing enter.
-        if self.layout().search_field.text() == "" and not self.layout().search_field.hasFocus():
+    def _on_focus_lost(self, reason: Qt.FocusReason) -> None:
+        if reason in {Qt.FocusReason.ActiveWindowFocusReason, Qt.FocusReason.PopupFocusReason}:
+            return
+        if not self._has_query():
             self.done.emit("")
 
     def _create_item_from_modal(self, edit_item_panel: ModalContent) -> None:  # pyright: ignore[reportUnusedParameter]
@@ -344,20 +345,31 @@ class SuggestBox[T](QWidget):
         raise NotImplementedError()
 
     @override
+    def changeEvent(self, event: QEvent) -> None:
+        if event.type() == QEvent.Type.ThemeChange:
+            self.set_hint_icon(self._hint_icon)
+        super().changeEvent(event)
+
+    @override
     def showEvent(self, event: QShowEvent) -> None:
         self._update_items()
         self._on_shift_held(held=False)
         self.layout().search_field.setDisabled(False)
         self._clear_search_query()
-        self._keep_box_open_action.setChecked(self._settings.keep_suggest_boxes_open)
-        self._dont_create_on_enter_action.setChecked(self._settings.dont_create_items_on_enter)
-        self._invert_scroll_action.setChecked(self._settings.invert_suggest_box_scroll)
-        self.layout().scroll_area.set_inverted(self._settings.invert_suggest_box_scroll)
+        self._keep_box_open_action.setChecked(self._app_settings.keep_suggest_boxes_open)
+        self._dont_create_on_enter_action.setChecked(self._app_settings.dont_create_items_on_enter)
+        self._invert_scroll_action.setChecked(self._app_settings.invert_suggest_box_scroll)
+        self.layout().scroll_area.set_inverted(self._app_settings.invert_suggest_box_scroll)
         return super().showEvent(event)
 
     @override
     def layout(self) -> SuggestBoxView:
         return super().layout()  # pyright: ignore[reportReturnType]
+
+    @override
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self.layout().search_field.setFocus(Qt.FocusReason.MouseFocusReason)
+        event.accept()
 
     @override
     def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:

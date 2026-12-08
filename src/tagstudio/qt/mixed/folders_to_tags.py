@@ -27,6 +27,7 @@ from tagstudio.core.library.alchemy.models import Tag
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.capsule import Capsule
+from tagstudio.qt.entry_state import EntryState
 from tagstudio.qt.views.layouts.flow_layout import FlowLayout
 from tagstudio.qt.views.styles.stylesheets import header
 
@@ -46,7 +47,8 @@ class BranchData:
 def add_folders_to_tree(library: Library, tree: BranchData, items: tuple[str, ...]) -> BranchData:
     branch = tree
     parent_tag = None
-    for folder in items:
+    for item in items:
+        folder = item.strip()
         if folder not in branch.dirs:
             new_tag = Tag(name=folder, parent_tags=({parent_tag} if parent_tag else None))
             library.add_tag(new_tag)
@@ -57,16 +59,17 @@ def add_folders_to_tree(library: Library, tree: BranchData, items: tuple[str, ..
 
 
 @deprecated("Will be replaced with upcoming 'Macros' feature.")
-def folders_to_tags(library: Library):
+def folders_to_tags(library: Library, entry_state: EntryState):
     logger.info("Converting folders to Tags")
     tree = BranchData()
 
     def add_tag_to_tree(items: list[Tag]):
         branch = tree
         for tag in items:
-            if tag.name not in branch.dirs:
-                branch.dirs[tag.name] = BranchData()
-            branch = branch.dirs[tag.name]
+            name = tag.name.strip()
+            if name not in branch.dirs:
+                branch.dirs[name] = BranchData()
+            branch = branch.dirs[name]
 
     for tag in library.tags:
         reversed_tag = reverse_tag(library, tag, None)
@@ -79,7 +82,7 @@ def folders_to_tags(library: Library):
 
         tag = add_folders_to_tree(library, tree, folders).tag
         if tag and not entry.has_tag(tag):
-            library.add_tags_to_entries(entry.id, tag.id)
+            entry_state.add_tags(entry.id, tag.id)
 
     logger.info("Done")
 
@@ -107,13 +110,15 @@ def generate_preview_data(library: Library) -> BranchData:
     def add_tag_to_tree(items: list[Tag]):
         branch = tree
         for tag in items:
-            if tag.name not in branch.dirs:
-                branch.dirs[tag.name] = BranchData(tag=tag)
-            branch = branch.dirs[tag.name]
+            name = tag.name.strip()
+            if name not in branch.dirs:
+                branch.dirs[name] = BranchData(tag=tag)
+            branch = branch.dirs[name]
 
     def _add_folders_to_tree(items: Sequence[str]) -> BranchData:
         branch = tree
-        for folder in items:
+        for item in items:
+            folder = item.strip()
             if folder not in branch.dirs:
                 new_tag = Tag(name=folder)
                 branch.dirs[folder] = BranchData(tag=new_tag)
@@ -163,6 +168,7 @@ def generate_preview_data(library: Library) -> BranchData:
     return tree
 
 
+@deprecated("Will be replaced with upcoming 'Macros' feature.")
 class FoldersToTagsModal(QWidget):
     def __init__(self, library: Library, driver: QtDriver):
         super().__init__()
@@ -182,13 +188,9 @@ class FoldersToTagsModal(QWidget):
         self.title_widget.setWordWrap(True)
         self.title_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.desc_widget = QLabel()
+        self.desc_widget = QLabel(Translations["folders_to_tags.description"])
         self.desc_widget.setObjectName("descriptionLabel")
         self.desc_widget.setWordWrap(True)
-        self.desc_widget.setText(
-            """Creates tags based on your folder structure and applies them to your entries.
-            This tree shows all tags to be created and which entries they will be applied to."""
-        )
         self.desc_widget.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.open_close_button_w = QWidget()
@@ -225,11 +227,8 @@ class FoldersToTagsModal(QWidget):
         self.root_layout.addWidget(self.apply_button, alignment=Qt.AlignmentFlag.AlignCenter)
 
     def on_apply(self):
-        folders_to_tags(self.library)
+        folders_to_tags(self.library, self.driver.entry_state)
         self.close()
-        self.driver.main_window.preview_panel.set_selection(
-            self.driver.selected, update_preview=False
-        )
 
     @override
     def showEvent(self, event: QtGui.QShowEvent):
@@ -275,7 +274,7 @@ class TreeItem(QWidget):
         self.label = QLabel()
         self.tag_layout.addWidget(self.label)
         tag = unwrap(data.tag)
-        self.capsule = Capsule()
+        self.capsule = Capsule(is_tag=True)
         self.capsule.set_text(f"{tag.name} ({parent_tag.name})" if parent_tag else tag.name)
         self.capsule.on_click.connect(self.hide_show)
         self.tag_layout.addWidget(self.capsule)

@@ -9,14 +9,14 @@ build-backend = "hatchling.build"
 [project]
 name = "TagStudio"
 description = "A User-Focused Photo & File Management System."
-version = "9.6.4"
+version = "9.7.0"
 license = "GPL-3.0-only"
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
 dependencies = [
     "audioop-lts~=0.2.2",
+    "av~=19.0",
     "chardet~=5.2",
-    "ffmpeg-python~=0.2",
     "humanfriendly==10.*",
     "mutagen~=1.47",
     "numpy~=2.2",
@@ -24,9 +24,9 @@ dependencies = [
     "pillow-heif~=1.8.1",
     "pillow-jxl-plugin~=1.3",
     "Pillow>=13.0",
+    "platformdirs~=4.11",
     "py7zr~=1.1.3",
     "pydantic~=2.10",
-    "pydub~=0.25",
     "Pygments~=2.20",
     "PySide6==6.11.2",
     "rarfile==4.2",
@@ -98,15 +98,12 @@ filterwarnings = [
 ]
 
 [tool.pyright]
-ignore = [
-    ".venv/**",
-    "src/tagstudio/core/library/json/",
-    "src/tagstudio/previews/vendored/pydub/",
-]
+ignore = [".venv/**", "src/tagstudio/core/library/json/"]
 include = ["src/tagstudio", "tests"]
 # Reference for the settings here: https://github.com/microsoft/pyright/blob/main/docs/configuration.md
 # Some rules exclusive to basedpyright: https://docs.basedpyright.com/latest/benefits-over-pyright/new-diagnostic-rules/
 reportAny = false
+reportExplicitAny = false
 reportIgnoreCommentWithoutRule = false
 reportImplicitStringConcatenation = false
 reportImportCycles = false
@@ -121,7 +118,6 @@ reportUnannotatedClassAttribute = false
 reportUninitializedInstanceVariable = false
 
 [tool.ruff]
-exclude = ["home_ui.py", "resources.py", "resources_rc.py"]
 line-length = 100
 
 [tool.ruff.lint]

@@ -10,7 +10,7 @@ from PySide6.QtCore import QDateTime
 from PySide6.QtWidgets import QDateTimeEdit, QLineEdit, QVBoxLayout
 
 from tagstudio.qt.controllers.modal_content import ModalContent
-from tagstudio.qt.views.styles.stylesheets import title_line_edit_style
+from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT, title_line_edit_style
 
 if typing.TYPE_CHECKING:
     from tagstudio.qt.qt_driver import QtDriver
@@ -49,6 +49,7 @@ class DatetimePicker(ModalContent):
 
         self.name_field = QLineEdit()
         self.name_field.setStyleSheet(title_line_edit_style())
+        self.name_field.setFixedHeight(MED_HEIGHT)
         self.name_field.setText(name)
 
         if isinstance(datetime, str):
@@ -58,7 +59,7 @@ class DatetimePicker(ModalContent):
         self.datetime_edit.setDateTime(DatetimePicker.dt2qdt(datetime))
         # sketchy way to show seconds without showing the day of the week;
         # while also still having localisation
-        self.datetime_edit.setDisplayFormat(qdtf2dtf(driver.settings.datetime_format))
+        self.datetime_edit.setDisplayFormat(qdtf2dtf(driver.app_settings.datetime_format))
 
         self.initial_value = datetime
         self.root_layout.addWidget(self.name_field)

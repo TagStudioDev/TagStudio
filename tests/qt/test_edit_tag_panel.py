@@ -5,9 +5,8 @@
 # pyright: reportOptionalMemberAccess=false
 
 from collections.abc import Callable
-from typing import cast
 
-from PySide6.QtWidgets import QCheckBox
+from PySide6.QtWidgets import QCheckBox, QVBoxLayout
 from pytestqt.qtbot import QtBot
 
 from tagstudio.core.library.alchemy.library import Library
@@ -28,13 +27,13 @@ def test_edit_tag_panel_init(qtbot: QtBot, library: Library):
 def test_edit_tag_panel_add_tag_callback(qt_driver: QtDriver):
     # Given
     assert len(qt_driver.lib.tags) == 6
-    qt_driver.add_tag_action_callback()
+    qt_driver.open_new_tag_modal()
 
     # When
-    panel = qt_driver.modal.layout().content_widget
+    panel = unwrap(qt_driver.new_tag_modal).layout().content_widget
     assert isinstance(panel, EditTagPanel)
     panel.set_name("xxx")
-    qt_driver.modal.saved.emit()
+    unwrap(qt_driver.new_tag_modal).saved.emit()
 
     # Then
     tags: list[Tag] = qt_driver.lib.tags
@@ -109,7 +108,7 @@ def test_edit_tag_panel_remove_alias_callback(
     panel: EditTagPanel = EditTagPanel(library, tag)
     qtbot.addWidget(panel)
 
-    alias: TagAlias = unwrap(library.get_alias(tag.id, tag.alias_ids[0]))
+    alias = panel.aliases[0]
     panel._remove_alias_callback(alias)
 
     assert len(panel.aliases) == 1
@@ -485,9 +484,36 @@ def test_edit_tag_panel_new_tag_multiple_categories(
 
     panel._add_parent_tag_callback(other_parent.id)
 
-    capsule = _find_category_capsule(panel, 1)
-    assert capsule is not None
-    assert capsule.layout().button.text() == other_parent.name
+    category_names = _capsule_texts(panel.layout().category_scroll_layout)
+    assert category_names == [other_parent.name, parent.name]
+
+
+def test_edit_tag_panel_sorts_parent_tags_by_name(
+    qtbot: QtBot, library: Library, generate_tag: Callable[..., Tag]
+):
+    banana = unwrap(library.add_tag(generate_tag("Banana", id=123)))
+    apple = unwrap(library.add_tag(generate_tag("apple", id=124)))
+    child = unwrap(library.add_tag(generate_tag("child", id=125, parent_tags={banana, apple})))
+
+    panel: EditTagPanel = EditTagPanel(library, child)
+    qtbot.addWidget(panel)
+
+    parent_names = _capsule_texts(panel.layout().parent_tags_scroll_layout)
+    assert parent_names == ["apple", "Banana"]
+
+
+def test_edit_tag_panel_sorts_categories_by_name(
+    qtbot: QtBot, library: Library, generate_tag: Callable[..., Tag]
+):
+    banana = unwrap(library.add_tag(generate_tag("Banana", id=123, is_category=True)))
+    apple = unwrap(library.add_tag(generate_tag("apple", id=124, is_category=True)))
+    child = unwrap(library.add_tag(generate_tag("child", id=125, parent_tags={banana, apple})))
+
+    panel: EditTagPanel = EditTagPanel(library, child)
+    qtbot.addWidget(panel)
+
+    category_names = _capsule_texts(panel.layout().category_scroll_layout)
+    assert category_names == ["apple", "Banana"]
 
 
 def test_edit_tag_panel_category_not_shown_for_self(
@@ -574,22 +600,21 @@ def test_edit_tag_panel_remove_category_inherited_directly_and_indirectly(
 
 
 def _find_category_capsule(panel: EditTagPanel, index: int = 0) -> Capsule | None:
-    item = panel.layout().category_scroll_layout.itemAt(0).widget().layout().itemAt(index)
-    while item is not None:
-        if isinstance(item.widget(), Capsule):
-            break
-        item = item.widget().layout().itemAt(0)
+    row = panel.layout().category_scroll_layout.itemAt(0).widget().layout().itemAt(index)
+    if row is None:
+        return None
+    return row.widget().findChild(Capsule)
 
-    if item is not None:
-        return cast(Capsule, item.widget())
-    return None
+
+def _capsule_texts(scroll_layout: QVBoxLayout) -> list[str]:
+    rows = scroll_layout.itemAt(0).widget().layout()
+    return [
+        rows.itemAt(index).widget().findChild(Capsule).layout().button.text()
+        for index in range(rows.count())
+    ]
 
 
 def _find_include_checkbox(capsule: Capsule) -> QCheckBox:
-    layout_item = capsule.parentWidget().layout().itemAt(1)
-    assert layout_item is not None
-
-    widget = layout_item.widget()
-    assert isinstance(widget, QCheckBox)
-
-    return widget
+    checkbox = capsule.parentWidget().findChild(QCheckBox)
+    assert checkbox is not None
+    return checkbox

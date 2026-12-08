@@ -20,6 +20,7 @@ from tagstudio.core.library.alchemy.constants import (
 from tagstudio.core.library.alchemy.fields import LEGACY_FIELD_MAP
 from tagstudio.core.library.alchemy.utils import list_tables
 from tagstudio.core.library.ignore import migrate_ext_list
+from tagstudio.core.utils.normalization import norm_path
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
 
@@ -73,11 +74,6 @@ class DBMigrations:
                 f"{Translations['status.library_version_expected']} {supported_versions}"
             )
 
-        logger.info(
-            f"[Library][Migration] "
-            f"Opening Library with DB Version {self.loaded_db_version}/{DB_VERSION}"
-        )
-
         self._exited = False
 
     def __enter__(self):
@@ -93,6 +89,9 @@ class DBMigrations:
 
     def run(self):
         assert not self._exited
+        logger.info(
+            f"[Library][Migration] Library DB Version {self.loaded_db_version}/{DB_VERSION}"
+        )
         if not self.required:
             return
 
@@ -112,6 +111,9 @@ class DBMigrations:
             MigrationTo202,  # changes: tag_parents
             MigrationTo300,  # changes: deletes folders
             MigrationTo400,  # changes: add category_exclusions
+            MigrationTo500,  # changes: entries
+            MigrationTo501,  # changes: entries, indexes, page size
+            MigrationTo502,  # changes: deletes orphaned data, indexes
         ]
         for migration in migrations:
             if self.loaded_db_version < migration.version and (
@@ -374,7 +376,7 @@ class MigrationTo104(DBMigration):
             """).fetchone()
         )[0]
 
-        with open(ts_ignore, "w") as f:
+        with open(ts_ignore, "w", encoding="utf8") as f:
             f.write(migrate_ext_list(extensions, is_exclude_list))
 
 
@@ -611,3 +613,155 @@ class MigrationTo400(DBMigration):
                 PRIMARY KEY (tag_id, category_id)
             )
         """)
+
+
+class MigrationTo500(DBMigration):
+    version = 500
+
+    @override
+    @classmethod
+    def run(cls, conn: Connection, library_dir: Path, fmt_log: LoggingMethod):
+        """Migrate DB to DB_VERSION 500."""
+        # Drop date columns that were string based to add new float ones, plus int file_size
+        logger.info(fmt_log("Dropping old entry columns..."))
+        conn.execute("ALTER TABLE entries DROP COLUMN date_created")
+        conn.execute("ALTER TABLE entries DROP COLUMN date_modified")
+
+        logger.info(fmt_log("Adding new entry columns..."))
+        conn.execute("ALTER TABLE entries ADD COLUMN date_created REAL")
+        conn.execute("ALTER TABLE entries ADD COLUMN date_modified REAL")
+        conn.execute("ALTER TABLE entries ADD COLUMN file_size INTEGER")
+
+        # Normalize entry paths to NFD
+        logger.info(fmt_log("Normalizing file entry paths..."))
+        rows = conn.execute("SELECT id, path FROM entries").fetchall()
+        entries_by_key: dict[Path, list[tuple[int, str]]] = {}
+        for entry_id, path in rows:
+            nfd_path = norm_path(Path(path), case_sensitive=True)
+            entries_by_key.setdefault(nfd_path, []).append((entry_id, path))
+
+        updates: list[dict[str, str | int]] = []
+        for nfd_path, group in entries_by_key.items():
+            if len(group) > 1:
+                continue
+
+            entry_id, path = group[0]
+            if path == nfd_path.as_posix():
+                continue  # Already normalized
+
+            updates.append(
+                {
+                    "path": nfd_path.as_posix(),
+                    "filename": nfd_path.name,
+                    "suffix": nfd_path.suffix.lstrip(".").lower(),
+                    "id": entry_id,
+                }
+            )
+        conn.executemany(
+            "UPDATE entries SET path = :path, filename = :filename, "
+            "suffix = :suffix WHERE id = :id",
+            updates,
+        )
+
+        logger.info(fmt_log("Repairing 'reinclude folders' pattern in the .ts_ignore file..."))
+        cls._repair_reinclude_folders_pattern(library_dir)
+
+    @classmethod
+    def _repair_reinclude_folders_pattern(cls, library_dir: Path):
+        """Add "!*/" following "*" lines in the `.ts_ignore` if one isn't already present.
+
+        Under wcmatch's rules paths could be reincluded after a "*" without requiring a
+        "!*/" after it, unlike the desired `.gitignore`-type behavior.
+        """
+        ts_ignore = library_dir / TS_FOLDER_NAME / IGNORE_NAME
+        if not ts_ignore.exists():
+            return
+
+        # If "!*/" already follows "*", do nothing and return
+        lines = ts_ignore.read_text(encoding="utf8").splitlines()
+        patterns = [line.rstrip() for line in lines]
+        if "*" not in patterns or "!*/" in patterns:
+            return
+
+        # Add "!*/" after the first "*" found, if any
+        lines.insert(patterns.index("*") + 1, "!*/")
+        ts_ignore.write_text("\n".join(lines) + "\n", encoding="utf8")
+
+
+class MigrationTo501(DBMigration):
+    version = 501
+
+    @override
+    @classmethod
+    def run(cls, conn: Connection, library_dir: Path, fmt_log: LoggingMethod):
+        """Migrate DB to DB_VERSION 501."""
+        logger.info(fmt_log("Rebuilding the entries table with AUTOINCREMENT..."))
+        conn.execute("""
+            CREATE TABLE entries_new (
+                id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+                path VARCHAR NOT NULL,
+                filename VARCHAR NOT NULL,
+                suffix VARCHAR NOT NULL,
+                date_created FLOAT,
+                date_modified FLOAT,
+                file_size INTEGER,
+                date_added DATETIME,
+                UNIQUE (path)
+            )
+        """)
+        conn.execute("""
+            INSERT INTO entries_new (
+                id, path, filename, suffix, date_created, date_modified, file_size, date_added
+            )
+            SELECT id, path, filename, suffix, date_created, date_modified, file_size, date_added
+            FROM entries
+        """)
+        conn.execute("DROP TABLE entries")
+        conn.execute("ALTER TABLE entries_new RENAME TO entries")
+
+        logger.info(fmt_log("Changing the page size to 32 KB..."))
+        journal_mode = unwrap(conn.execute("PRAGMA journal_mode").fetchone())[0]
+        conn.autocommit = True
+        conn.execute("PRAGMA journal_mode=DELETE")
+        conn.execute("PRAGMA page_size = 32768")
+        conn.execute("VACUUM")
+        conn.execute(f"PRAGMA journal_mode={journal_mode}")
+        conn.autocommit = False
+
+        logger.info(fmt_log("Adding entry indexes..."))
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_entries_id ON entries (id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_entries_suffix ON entries (suffix)")
+
+
+class MigrationTo502(DBMigration):
+    version = 502
+
+    @override
+    @classmethod
+    def run(cls, conn: Connection, library_dir: Path, fmt_log: LoggingMethod):
+        """Migrate DB to DB_VERSION 502."""
+        logger.info(fmt_log("Removing orphaned rows from tables..."))
+        conn.execute("""
+            DELETE FROM tag_entries
+            WHERE entry_id NOT IN (SELECT id FROM entries) OR tag_id NOT IN (SELECT id FROM tags)
+        """)
+        conn.execute("DELETE FROM text_fields WHERE entry_id NOT IN (SELECT id FROM entries)")
+        conn.execute("DELETE FROM datetime_fields WHERE entry_id NOT IN (SELECT id FROM entries)")
+        conn.execute("""
+            DELETE FROM category_exclusions
+            WHERE tag_id NOT IN (SELECT id FROM tags) OR category_id NOT IN (SELECT id FROM tags)
+        """)
+        conn.execute("""
+            UPDATE tags SET color_namespace = NULL, color_slug = NULL
+            WHERE (color_namespace, color_slug) NOT IN (SELECT namespace, slug FROM tag_colors)
+        """)
+
+        # NOTE: These two indexes are used alongside the foreign key constraints.
+        # See: https://www.sqlite.org/foreignkeys.html#fk_indexes
+        logger.info(fmt_log("Adding field indexes..."))
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_text_fields_entry_id ON text_fields (entry_id)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_datetime_fields_entry_id ON datetime_fields (entry_id)"
+        )

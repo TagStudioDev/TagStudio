@@ -8,23 +8,30 @@ from time import gmtime
 from typing import override
 
 import structlog
-from PIL import Image, ImageDraw, ImageQt
-from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, QUrl, QVariantAnimation
+from PySide6.QtCore import (
+    QEvent,
+    QObject,
+    QPoint,
+    QRectF,
+    QSize,
+    Qt,
+    QUrl,
+    QVariantAnimation,
+    Signal,
+)
 from PySide6.QtGui import (
     QAction,
-    QBitmap,
     QBrush,
     QColor,
     QLinearGradient,
     QMouseEvent,
     QPen,
-    QPixmap,
-    QRegion,
     QResizeEvent,
 )
-from PySide6.QtMultimedia import QAudioOutput, QMediaDevices, QMediaPlayer
+from PySide6.QtMultimedia import QAudioOutput, QMediaDevices, QMediaPlayer, QtAudio
 from PySide6.QtMultimediaWidgets import QGraphicsVideoItem
 from PySide6.QtWidgets import (
+    QApplication,
     QGraphicsScene,
     QGraphicsView,
     QHBoxLayout,
@@ -38,12 +45,15 @@ from PySide6.QtWidgets import (
 
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.clickable_slider import ClickableSlider
-from tagstudio.qt.views.styles.color_overlay import light_overlay
+from tagstudio.qt.views.styles.color_overlay import svg_color_overlay
+from tagstudio.qt.views.styles.palette import Palette
 
 if typing.TYPE_CHECKING:
     from tagstudio.qt.qt_driver import QtDriver
 
 logger = structlog.get_logger(__name__)
+
+_PLAYER_BAR_BUFFER = 6
 
 
 # TODO: Split to use MVC guidelines.
@@ -54,63 +64,63 @@ class MediaPlayer(QGraphicsView):
     """
 
     video_preview: VideoPreview | None = None
+    drag_started = Signal()
+    double_clicked = Signal()
 
     def __init__(self, driver: QtDriver) -> None:
         super().__init__()
         self.driver = driver
-        self.play_icon = QPixmap.fromImage(
-            ImageQt.ImageQt(light_overlay(self.driver.rm.bxs_right_arrow, use_alpha=False))
-        )
-        self.pause_icon = QPixmap.fromImage(
-            ImageQt.ImageQt(light_overlay(self.driver.rm.pause_icon, use_alpha=False))
-        )
-        self.mute_icon = QPixmap.fromImage(
-            ImageQt.ImageQt(light_overlay(self.driver.rm.mute_icon, use_alpha=False))
-        )
-        self.volume_icon = QPixmap.fromImage(
-            ImageQt.ImageQt(light_overlay(self.driver.rm.volume_icon, use_alpha=False))
-        )
+        white = QColor(Qt.GlobalColor.white)
+        ratio = self.devicePixelRatioF()
+        icon_size = QSize(18, 18)
+        rm = self.driver.rm
+        self.play_icon = svg_color_overlay(rm.right_arrow, white, ratio, icon_size)
+        self.pause_icon = svg_color_overlay(rm.pause_icon, white, ratio, icon_size)
+        self.mute_icon = svg_color_overlay(rm.mute_icon, white, ratio, icon_size)
+        self.volume_icon = svg_color_overlay(rm.volume_icon, white, ratio, icon_size)
 
-        slider_style = """
-            QSlider {
+        slider_style = f"""
+            QSlider {{
                 background: transparent;
                 margin-right: 6px;
-            }
+            }}
 
-            QSlider::add-page:horizontal {
+            QSlider::add-page:horizontal {{
                 background: #65000000;
                 border-radius: 3px;
                 border-style: solid;
                 border-width: 1px;
                 border-color: #65444444;
-            }
+            }}
 
-            QSlider::sub-page:horizontal {
-                background: #88FFFFFF;
+            QSlider::sub-page:horizontal {{
+                background: {Palette.accent().name()};
                 border-radius: 3px;
-            }
+            }}
 
-            QSlider::groove:horizontal {
+            QSlider::groove:horizontal {{
                 background: transparent;
                 height: 6px;
-            }
+            }}
 
-            QSlider::handle:horizontal {
+            QSlider::handle:horizontal {{
                 background: #FFFFFF;
                 width: 12px;
                 margin: -3px 0;
                 border-radius: 6px;
-            }
+            }}
         """
 
         fixed_policy = QSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         retain_policy = QSizePolicy()
         retain_policy.setRetainSizeWhenHidden(True)
         self.filepath: Path | None = None
+        self._press_pos: QPoint | None = None
 
         # Graphics Scene
         self.installEventFilter(self)
         self.setScene(QGraphicsScene(self))
+        self.setViewportUpdateMode(QGraphicsView.ViewportUpdateMode.FullViewportUpdate)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -146,6 +156,7 @@ class MediaPlayer(QGraphicsView):
         self.is_paused = (
             False  # Q MediaPlayer.PlaybackState shows StoppedState when changing tracks
         )
+        self.was_playing_before_scrub = False
 
         self.player.positionChanged.connect(self.player_position_changed)
         self.player.mediaStatusChanged.connect(self.media_status_changed)
@@ -168,6 +179,7 @@ class MediaPlayer(QGraphicsView):
         self.timeline_slider.setSingleStep(1)
         self.timeline_slider.setOrientation(Qt.Orientation.Horizontal)
         self.timeline_slider.setStyleSheet(slider_style)
+        self.timeline_slider.sliderPressed.connect(self.slider_pressed)
         self.timeline_slider.sliderReleased.connect(self.slider_released)
         self.timeline_slider.valueChanged.connect(self.slider_value_changed)
         self.timeline_slider.hide()
@@ -213,8 +225,10 @@ class MediaPlayer(QGraphicsView):
 
         self.volume_slider = ClickableSlider()
         self.volume_slider.setOrientation(Qt.Orientation.Horizontal)
-        self.volume_slider.setValue(int(self.player.audioOutput().volume() * 100))
+        self.volume_slider.setMaximum(100)
+        self.volume_slider.setValue(round(self.driver.app_state.media_volume * 100))
         self.volume_slider.valueChanged.connect(self.volume_slider_changed)
+        self.volume_slider_changed(self.volume_slider.value())
         self.volume_slider.setStyleSheet(slider_style)
         self.volume_slider.setSizePolicy(retain_policy)
         self.volume_slider.hide()
@@ -237,42 +251,32 @@ class MediaPlayer(QGraphicsView):
         autoplay_action = QAction(Translations["media_player.autoplay"], self)
         autoplay_action.setCheckable(True)
         self.addAction(autoplay_action)
-        autoplay_action.setChecked(self.driver.settings.autoplay)
+        autoplay_action.setChecked(self.driver.app_settings.autoplay)
         autoplay_action.triggered.connect(lambda: self.toggle_autoplay())
         self.autoplay = autoplay_action
 
         loop_action = QAction(Translations["media_player.loop"], self)
         loop_action.setCheckable(True)
         self.addAction(loop_action)
-        loop_action.setChecked(self.driver.settings.loop)
+        loop_action.setChecked(self.driver.app_settings.loop)
         loop_action.triggered.connect(lambda: self.toggle_loop())
         self.loop = loop_action
         self.toggle_loop()
 
-        self.player.audioOutput().setMuted(True)
+        self.player.audioOutput().setMuted(self.driver.app_state.media_muted)
 
     def set_video_output(self, video: QGraphicsVideoItem):
         self.player.setVideoOutput(video)
 
     def toggle_autoplay(self) -> None:
         """Toggle the autoplay state of the video."""
-        self.driver.settings.autoplay = self.autoplay.isChecked()
-        self.driver.settings.save()
+        self.driver.app_settings.autoplay = self.autoplay.isChecked()
+        self.driver.app_settings.save()
 
     def toggle_loop(self) -> None:
-        self.driver.settings.loop = self.loop.isChecked()
-        self.driver.settings.save()
-        self.player.setLoops(-1 if self.driver.settings.loop else 1)
-
-    def apply_rounded_corners(self) -> None:
-        """Apply a rounded corner effect to the video player."""
-        width: int = int(max(self.contentsRect().size().width(), 0))
-        height: int = int(max(self.contentsRect().size().height(), 0))
-        mask = Image.new("RGBA", (width, height), (0, 0, 0, 255))
-        draw = ImageDraw.Draw(mask)
-        draw.rounded_rectangle((0, 0) + (width, height), radius=8, fill=(0, 0, 0, 0))
-        final_mask: QPixmap = mask.getchannel("A").toqpixmap()  # pyright: ignore[reportUnknownVariableType]
-        self.setMask(QRegion(QBitmap(final_mask)))
+        self.driver.app_settings.loop = self.loop.isChecked()
+        self.driver.app_settings.save()
+        self.player.setLoops(-1 if self.driver.app_settings.loop else 1)
 
     def set_tint_opacity(self, opacity: int) -> None:
         """Set the opacity of the video player's tint.
@@ -315,13 +319,43 @@ class MediaPlayer(QGraphicsView):
     @override
     def mousePressEvent(self, event: QMouseEvent) -> None:
         # Pause media if background is clicked, with buffer around controls
-        buffer: int = 6
+        pos = event.position().toPoint()
         if (
-            event.y() < (self.height() - self.controls.height() - buffer)
+            pos.y() < (self.height() - self.controls.height() - _PLAYER_BAR_BUFFER)
             and event.button() == Qt.MouseButton.LeftButton
         ):
-            self.toggle_play()
+            self._press_pos = pos
         return super().mousePressEvent(event)
+
+    @override
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if (
+            event.position().y() < (self.height() - self.controls.height() - _PLAYER_BAR_BUFFER)
+            and event.button() == Qt.MouseButton.LeftButton
+        ):
+            self.double_clicked.emit()
+            return
+        return super().mouseDoubleClickEvent(event)
+
+    @override
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        pos = event.position().toPoint()
+        if (
+            self._press_pos is not None
+            and event.buttons() == Qt.MouseButton.LeftButton
+            and (pos - self._press_pos).manhattanLength() >= QApplication.startDragDistance()
+        ):
+            self._press_pos = None
+            self.drag_started.emit()
+            return
+        return super().mouseMoveEvent(event)
+
+    @override
+    def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._press_pos is not None and event.button() == Qt.MouseButton.LeftButton:
+            self._press_pos = None
+            self.toggle_play()
+        return super().mouseReleaseEvent(event)
 
     @override
     def eventFilter(self, arg__1: QObject, arg__2: QEvent) -> bool:
@@ -381,6 +415,7 @@ class MediaPlayer(QGraphicsView):
 
     def muted_changed(self, muted: bool) -> None:
         self.load_mute_unmute_icon(muted)
+        self.driver.app_state.media_muted = muted
 
     def has_video_changed(self, video_available: bool) -> None:
         if not self.video_preview:
@@ -397,7 +432,7 @@ class MediaPlayer(QGraphicsView):
         self.filepath = None
         self.player.setSource(QUrl())
 
-    def play(self, filepath: Path) -> None:
+    def play(self, filepath: Path, is_audio: bool) -> None:
         """Set the source of the QMediaPlayer and play."""
         self.filepath = filepath
         if not self.is_paused:
@@ -406,7 +441,7 @@ class MediaPlayer(QGraphicsView):
         else:
             self.player.setSource(QUrl.fromLocalFile(self.filepath))
 
-        if self.autoplay.isChecked():
+        if self.autoplay.isChecked() and not (is_audio and self.player.audioOutput().isMuted()):
             self.player.play()
 
     def load_toggle_play_icon(self, playing: bool) -> None:
@@ -415,23 +450,22 @@ class MediaPlayer(QGraphicsView):
     def load_mute_unmute_icon(self, muted: bool) -> None:
         self.mute_unmute.setIcon(self.mute_icon if muted else self.volume_icon)
 
+    def slider_pressed(self) -> None:
+        self.was_playing_before_scrub = self.player.isPlaying()
+        self.player.pause()
+
     def slider_value_changed(self, value: int) -> None:
         if self.timeline_slider.isSliderDown():
             self.player.setPosition(value)
-            self.player.setPlaybackRate(0.0001)
 
         current = self.format_time(value)
         duration = self.format_time(self.player.duration())
         self.position_label.setText(f"{current} / {duration}")
 
     def slider_released(self) -> None:
-        was_playing = self.player.isPlaying()
         self.player.setPosition(self.timeline_slider.value())
-        self.player.setPlaybackRate(1)  # Restore from slider_value_changed()
-
-        # Setting position causes the player to start playing again
-        if not was_playing:
-            self.player.pause()
+        if self.was_playing_before_scrub:
+            self.player.play()
 
     def player_position_changed(self, position: int) -> None:
         if not self.timeline_slider.isSliderDown():
@@ -474,14 +508,21 @@ class MediaPlayer(QGraphicsView):
                 self.centerOn(self.video_preview)
 
         self.tint.setRect(0, 0, self.size().width(), self.size().height())
-        self.apply_rounded_corners()
 
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:
         self._update_controls(event.size())
 
     def volume_slider_changed(self, position: int) -> None:
-        self.player.audioOutput().setVolume(position / 100)
+        volume = position / 100
+        self.player.audioOutput().setVolume(
+            QtAudio.convertVolume(
+                volume,
+                QtAudio.VolumeScale.LogarithmicVolumeScale,
+                QtAudio.VolumeScale.LinearVolumeScale,
+            )
+        )
+        self.driver.app_state.media_volume = volume
 
 
 class VideoPreview(QGraphicsVideoItem):

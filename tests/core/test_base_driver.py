@@ -4,25 +4,17 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
+import pytest
 
+from tagstudio.core.base_driver import BaseDriver
 from tagstudio.core.constants import TS_FOLDER_NAME
-from tagstudio.core.driver import DriverMixin
 from tagstudio.core.library.alchemy.library import OpenLibraryResult
 from tagstudio.i18n.translations import Translations
-from tagstudio.qt.app_settings import AppSettings
-
-
-# TODO: Remove Qt-specific things from this base driver text
-class TestBaseDriver(DriverMixin):
-    def __init__(self, settings: AppSettings, cache: QSettings):
-        self.settings = settings
-        self.cached_values = cache
 
 
 def test_verify_library_path_missing():
     # Given
-    driver = TestBaseDriver(AppSettings(), QSettings())
+    driver = BaseDriver()
 
     # When
     result = driver.verify_library_path("/0/4/5/1/")
@@ -30,17 +22,17 @@ def test_verify_library_path_missing():
     # Then
     assert result == OpenLibraryResult(
         success=False,
-        library_path=Path("/0/4/5/1/"),
+        library_path=Path("/0/4/5/1/").absolute(),
         error_title=Translations["menu.file.missing_library.title"],
         error_description=Translations.format(
-            "menu.file.missing_library.message", library=Path("/0/4/5/1/")
+            "menu.file.missing_library.message", library=Path("/0/4/5/1/").absolute()
         ),
     )
 
 
 def test_verify_library_path_not_a_library(tmp_path: Path):
     # Given
-    driver = TestBaseDriver(AppSettings(), QSettings())
+    driver = BaseDriver()
 
     # When
     result = driver.verify_library_path(str(tmp_path), allow_creation=False)
@@ -59,7 +51,7 @@ def test_verify_library_path_not_a_library(tmp_path: Path):
 
 def test_verify_library_path_allow_creation(tmp_path: Path):
     # Given
-    driver = TestBaseDriver(AppSettings(), QSettings())
+    driver = BaseDriver()
 
     # When
     result = driver.verify_library_path(str(tmp_path), allow_creation=True)
@@ -70,10 +62,25 @@ def test_verify_library_path_allow_creation(tmp_path: Path):
 
 def test_verify_library_path_existing_library(library_dir: Path):
     # Given
-    driver = TestBaseDriver(AppSettings(), QSettings())
+    driver = BaseDriver()
 
     # When
     result = driver.verify_library_path(library_dir, allow_creation=False)
 
     # Then
     assert result == OpenLibraryResult(success=True, library_path=library_dir)
+
+
+def test_verify_library_path_makes_relative_path_absolute(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Ensure that a relative path isn't saved into the state file."""
+    # Given
+    driver = BaseDriver()
+    monkeypatch.chdir(tmp_path)
+
+    # When
+    result = driver.verify_library_path(".", allow_creation=True)
+
+    # Then
+    assert result == OpenLibraryResult(success=True, library_path=Path.cwd())

@@ -11,7 +11,7 @@ from tagstudio.core.library.alchemy.fields import (
 )
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.views.edit_field_template_modal_view import EditFieldTemplateModalView
-from tagstudio.qt.views.styles.stylesheets import line_edit_style
+from tagstudio.qt.views.styles.tagstudio_style import set_invalid
 
 logger = structlog.get_logger(__name__)
 
@@ -19,8 +19,8 @@ logger = structlog.get_logger(__name__)
 # TODO: Use newer MVC style guidelines
 class EditFieldTemplateModal(EditFieldTemplateModalView):
     field_type_map: dict[str, str] = {
-        "TextFieldTemplate": Translations["field_type.text"],
-        "DatetimeFieldTemplate": Translations["field_type.datetime"],
+        "TextFieldTemplate": "field_type.text",
+        "DatetimeFieldTemplate": "field_type.datetime",
     }
     DEFAULT_TYPE_INDEX = 0
 
@@ -32,7 +32,7 @@ class EditFieldTemplateModal(EditFieldTemplateModalView):
         self.old_field_type: str = ""
 
         for k, v in EditFieldTemplateModal.field_type_map.items():
-            self._type_combobox.addItem(v, k)
+            self._type_combobox.addItem(Translations[v], k)
 
         self.__connect_callbacks()
         self.set_field_template(field_template)
@@ -72,7 +72,7 @@ class EditFieldTemplateModal(EditFieldTemplateModalView):
     def __on_name_changed(self):
         is_empty = not self.name_field.text().strip()
 
-        self.name_field.setStyleSheet(line_edit_style() if is_empty else "")
+        set_invalid(self.name_field, is_empty)
 
         if self.save_button is not None:
             self.save_button.setDisabled(is_empty)

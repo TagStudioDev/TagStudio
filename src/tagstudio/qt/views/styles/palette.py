@@ -4,22 +4,43 @@
 
 import platform
 import traceback
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from typing import Any
+from warnings import deprecated
 
 import structlog
-from PySide6.QtGui import QColor, QPalette
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QColorSpace, QGuiApplication, QPalette
 
 from tagstudio.core.library.alchemy.enums import TagColorEnum
 from tagstudio.core.utils.singleton import Singleton
 
 logger = structlog.get_logger(__name__)
 
+_MACOS_ACCENT_BRIGHTENING = QColorSpace(QColorSpace.Primaries.SRgb, 1.8).transformationToColorSpace(
+    QColorSpace(QColorSpace.NamedColorSpace.SRgb)
+)
+
 # TODO: Completely rework the color palette system, including this file.
 
 # A translucent purple for de-emphasized text and lines, like the copyright and version dates
 MUTED_PURPLE = "#809782ff"
 MUTED_PURPLE_OPAQUE = "#9782ff"
+MUTED_PURPLE_DEEP = "#6A5BB3"
+
+
+@deprecated("Will be replaced with a better color palette system.")
+class ThemePalette(StrEnum):
+    COLOR_BG_DARK = "#65000000"
+    COLOR_BG_LIGHT = "#22000000"
+    COLOR_DARK_LABEL = "#DD000000"
+    COLOR_BG = "#65000000"
+
+    COLOR_HOVER = "#65444444"
+    COLOR_PRESSED = "#65777777"
+    COLOR_DISABLED_BG = "#30000000"
+    COLOR_FORBIDDEN = "#65F39CAA"
+    COLOR_FORBIDDEN_BG = "#65440D12"
 
 
 class Palette(metaclass=Singleton):
@@ -31,19 +52,55 @@ class Palette(metaclass=Singleton):
 
     @staticmethod
     def accent() -> QColor:
-        # NOTE: As of PySide 6.8.0.1, the QPalette.ColorRole.Accent role no longer works on Windows.
+        # NOTE: As of PySide 6.8.0.1, the QPalette.ColorRole.Accent role no longer works on Windows,
+        # and as of PySide 6.11.2 (and earlier to a point) it doesn't work on KDE either.
         # The QPalette.ColorRole.Highlight does for some reason, but is faded on macOS.
 
         if not Palette._palette:
             logger.error("[Style] No QPalette set!")
             return QColor.fromString(get_ui_color(ColorType.PRIMARY, UiColor.BLUE))
         role = (
-            QPalette.ColorRole.Highlight
-            if platform.system() == "Windows"
-            else QPalette.ColorRole.Accent
+            QPalette.ColorRole.Accent
+            if platform.system() == "Darwin"
+            else QPalette.ColorRole.Highlight
         )
 
-        return QPalette.color(Palette._palette, role)
+        color = QPalette.color(Palette._palette, role)
+        # NOTE: The accent color comes out darker than it shows in other macOS apps
+        # TODO: See if other platforms have incorrect accent color handling
+        if platform.system() == "Darwin":
+            return _MACOS_ACCENT_BRIGHTENING.map(color).toRgb()
+        return color
+
+    @staticmethod
+    def icon() -> QColor:
+        """The translucent gray of default file icons and resize handles."""
+        is_dark = QGuiApplication.styleHints().colorScheme() is Qt.ColorScheme.Dark
+        return QColor(ICON_COLORS[UiColor.THEME_DARK if is_dark else UiColor.THEME_LIGHT])
+
+    @staticmethod
+    def contrast() -> QColor:
+        """Solid white in dark mode and solid black in light mode."""
+        is_dark = QGuiApplication.styleHints().colorScheme() is Qt.ColorScheme.Dark
+        return QColor(Qt.GlobalColor.white if is_dark else Qt.GlobalColor.black)
+
+    @staticmethod
+    def logo_accent() -> QColor:
+        """An accent color in the same color scheme as the TagStudio logo.
+
+        Not to be confused with the user's system accent color.
+        """
+        is_dark = QGuiApplication.styleHints().colorScheme() is Qt.ColorScheme.Dark
+        return QColor(MUTED_PURPLE_OPAQUE if is_dark else MUTED_PURPLE_DEEP)
+
+    @staticmethod
+    def accent_alt() -> QColor:
+        """An alternate accent color variant that's lighter in dark mode."""
+        return QColor(
+            Palette.accent().lighter(110)
+            if QGuiApplication.styleHints().colorScheme() is Qt.ColorScheme.Dark
+            else Palette.accent()
+        )
 
 
 class ColorType(IntEnum):
@@ -132,6 +189,43 @@ UI_COLORS: dict[UiColor, dict[ColorType, Any]] = {
         ColorType.DARK_ACCENT: "#888888",
     },
 }
+
+ICON_COLORS = {
+    UiColor.THEME_DARK: QColor(255, 255, 255, 56),
+    UiColor.THEME_LIGHT: QColor(0, 0, 0, 112),
+}
+
+
+def blend(a: QColor, b: QColor, amount: float) -> QColor:
+    """The color `amount` of the way from a to b."""
+    return QColor(
+        round(a.red() + (b.red() - a.red()) * amount),
+        round(a.green() + (b.green() - a.green()) * amount),
+        round(a.blue() + (b.blue() - a.blue()) * amount),
+        round(a.alpha() + (b.alpha() - a.alpha()) * amount),
+    )
+
+
+def burn(base: int, top: int) -> int:
+    """One channel of a color burn blend."""
+    return 0 if top == 0 else max(0, 255 - (255 - base) * 255 // top)
+
+
+def screen(base: int, top: int) -> int:
+    """One channel of a screen blend."""
+    return 255 - (255 - base) * (255 - top) // 255
+
+
+def shade(color: QColor, darkness: float, burn_amount: float) -> QColor:
+    """The color taken toward black, then tinted by color burning the color over it."""
+    darkened = blend(color, QColor(Qt.GlobalColor.black), darkness)
+    burned = QColor(
+        burn(darkened.red(), color.red()),
+        burn(darkened.green(), color.green()),
+        burn(darkened.blue(), color.blue()),
+        darkened.alpha(),
+    )
+    return blend(darkened, burned, burn_amount)
 
 
 def get_tag_color(color_type: ColorType, color_id: TagColorEnum) -> str:

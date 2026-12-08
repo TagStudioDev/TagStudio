@@ -38,8 +38,6 @@ nav:
           - developing.md
           - contributing.md
           - style.md
-      - Help:
-          - help/ffmpeg.md
   - Using TagStudio:
       - usage.md
       - libraries.md
