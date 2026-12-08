@@ -9,6 +9,226 @@ toc_depth: 2
 
 # :material-script-text: Changelog
 
+## 9.7.0 <small>TBD</small>
+
+### Added
+
+#### Tagging Tools
+
+The Tagging Tools are a new section of the Inspector panel that can be toggled with the button at the top. This section includes:
+
+- A dedicated tag search panel that remains open with your search while you browse and tag your library
+- A "Pinned Tags" section, where you can keep a custom set of tags pinned for easy access
+- A "Recent Tags" section full of your recently used tags to quickly apply to additional file entries
+
+##### Commits
+
+- feat(ui): add tagging tools to inspector panel, remove tag search limit by @CyanVoxel in 57c3c8160f4bbf0627e3bd2e2b17faed5a59de04
+- feat(ui): implement recent tags panel section by @CyanVoxel in 54025b28b3bf29a2060ce919c332d422836b6dfe
+    - feat(ui): store recent tags in library state by @CyanVoxel in 45ad744dedc019c18b3d25040517faea77d49dbe
+- feat(ui): add library state, implement pinned tags by @CyanVoxel in 7bf62acd1b48bf9a3035218aeb5a1b4204292e3c
+- feat(ui): add action to clear recent and pinned tags by @CyanVoxel in a87bffe37fb791cf287d6e2699876d8631f8db68
+- feat(ui): add setting for recent tags limit by @CyanVoxel in 6c3ed9bda563eb7f08eb7944a3676fe780243753
+
+#### Item Grid Navigation and Selection
+
+The main item grid now features arrow key navigation, box selection, and more consistent Shift/Ctrl-clicking behavior.
+
+- feat(ui): add arrow key navigation and selection by @CyanVoxel in #1542
+- feat(ui): add box selection to the grid view by @CyanVoxel in #1544
+
+#### Search
+
+- feat(search): add field search by @CyanVoxel in f49c3e537eb785e184717812e58a1bc93d94ee10
+    - Search the contents of text and datetime fields with `field:` (See the [documentation](https://docs.tagstud.io/search/#fields) for full details)
+
+#### Previews and Thumbnails
+
+- feat(ui): implement STL preview renderer by @ludvig-sandh in #1429
+- feat(ui): asynchronously show media duration labels on thumbnails by @CyanVoxel in #1538
+- feat(ui): add settings to toggle file extension and duration labels by @CyanVoxel in 0316c524d7bbc0d379bfd23ca2c501cfb9c2edf6
+- feat(ui): add setting to disable media player by @CyanVoxel in 86f58819ca0cb7dfdd4c1e5d5a7a8d6bab023b5d
+
+The item grid thumbnails and the Inspector preview now have the same set of behaviors, including new features. This includes:
+
+- Double-click to open files in their default application (including from the media player)
+- Click and drag to share the file outside TagStudio (now applies to thumbnails)
+- Consistent right-click actions to open files, open file locations, etc.
+- Single-click filename in the Inspector to jump to its selection in the item grid
+    - New option to return this to the previous behavior of opening the file outside TagStudio
+- Single-click a file entry's folder in the Inspector to start a new `path:` search for that folder
+    - New option to return this to the previous behavior of opening the folder outside TagStudio
+
+##### Commits
+
+- feat(ui): use double-click to open files from thumbnails and inspector preview by @CyanVoxel in 2ba6bb0ae70bf20b65f1c4b5e8db6b17e90eb262
+- feat(ui): drag file from inspector preview, double click to open file from media player by @CyanVoxel in 66395ec18628e75397d90d8bdd0badf3c1266ece
+- feat/refactor(ui): click filename in inspector to jump to selection by default by @CyanVoxel in 8bd08b658f59197f6ceca05b9dd7a552a285d29c
+- feat/refactor(ui): add ability to click to search for paths, fix unrelated actions in menu by @CyanVoxel in efc62a4c6bba50b837b1e27b7707d9f38f942874
+- feat(ui): enable integration with Hookmark by @CyanVoxel in 9f4db9e738916ee3fba5e37a7651af27c4de2cd0
+
+#### Right-Click Actions for Tags and Fields
+
+- feat(ui): add right-click option to delete tags from library by @CyanVoxel in 1c9ec95a87d9f87e414e740b88eea70acbb8c4fd
+- feat(ui): add right-click action to remove a tag from an entry by @CyanVoxel in d648b5b4ddc7fd1a9f436015d4e2e2c93e1c61a1
+- feat(ui): add right-click action to exclude a tag from the current category by @CyanVoxel in 3b840cc9057cd7b3fc0e445a8bb5fab4f5a1c241
+- feat(ui): expand copy and paste actions for tags and fields by @CyanVoxel in 7c8e6e99052334df424aadffb3a4b310890f09f3
+    - Add "Copy Tag" action to tags
+    - Add "Copy" button to Inspector tag and field tiles
+    - Add "Copy N Tags" action to pinned tags, recent tags, and Inspector tag tiles
+    - Add "Copy Field" action to field tiles
+    - Add "Copy/Paste N Tags/Fields" actions to the Inspector background
+    - Change copy and paste shortcuts for tags and fields to include the <kbd>Shift</kbd> modifier
+    - Fix copied tags and fields not clearing when closing a library
+- fix(ui): improve preview and thumbnail right-click actions by @CyanVoxel in 9e087516fa0c5d3b4112f7d76bf5e5adfddfa57c
+    - Fix actions that weren't using "Title Case"
+    - Use specific plurality for file deletion actions
+
+#### Per-Library Settings and Saved Layout
+
+- refactor!: build new settings and state systems using platformdirs by @CyanVoxel in fd13e4d75116bd830c9aa0b775fbbc779b7be02f
+- feat!: add per-library settings by @CyanVoxel in 67c1f4fd7066c96fa293011ee01310a198054f02
+- feat: save sorting mode, direction, and 'show hidden entries' settings per-library by @CyanVoxel in 429a4501fb26681419e46bd07db4aae31c8d64e1
+- feat(ui): remember the main window's size and position by @CyanVoxel in 641c357941e854f1a749afcc31fc1ddb8f19a293
+- feat(ui): remember the toggle state of inspector buttons by @CyanVoxel in 5f1baee3abcd6fbcfd221c70eb0eb711cb853b37
+- feat(ui): remember the inspector and tagging tools widths by @CyanVoxel in 41e604f9d61fb57bd2ca25c47e3d3582264fb5bd
+- feat(ui): remember the preview height and file info collapse state by @CyanVoxel in cc02d27fdef6ea9b52bc9c98eec574cd316e74fd
+- feat(ui): remember the tagging tools section heights and collapse state by @CyanVoxel in d3bc0370c85f9b2b059924b3594001962e46a6d3
+- feat(ui): remember the media player's volume and mute state by @CyanVoxel in b04265a3b41d5371a88882b719c9327f5fa1c14b
+
+### Changed
+
+#### Library Syncing
+
+The library "Refresh" ability has been reworked and expanded into a new "Sync" system that syncs your library with your files on disk in the background when opening a library or when manually triggering a sync. This also brings the introduction of automatic file entry relinking, where file entries that have become "unlinked" on disk will relink themselves where possible. See the updated [documentation](https://docs.tagstud.io/libraries/#library-syncing) for a thorough explanation on the current cases covered by the automatic relink system.
+
+- refactor!: rebuild the "refresh" system into expanded "sync" system by @CyanVoxel in #1501
+- fix/refactor: align wcmatch and ripgrep behavior by @CyanVoxel in #1532
+- fix: sort new files by date modified before adding to library by @CyanVoxel in 9e305c9db4cd7190c042156af9a8d2193aa65d63
+
+#### UI Overhaul
+
+The application has received a significant UI overhaul, shedding much of the early Alpha quirks and temporary styling in favor of a more finalized and consistent look. Several changes have been made with future changes in mind, such as the left-hand "Mode" rail anticipating the future "tag manager" rework, and the redesigned file entry badges anticipating the addition of custom tag icons and custom badges.
+
+- refactor(ui): extend inspector and thumb grid, floating pagination bar, MVC splits by @CyanVoxel in #1531
+- feat(ui): improved inspector resizing with ~~grid snapping~~ and corner resize handle by @CyanVoxel in #1549
+    - ui: dynamically space item thumb columns, nullifying #1549 snapping by @CyanVoxel in f02e049034fc4133a5444ae82a04b6ac9499f00e
+    - ui: fully remove #1549 snapping, splitter tweaks by @CyanVoxel in 264fe179b5ba9225ea6623761f8ab0570f1dc9f1
+- ui: rework browsing controls bar by @CyanVoxel in 9ce6f583db22d3181650314083f90c148e211605
+- ui: add combined history navigation button by @CyanVoxel in e01ead53e3b2c1ac65cfd2b5950f4433508087ba
+- feat(ui): add library mode rail by @CyanVoxel in d6f7d11e8a9559d58cd1cdb872c082f0cca2a332
+- ui: add custom TagStudio style by @CyanVoxel in 5ec0267aae4e09b41b615a3bd34c5556c771c16a
+    - ui: use TagStudio style for tags/capsules by @CyanVoxel in 45e457b37c343f326a2e883672d46044edea7df1
+- refactor(ui): reworked badge system that uses tags' own icons, names, and colors by @CyanVoxel in ae42980f0e66df86c877061666d88e427ae906ec
+- ui: MVC split and redesign file attributes section by @CyanVoxel in 4d074819c25fbd5095662448811920fcfc1ffc75
+- refactor(ui): use alpha backgrounds for thumbs, tweak book and STL styles by @CyanVoxel in 3326547105b5c5cb756e5f11a00d7b7e4dde6200
+- ui: style dashed capsule, replace 'Create & Add' button with 'Create' by @CyanVoxel in bcc5cb81b91b52e340a2cde6542a8e00d8aeec6d
+- ui: update styling of landing page, about screen, and changelog by @CyanVoxel in 6860e022aec4f817ac283c6b60cded30a5b5ad55
+- ui: use the landing page for library opening + migration messages by @CyanVoxel in 52d0cfc38d96ff481e9e07bac41e15b522f27e25
+- refactor(ui): organize settings and tweak style by @CyanVoxel in 82823df4b0cb8888a1d257e15572bf5c8a17624d
+- ui: remove splash screen by @CyanVoxel in 522fbd7f8b0aff72bbe1b7ee94a830292b90e9c4
+- feat(ui): live theme switching, improved macOS theme support by @CyanVoxel in 1fe945f4b5f194d6d30b9e4f0333ce1d6b56e395
+- feat(ui): add tag preview and badge-like buttons to tag editor by @CyanVoxel in 5f7288d4ad0e1a0294327fbba3dc35f8fb81e3f7
+- feat/refactor(ui): create new `ElidedLabel` class, use with file labels by @CyanVoxel in de708ff46138102bb2cc846991c8f800b1f97585
+- feat(ui): use elided text for tags/capsules by @CyanVoxel in 51e5900d8f63da7e928dc2069298563241ed3ab9
+- refactor(ui)!: rework 'filepath visibility' setting to only refer to inspector paths by @CyanVoxel in b67ba1dfb9e31a4f6ddddae5d52f10d152b69a6e
+- refactor(ui): refer to color namespaces as 'palettes', hide slug info by @CyanVoxel in abf91da6754dcb8b61257efe2a2487ff79650dbf
+    - Color namespaces are now referred to as 'palettes' in the UI for simplification
+    - Slug info is now hidden from the user, since no current features require the user to know about them
+- refactor(ui/docs): clean up tag editor, refer to tag 'shorthands' as 'shortened names' by @CyanVoxel in e3b902c30af505139563804763fd57083d0f6ac9
+    - Visual glitches with the tag aliases table have been fixed
+    - The term 'shorthand' has been replaced with 'shortened name' across the UI and docs
+- ui: use accent color for media player sliders by @CyanVoxel in b93981055ce71caf98913e9f23d41c93d86ad40b
+
+#### Performance
+
+Application and library performance has been significantly improved.
+
+_If you're someone who is still experiencing performance issues after this update, please open a bug report with the details of your system and library. Do not assume that we are already aware of any performance issues you are encountering._
+
+- feat: use WAL mode for the library database by @CyanVoxel in #1525
+    - fix: fall back to rollback journal mode if WAL can't be used by @CyanVoxel in d710d7671000e50debe90a2eeb2e9618589ba73b
+- perf: add indexes to entries table, increase page size to 32KB, open and migrate libraries off the UI thread by @CyanVoxel in 088f15733131962e5b123f88b1660ec72efb684e
+- perf(search): move library searches off the UI thread by @CyanVoxel in fd2f475dfd565c2a36f45a7d93309265064af41a
+- perf(search): move tag and field template searches off the UI thread by @CyanVoxel in 20bf734d7bd4949ff79bcdbaab225320ff3f2196
+- perf: move entry tag updates off the UI thread by @CyanVoxel in 7f646e3e595c9d309288f72d008b141e26af3cdb
+- perf!: add in-memory tag cache by @CyanVoxel in d204547c963f59d7c5ac277f2893ff0b17695a5a
+- perf: asynchronously load inspector previews by @CyanVoxel in #1537
+- perf(ui): load previewed entry data off the UI thread; show tag changes before they're saved by @CyanVoxel in 6e3b0fcbbcfb739ff0e10a67c451687e02d3b872
+- refactor/fix/perf(ui): MVC split `ItemThumb` + `ThumbGrid`, fixes and performance by @CyanVoxel in #1539
+- refactor/perf(ui): replace PIL operations with Qt by @CyanVoxel in #1540
+- ui: improve thumbnail grid browsing by @CyanVoxel in #1541
+- feat(ui): cache large thumb variants, add bigger waveform variant by @CyanVoxel in 0b8e983aa325803c01b7c28e0c4360e5c02a7b79
+- perf(ui): cache decorated item_thumb pixmaps by @CyanVoxel in 4d90eb27cf17222f7e00b78b155ceb6b8799ce68
+- perf(ui): use QAbstractListModels and setStringList() for modal lists by @CyanVoxel in 217c2b3d384295542605aa5abd06a376ab18cf7e
+- perf(ui): don't refill tag search rows on resizes by @CyanVoxel in 0bd8ed19c3d67daa35fc542682912dd50ac41f7d
+
+#### FFmpeg No Longer Required
+
+- feat(ui): replace external FFmpeg and FFprobe uses with PyAV by @CyanVoxel in 65c2359af364a3629e755f9e0c112ad3711a91c1
+
+#### Internal Changes
+
+- refactor: unify archive APIs by @Sola-ris in #1506
+- refactor(ui): MVC split `MainWindow` and related classes by @CyanVoxel in #1548
+- refactor(ui): use modal class for `TagColorManager` by @CyanVoxel in 09441e962fda20e60a39f98fdd204a293f814918
+- refactor(ui): MVC split AboutModal, use Modal system for it by @CyanVoxel in 9c1098dd47544bf8510606f2bbc93d1aea4999ba
+- refactor: split `BrowsingHistory` and `clamp()` out of qt_driver.py by @CyanVoxel in 9ab1c58772b4c9d10a76a0fa734140de7d05f3ad
+- refactor(ui): split navigation logic out of qt_driver.py by @CyanVoxel in ee9e5a2a2493a25abeab947f2dd24bd632469843
+- refactor: split `Theme` enum into backend/frontend `Theme`/`ThemeOption` by @CyanVoxel in b38e5b6bd9e886eeb9ab69699f570056205056c3
+- refactor: move `Theme` and `image_effects.py` into `previews/` by @CyanVoxel in 694d9af2effe4a9740b2289d8944c70702c27e6b
+- refactor: replace `DriverMixin` with `BaseDriver` class by @CyanVoxel in 392836f9daac2fbc2c49b19a0753bba713d90ee5
+- refactor: MVC split settings modal by @CyanVoxel in dcda1a3e4190dd2f147dc6cf17207b6174e5f72c
+    - refactor: rename mixed/settings_panel.py to controllers/settings_modal.py by @CyanVoxel in 37f975723f4b09a3a455ba3c80e7b5ab9c1c33e2
+- fix(nix): fix package build errors by @TechnoStrife in #1528
+- fix(nix): fix build with structuredAttrs enabled by @Ambossmann in #1550
+
+#### Translations
+
+- **French** updated by @kitsumed, Mældrøm
+- **German** updated by SalamiStatue
+- **Japanese** updated by wany-oh
+- **Norwegian Bokmål** updated by Mældrøm
+- **Russian** updated by @zenelone
+- **Turkish** updated by Hakan YILMAZ
+
+### Fixed
+
+- fix: removed orphaned library data, run entry and tag deletes on library thread by @CyanVoxel in fe2f425af5b40b774b087c3c3565b52bc97cdaaf
+- fix: actually enable and enforce foreign key constraints by @CyanVoxel in 8d3dee2240dc8ac561a281db0e5dad31c5ee0bf6
+- fix: proper compound ext support + compression ext handling by @CyanVoxel in #1536
+- fix: add unused and/or missing translations, use correct button ordering per platform by @CyanVoxel and @Math-Bee in #1535
+- fix: decode UTF-8 text previews as UTF-8 by @kratos0718 in #1566
+- fix(search): apply a constraint prefix only to its own term by @jayhemnani9910 in #1568
+- fix(search): fix case-sensitive path searches with spaces or dots on Windows by @CyanVoxel in d288cb7ce6a63d541b3e6a8b700feb9ae43f28bb
+- fix(search): strip whitespace and use NFC normalization in tag searches by @CyanVoxel in 7b80a34a784956c9b03b06b04c11b9f2a8842ccc
+- fix(ui): sort tags and categories by casefolded name in the Inspector by @CyanVoxel in ea652b01bc88d5edeff7ddb1fb2f346d3a971939
+- refactor/fix(ui): get categories and parents from tag cache for tag editor, sort by casefolded name by @CyanVoxel in 40732113cf669dfc59b7b0393482f69670b4793d
+- fix(ui): fix numpad enter key not working with suggest boxes by @CyanVoxel in 45e1cbdfd91220ee50db974538a3002a8efb1e68
+- fix(ui): set menu roles for settings and about actions by @CyanVoxel in 6fd37514e5afa8833e6203e05b65049a5d1027b1
+- fix(ui): cache thumbnails using relative POSIX paths, not absolute system paths by @CyanVoxel in 7348e48d6339fd7f89e135767ff98f180557ca53
+- fix(ui): cap video decoder threads to 1 per CPU core by @CyanVoxel in 561f369fceec3a35be957600d7a570a1e9860a19
+- fix(ui): fix some .mov files not updating full player frame by @CyanVoxel in 5ae4b3452c882a61b1023bd0faa4831726733b61
+- fix(ui): fix media scrubbing stalling playback by @CyanVoxel in a28083f0fec082a4fd73342a09df70b0801257a2
+- fix(ui): stop update check from stalling the program, really for real this time by @CyanVoxel in 8733f39bcea8ac92bb90b24063d60d1516068715
+- fix(ui): account for darkened macOS accent colors by @CyanVoxel in 506cc21627751a10904052ad7ef9faadb8d05ec2
+- fix(ui): use correct accent color role on linux by @CyanVoxel in 53e903b737c8c0a435f17841d6687f2717f69e31
+- fix: use null separators with ripgrep by @CyanVoxel in 1519d95c5d115e590a119390de0255f7736fe009
+- fix: account for removed files during a library scan by @CyanVoxel in a0687f8768ffee77552eee3c06e0ddf3cbbc29e1
+- fix: check for missing backups folder in library info window by @CyanVoxel in d818b8e889b0708245e99ec2f9a24778bc12de90
+- refactor/fix: file opener now always uses same settings by @CyanVoxel in ae8b8df3e493e15711c5acb7ce64313df11ef355
+    - Refactor FileOpener to reference the driver settings instead of relying on callers passing the setting
+    - Escape paths using URIs on Linux
+- fix(ui): render multiline text fields on multiple lines by @CyanVoxel in 4b5afef8025cc7cdb1f0f338e3f06b284b046346
+- fix(ui): stop removing/editing tags from resetting inspector scroll position by @CyanVoxel in 79f67009c798edd3b632e6639323fdd033174545
+- fix(ui): fix PDF renderer closing files too early by @CyanVoxel in 3bcf3c1f9fae0c343c3584b6e2b62de6fe71e0ec
+- fix(ui): refresh parents and categories in tag editor on tag edits by @CyanVoxel in 9d0372b1db1f2e063d1035de2a8df0991e16183d
+- fix: ensure UTF-8 encoding for .ts_ignore file by @CyanVoxel in c0034d1510107194a8d3248008ef0712ceb42032
+- fix(ui): use logarithmic scaling for volume slider by @CyanVoxel in 12d193867e1f4d3eff6bc7cd05849c966d7ac03f
+- fix(ui): don't autoplay audio if player is muted by @CyanVoxel in 8bdc4e8ce3ce1c05188d1e87e8b375a626cb4a50
+
+---
+
 ## 9.6.4 <small>October 2nd, 2026</small>
 
 This update includes a way to selectively hide tags from appearing under any inherited categories, new ⓘ info buttons in the tag editor with explanations and examples of complex features, more QoL settings for the tag and field bars, a new changelog window (hello!), and several internal changes and bugfixes.
