@@ -4,13 +4,12 @@
 
 from collections.abc import Callable
 from functools import partial
-from typing import cast, override
+from typing import override
 
 import structlog
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QHideEvent, QKeyEvent, QShowEvent
 from PySide6.QtWidgets import (
-    QApplication,
     QButtonGroup,
     QCheckBox,
     QHBoxLayout,
@@ -54,14 +53,14 @@ class CustomTableItem(QLineEdit):
     def __init__(
         self,
         text: str,
-        on_return: Callable[..., None],
-        on_backspace: Callable[..., None],
+        on_return: Callable[[], None],
+        on_backspace: Callable[[CustomTableItem], None],
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
         self.setText(text)
-        self.on_return: Callable[..., None] = on_return
-        self.on_backspace: Callable[..., None] = on_backspace
+        self.on_return: Callable[[], None] = on_return
+        self.on_backspace: Callable[[CustomTableItem], None] = on_backspace
         self.alias: TagAlias
 
     @override
@@ -69,7 +68,7 @@ class CustomTableItem(QLineEdit):
         if arg__1.key() == Qt.Key.Key_Return or arg__1.key() == Qt.Key.Key_Enter:
             self.on_return()
         elif arg__1.key() == Qt.Key.Key_Backspace and self.text().strip() == "":
-            self.on_backspace()
+            self.on_backspace(self)
         else:
             super().keyPressEvent(arg__1)
 
@@ -88,7 +87,7 @@ class EditTagPanel(ModalContent):
         self.exclusion_ids: set[int] = set()
         self.aliases: list[TagAlias] = []
 
-        self.setMinimumWidth(600)
+        self.setMinimumSize(540, 540)
         self.setLayout(EditTagPanelView())
 
         self._disam_button_group = QButtonGroup(self)
@@ -150,34 +149,14 @@ class EditTagPanel(ModalContent):
             lambda: self._choose_color_callback(self._color_selection.selected_color)
         )
 
-    def _backspace(self):
-        focused_widget = QApplication.focusWidget()
+    def _backspace(self, item: CustomTableItem):
         aliases_table = self.layout().aliases_table
-        row = aliases_table.rowCount()
-
-        if isinstance(focused_widget, CustomTableItem) is False:
-            return
-        remove_row = 0
-        for i in range(0, row):
-            item = aliases_table.cellWidget(i, 1)
-            if isinstance(item, CustomTableItem) and item == cast(CustomTableItem, focused_widget):
-                cast(QPushButton, aliases_table.cellWidget(i, 0)).click()
-                remove_row = i
-                break
-
-        if aliases_table.rowCount() <= 0:
-            return
-
-        if remove_row == 0:
-            remove_row = 1
-
-        aliases_table.cellWidget(remove_row - 1, 1).setFocus()
-
-    def _enter(self):
-        """When the Enter/Return key has been pressed."""
-        focused_widget = QApplication.focusWidget()
-        if isinstance(focused_widget, CustomTableItem):
-            self._create_alias_callback()
+        row = next(
+            r for r in range(aliases_table.rowCount()) if aliases_table.cellWidget(r, 1) is item
+        )
+        self._remove_alias_callback(item.alias)
+        if aliases_table.rowCount() > 0:
+            aliases_table.cellWidget(max(row - 1, 0), 1).setFocus()
 
     def _add_parent_tag_callback(self, tag_id: int):
         self.parent_ids.add(tag_id)
@@ -195,16 +174,23 @@ class EditTagPanel(ModalContent):
         alias = TagAlias("", tag_id=self.tag.id)
         self.aliases.append(alias)
 
-        self._set_aliases()
         aliases_table = self.layout().aliases_table
-        aliases_table.cellWidget(aliases_table.rowCount() - 1, 1).setFocus()
+        row = aliases_table.rowCount()
+        last = aliases_table.cellWidget(row - 1, 0) if row else self.save_button
+        self._fit_aliases_table(row + 1)
+        self._add_alias_row(alias, last)
+        aliases_table.cellWidget(row, 1).setFocus()
 
     def _remove_alias_callback(self, alias: TagAlias):
-        for i, a in enumerate(self.aliases):
-            if a.name == alias.name and a.id == alias.id:
-                del self.aliases[i]
-                continue
-        self._set_aliases()
+        self.aliases.remove(alias)
+
+        aliases_table = self.layout().aliases_table
+        for row in range(aliases_table.rowCount()):
+            item = aliases_table.cellWidget(row, 1)
+            if isinstance(item, CustomTableItem) and item.alias is alias:
+                aliases_table.removeRow(row)
+                break
+        self._fit_aliases_table(aliases_table.rowCount())
 
     def _choose_color_callback(self, tag_color_group: TagColorGroup | None):
         if tag_color_group:
@@ -397,47 +383,53 @@ class EditTagPanel(ModalContent):
         self.layout().preview_capsule.set_text(self._lib.tag_display_name(preview_tag))
 
     def _set_aliases(self):
-        aliases_table = self.layout().aliases_table
-        while aliases_table.rowCount() > 0:
-            aliases_table.removeRow(0)
+        last: QWidget | None = None
+        # Sort the aliases while keeping empty ones at the bottom
+        sorted_aliases = sorted(self.aliases, key=lambda alias: (alias.name == "", alias.name))
 
-        last: QWidget | None = self.save_button
-        aliases = list(self.aliases)
-        alias_names = [a.name for a in aliases]
-        sorted_aliases = sorted(aliases, key=lambda x: alias_names[aliases.index(x)])
-
-        # Sort the TagAlias objects while keeping in-progress empty ones at the bottom
-        empty_aliases: list[TagAlias] = []
-        while sorted_aliases and sorted_aliases[0].name == "":
-            empty_aliases.append(sorted_aliases.pop(0))
-        for alias in empty_aliases:
-            sorted_aliases.append(alias)
-
+        self._fit_aliases_table(len(sorted_aliases))
         for alias in sorted_aliases:
-            remove_button = QPushButton("-")
-            remove_button.setProperty("radius", RADIUS)
-            remove_button.clicked.connect(partial(self._remove_alias_callback, alias))
+            last = self._add_alias_row(alias, last)
 
-            row = aliases_table.rowCount()
-            new_item = CustomTableItem(alias.name, self._enter, self._backspace)
-            new_item.alias = alias
-            new_item.editingFinished.connect(partial(self._on_alias_change, new_item))
+    def _add_alias_row(self, alias: TagAlias, last: QWidget | None) -> QWidget:
+        """Add a row for the alias after the last tab stop, and return the row's last tab stop."""
+        aliases_table = self.layout().aliases_table
+        remove_button = QPushButton("–")
+        remove_button.setStyleSheet("font-size: 18px; font-weight: 800; padding-bottom: 2px;")
+        remove_button.setProperty("radius", RADIUS)
+        remove_button.clicked.connect(partial(self._remove_alias_callback, alias))
 
-            aliases_table.insertRow(row)
-            aliases_table.setCellWidget(row, 1, new_item)
-            aliases_table.setCellWidget(row, 0, remove_button)
+        row = aliases_table.rowCount()
+        new_item = CustomTableItem(alias.name, self._create_alias_callback, self._backspace)
+        new_item.alias = alias
+        new_item.editingFinished.connect(partial(self._on_alias_change, new_item))
 
-            if last is not None:
-                self.setTabOrder(last, aliases_table.cellWidget(row, 1))
-            self.setTabOrder(aliases_table.cellWidget(row, 1), aliases_table.cellWidget(row, 0))
-            last = aliases_table.cellWidget(row, 0)
+        aliases_table.insertRow(row)
+        # Lay out rows now so they don't jiggle later
+        aliases_table.doItemsLayout()
+        aliases_table.setCellWidget(row, 1, new_item)
+        aliases_table.setCellWidget(row, 0, remove_button)
+
+        if last is not None:
+            self.setTabOrder(last, new_item)
+        self.setTabOrder(new_item, remove_button)
+        return remove_button
+
+    def _fit_aliases_table(self, row_count: int) -> None:
+        """Limit the aliases table's height to this many rows."""
+        aliases_table = self.layout().aliases_table
+        aliases_table.setMaximumHeight(
+            row_count * aliases_table.verticalHeader().defaultSectionSize()
+        )
+        # Resizes the table now so an overflow scrollbar doesn't flash for a second
+        widget = aliases_table.parentWidget()
+        while widget is not None:
+            if (layout := widget.layout()) is not None:
+                layout.activate()
+            widget = widget.parentWidget()
 
     def _on_alias_change(self, item: CustomTableItem):
-        for alias in self.aliases:
-            if item.alias == alias:
-                alias.name = item.text()
-                item.alias.name = item.text()
-                continue
+        item.alias.name = item.text()
 
     def set_tag(self, tag: Tag):
         logger.info("[EditTagPanel] Setting Tag", tag_id=tag.id)

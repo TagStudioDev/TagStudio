@@ -63,12 +63,12 @@ Tags represent an object or attribute - this could be a person, place, object, c
 Tags currently consist of the following attributes:
 
 - **Name**: The full name for your tag. **_This does NOT have to be unique!_**
-- **Shorthand Name**: The shortest alternate name for your tag, used for abbreviations.
+- **Shortened Name**: The shortest alternate name for your tag, used for abbreviations.
 - **Aliases**: Alternate names your tag goes by.
 - **Color**: The display color of your tag.
 - **Parent Tags**: Other tags in which this tag inherits from. In practice, this means that this tag can be substituted in searches for any listed parent tags.
     - Parent tags checked with the "disambiguation" checkbox next to them will be used to help disambiguate tag names that may not be unique.
-    - For example: If you had a tag for "Freddy Fazbear", you might add "Five Nights at Freddy's" as one of the parent tags. If the disambiguation box is checked next to "Five Nights at Freddy's" parent tag, then the tag "Freddy Fazbear" will display as "Freddy Fazbear (Five Nights at Freddy's)". Furthermore, if the "Five Nights at Freddy's" tag has a shorthand like "FNAF", then the "Freddy Fazbear" tag will display as "Freddy Fazbear (FNAF)".
+    - For example: If you had a tag for "Freddy Fazbear", you might add "Five Nights at Freddy's" as one of the parent tags. If the disambiguation box is checked next to "Five Nights at Freddy's" parent tag, then the tag "Freddy Fazbear" will display as "Freddy Fazbear (Five Nights at Freddy's)". Furthermore, if the "Five Nights at Freddy's" tag has a shortened name like "FNAF", then the "Freddy Fazbear" tag will display as "Freddy Fazbear (FNAF)".
 - **Is Category**: A property that when checked, treats this tag as a category in the Inspector panel.
 
 Fields, like tags, are additional pieces of custom metadata that you can add to your file entries. Fields currently have several hardcoded names (e.g. "Title", "Author", "Series") but custom field names are planned for an upcoming update.
@@ -100,7 +100,7 @@ Libraries under 10,000 files automatically scan for new or modified files when o
 
 ### Creating Tags
 
-Create a new tag by accessing the "New Tag" option from the Edit menu or by pressing <kbd>Ctrl</kbd>+<kbd>T</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>T</kbd>). In the tag creation panel, enter a tag name, optional shorthand name, optional tag aliases, optional parent tags, and an optional color.
+Create a new tag by accessing the "New Tag" option from the Edit menu or by pressing <kbd>Ctrl</kbd>+<kbd>T</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>T</kbd>). In the tag creation panel, enter a tag name, optional shortened name, optional tag aliases, optional parent tags, and an optional color.
 
 #### Tag Manager
 

@@ -18,29 +18,29 @@ TagStudio tags do not share the same naming limitations of many other tagging so
 - Tag names are **NOT** limited to specific characters
 - Tags can have **aliases**, a.k.a. alternate names to go by
 
-### Name
+### Full Name
 
-This is the base name of a tag. It does not have to be unique, and can use any characters you wish. If your tag can go by multiple names, for example if it's the name of a person or something that's commonly shortened or abbreviated, then it's recommended that you put the full tag name here.
+This is the normal name of a tag in full. It does **not** have to be unique and **isn't limited** to specific [characters](<https://en.wikipedia.org/wiki/Character_(computing)>).
 
-### Shorthand
+### Shortened Name
 
-This is a special type of alias that's used for shortening the tag name under special circumstances, mostly when screen space is limited. Tag shorthands can be searched for just like tag names and tag aliases.
+The shortened name for a tag is an optional "short form" name, for example, an abbreviation, acronym, or initialism. Shortened names can be searched for just like full tag names or aliases. Shortened names are effectively a special type of alias that is also used in specific circumstances to display a tag name where screen space is limited, for example, in parent tag [disambiguation](#disambiguation).
 
 ### Aliases
 
-Aliases are alternate names that the tag can go by. This may include individual first names for people, alternate spellings, shortened names, and more. If there's a common abbreviation or shortened name for your tag, it's recommended to use the [shorthand](#shorthand) field for this instead.
+Aliases are alternate names that the tag can be referred to as. This may include people's first names vs. full names, alternate spellings, nicknames, and more. If there's a common abbreviation or shortened name for your tag, it's recommended to use the [shortened name](#shortened-name) field for this instead.
 
-When searching for a tag, aliases (including the shorthand) can also be used to find the tag. This not only includes searching for tags themselves, but for tagged [file entries](entries.md) as well!
+When searching for a tag, aliases (including the shortened name) can also be used to find the tag. This not only includes searching for tags themselves but also for tagged [file entries](entries.md) as well.
 
 ### Disambiguation
 
 Just as in real life, sometimes there are different attributes that share the same name with one another. The process of adding specificity to something in order to not confuse it with something similar is known as [disambiguation](https://en.wikipedia.org/wiki/Word-sense_disambiguation). In TagStudio we give the option to automatically disambiguate tag names based on a specially marked [Parent Tag](#parent-tags). Parent tags are explained in further detail below, but for the purposes of tag names they can lend themselves to clarifying the name of a tag without the user needing to manually change the name or add complicated aliases.
 
-Given a tag named "Freddy", we may confuse it with other "Freddy" tags in our library. There are lots of Freddys in the world, after all. If we're talking about Freddy from "Five Nights at Freddy's", then we may already (and likely should) have a separate "Five Nights at Freddy's" tag added as a parent tag. When the disambiguation box next to a parent tag is selected (see image below) then our tag name will automatically display its name with that parent tag's name (or shorthand if available) in parentheses.
+Given a tag named "Freddy", we may confuse it with other "Freddy" tags in our library. There are lots of Freddys in the world, after all. If we're talking about Freddy from "Five Nights at Freddy's", then we may already (and likely should) have a separate "Five Nights at Freddy's" tag added as a parent tag. When the disambiguation box next to a parent tag is selected (see image below) then our tag name will automatically display its name with that parent tag's name (or shortened name if available) in parentheses.
 
 ![Tag Disambiguation Example](assets/tag_disambiguation_example.png)
 
-So if the "Five Nights at Freddy's" tag is added as a parent tag on the "Freddy" tag, and the disambiguation box next to it is checked, then our tag name will automatically be displayed as "Freddy (Five Nights at Freddy's)". Better yet, if the "Five Nights at Freddy's" tag has a shorthand such as "FNAF", then our "Freddy" tag will be displayed as "Freddy (FNAF)". This process preserves our base tag name ("Freddy") and provides an option to get a clean and consistent method to display disambiguating parent categories, rather than having to type this information in manually for each applicable tag.
+So if the "Five Nights at Freddy's" tag is added as a parent tag on the "Freddy" tag, and the disambiguation box next to it is checked, then our tag name will automatically be displayed as "Freddy (Five Nights at Freddy's)". Better yet, if the "Five Nights at Freddy's" tag has a shortened name such as "FNAF", then our "Freddy" tag will be displayed as "Freddy (FNAF)". This process preserves our base tag name ("Freddy") and provides an option to get a clean and consistent method to display disambiguating parent categories, rather than having to type this information in manually for each applicable tag.
 
 ## Tag Relationships
 
@@ -126,13 +126,13 @@ When the "Is Hidden" property is checked, any file entries tagged with this tag 
 
 The following are examples of how a set of given tags will respond to various search queries.
 
-| Tag                 | Name                | Shorthand | Aliases                | Parent Tags                                  |
-| ------------------- | ------------------- | --------- | ---------------------- | -------------------------------------------- |
-| _League of Legends_ | "League of Legends" | "LoL"     | ["League"]             | ["Game", "Fantasy"]                          |
-| _Arcane_            | "Arcane"            | ""        | []                     | ["League of Legends", "Cartoon"]             |
-| _Jinx (LoL)_        | "Jinx Piltover"     | "Jinx"    | ["Jinxy", "Jinxy Poo"] | ["League of Legends", "Arcane", "Character"] |
-| _Zander (Arcane)_   | "Zander Zanderson"  | "Zander"  | []                     | ["Arcane", "Character"]                      |
-| _Mr. Legend (LoL)_  | "Mr. Legend"        | ""        | []                     | ["League of Legends", "Character"]           |
+| Tag                 | Full Name           | Shortened Name | Aliases                | Parent Tags                                  |
+| ------------------- | ------------------- | -------------- | ---------------------- | -------------------------------------------- |
+| _League of Legends_ | "League of Legends" | "LoL"          | ["League"]             | ["Game", "Fantasy"]                          |
+| _Arcane_            | "Arcane"            | ""             | []                     | ["League of Legends", "Cartoon"]             |
+| _Jinx (LoL)_        | "Jinx Piltover"     | "Jinx"         | ["Jinxy", "Jinxy Poo"] | ["League of Legends", "Arcane", "Character"] |
+| _Zander (Arcane)_   | "Zander Zanderson"  | "Zander"       | []                     | ["Arcane", "Character"]                      |
+| _Mr. Legend (LoL)_  | "Mr. Legend"        | ""             | []                     | ["League of Legends", "Character"]           |
 
 **The query "Arcane" will display results tagged with:**
 
@@ -152,4 +152,4 @@ The following are examples of how a set of given tags will respond to various se
 | Mr. Legend (LoL)  | Search term is set as parent tag                       | "Mr. Legend (LoL) > League of Legends"         |
 | Zander (Arcane)   | Search term is a parent tag of a tag set as parent tag | "Zander (Arcane) > Arcane > League of Legends" |
 
-Note: The query "LoL" will display the same results as the above example since "LoL" is the shorthand for "League of Legends".
+Note: The query "LoL" will display the same results as the above example since "LoL" is the shortened name for "League of Legends".

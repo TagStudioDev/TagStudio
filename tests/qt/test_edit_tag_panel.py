@@ -108,7 +108,7 @@ def test_edit_tag_panel_remove_alias_callback(
     panel: EditTagPanel = EditTagPanel(library, tag)
     qtbot.addWidget(panel)
 
-    alias: TagAlias = unwrap(library.get_alias(tag.id, tag.alias_ids[0]))
+    alias = panel.aliases[0]
     panel._remove_alias_callback(alias)
 
     assert len(panel.aliases) == 1

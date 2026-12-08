@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -28,6 +28,7 @@ from tagstudio.qt.views.styles.stylesheets import (
     CHECKBOX_SIZE,
     MED_HEIGHT,
     PAD,
+    RADIUS,
     header,
 )
 
@@ -35,8 +36,10 @@ from tagstudio.qt.views.styles.stylesheets import (
 class EditTagPanelView(QVBoxLayout):
     def __init__(self) -> None:
         super().__init__()
-        self.setContentsMargins(PAD, 0, PAD, 0)
+        self.setContentsMargins(0, 0, 0, 0)
         self.setSpacing(PAD * 2)
+
+        add_style = "font-size: 18px; font-weight: bold; padding-bottom: 2px;"
 
         # Tag Preview ----------------------------------------------------------
         self.preview_capsule = Capsule(is_tag=True)
@@ -48,7 +51,9 @@ class EditTagPanelView(QVBoxLayout):
         name_layout.setContentsMargins(0, 0, 0, 0)
         name_layout.setSpacing(0)
         name_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
-        name_layout.addWidget(QLabel(Translations["tag.name"]))
+        name_layout.addWidget(QLabel(header(Translations["tag.name"], 3)))
+        name_layout.addSpacing(PAD)
+        name_layout.addWidget(QLabel(Translations["tag.full_name"]))
         self.name_field = QLineEdit()
         self.name_field.setFixedHeight(MED_HEIGHT)
         self.name_field.setPlaceholderText(Translations["tag.tag_name_required"])
@@ -63,6 +68,7 @@ class EditTagPanelView(QVBoxLayout):
         shorthand_layout.addWidget(QLabel(Translations["tag.shorthand"]))
         self.shorthand_field = QLineEdit()
         self.shorthand_field.setFixedHeight(MED_HEIGHT)
+        self.shorthand_field.setPlaceholderText(Translations["tag.shorthand_placeholder"])
         shorthand_layout.addWidget(self.shorthand_field)
 
         # Aliases --------------------------------------------------------------
@@ -78,8 +84,12 @@ class EditTagPanelView(QVBoxLayout):
         # Hide the focused row's highlight
         self.aliases_table.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.aliases_table.setStyleSheet("QTableWidget { background: transparent; }")
+        self.aliases_table.setFrameShape(QFrame.Shape.NoFrame)
 
         self.aliases_add_button = QPushButton("+")
+        self.aliases_add_button.setStyleSheet(add_style)
+        self.aliases_add_button.setProperty("radius", RADIUS)
+        self.aliases_add_button.setFixedSize(QSize(MED_HEIGHT, MED_HEIGHT))
 
         # Parent Tags ----------------------------------------------------------
         parent_tags_widget = QWidget()
@@ -91,15 +101,22 @@ class EditTagPanelView(QVBoxLayout):
             self._title_row(Translations["tag.parent_tags"], ParentTagsInfoView())
         )
 
-        parent_tags_scroll_contents = QWidget()
-        self.parent_tags_scroll_layout = QVBoxLayout(parent_tags_scroll_contents)
-        self.parent_tags_scroll_layout.setContentsMargins(PAD, PAD, PAD, 0)
-        self.parent_tags_scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
-        parent_tags_layout.addWidget(self._scroll_area(parent_tags_scroll_contents))
-
         self.parent_tags_add_button = QPushButton("+")
-        self.parent_tags_add_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        parent_tags_layout.addWidget(self.parent_tags_add_button)
+        self.parent_tags_add_button.setStyleSheet(add_style)
+        self.parent_tags_add_button.setProperty("radius", RADIUS)
+        self.parent_tags_add_button.setFixedSize(QSize(MED_HEIGHT, MED_HEIGHT))
+
+        parent_tags_scroll_contents = QWidget()
+        parent_tags_contents_layout = QVBoxLayout(parent_tags_scroll_contents)
+        parent_tags_contents_layout.setContentsMargins(0, PAD, PAD, 0)
+        parent_tags_contents_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.parent_tags_scroll_layout = QVBoxLayout()
+        self.parent_tags_scroll_layout.setContentsMargins(0, 0, 0, 0)
+        parent_tags_contents_layout.addLayout(self.parent_tags_scroll_layout)
+        parent_tags_contents_layout.addWidget(
+            self.parent_tags_add_button, alignment=Qt.AlignmentFlag.AlignCenter
+        )
+        parent_tags_layout.addWidget(self._scroll_area(parent_tags_scroll_contents))
 
         # Categories -----------------------------------------------------------
         category_widget = QWidget()
@@ -114,7 +131,7 @@ class EditTagPanelView(QVBoxLayout):
 
         category_scroll_contents = QWidget()
         self.category_scroll_layout = QVBoxLayout(category_scroll_contents)
-        self.category_scroll_layout.setContentsMargins(PAD, PAD, PAD, 0)
+        self.category_scroll_layout.setContentsMargins(0, PAD, PAD, 0)
         self.category_scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         category_layout.addWidget(self._scroll_area(category_scroll_contents))
 
@@ -148,10 +165,11 @@ class EditTagPanelView(QVBoxLayout):
         left_layout.addWidget(shorthand_widget)
         left_layout.addWidget(aliases_title)
         left_layout.addWidget(self.aliases_table, stretch=1)
-        left_layout.addWidget(self.aliases_add_button)
-        self._add_spaced_separator(left_layout)
+        left_layout.addWidget(self.aliases_add_button, alignment=Qt.AlignmentFlag.AlignCenter)
+        left_layout.addStretch()
+        self._add_separator(left_layout)
         left_layout.addWidget(color_widget)
-        self._add_spaced_separator(left_layout)
+        self._add_separator(left_layout)
         left_layout.addWidget(QLabel(header(Translations["tag.properties"], 3)))
         left_layout.addWidget(is_category_widget)
         left_layout.addWidget(is_hidden_widget)
@@ -161,7 +179,7 @@ class EditTagPanelView(QVBoxLayout):
         right_layout = QVBoxLayout(right_widget)
         right_layout.setContentsMargins(0, 0, 0, 0)
         right_layout.addWidget(parent_tags_widget, stretch=1)
-        self._add_spaced_separator(right_layout)
+        self._add_separator(right_layout)
         right_layout.addWidget(category_widget, stretch=1)
 
         columns_layout = QHBoxLayout()
@@ -222,7 +240,5 @@ class EditTagPanelView(QVBoxLayout):
         sep.setGraphicsEffect(opacity_effect)
         return sep
 
-    def _add_spaced_separator(self, layout: QVBoxLayout) -> None:
-        layout.addSpacing(PAD)
+    def _add_separator(self, layout: QVBoxLayout) -> None:
         layout.addWidget(self._separator(QFrame.Shape.HLine))
-        layout.addSpacing(PAD)
