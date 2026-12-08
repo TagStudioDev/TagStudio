@@ -268,6 +268,8 @@ class TagStudioStyle(QProxyStyle):
             widget, QCheckBox | QRadioButton
         ):
             return  # Their indicators draw the focus ring instead
+        elif element == QStyle.PrimitiveElement.PE_PanelScrollAreaCorner:
+            return
         elif element == QStyle.PrimitiveElement.PE_IndicatorArrowDown and isinstance(
             widget, QPushButton
         ):
