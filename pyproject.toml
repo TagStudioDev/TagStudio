@@ -8,7 +8,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "TagStudio"
-description = "A User-Focused Photo & File Management System."
+description = "A User-Focused Photo & File Organization System."
 version = "9.7.0"
 license = "GPL-3.0-only"
 readme = "README.md"

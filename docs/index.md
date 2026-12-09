@@ -13,21 +13,19 @@ hide:
 <link rel="stylesheet" href="stylesheets/home.css">
 
 <figure markdown="span">
-  ![TagStudio](./assets/tagstudio_logo-text_color.png){ width=80% }<h2>A User-Focused Photo & File Management System</h2>
+  ![TagStudio](./assets/tagstudio_logo-text_color.png){ width=80% }<h2>A User-Focused Photo & File Organization System</h2>
 </figure>
 
-<br>
-
 <figure markdown="span">
-  ![TagStudio screenshot](./assets/screenshot.png){ width=80% }
-  <figcaption>TagStudio Alpha v9.5.5 running on macOS Sequoia.</figcaption>
+  <img src="./assets/screenshot.png" alt="TagStudio screenshot" style="width: 80%; transform: perspective(2000px) rotateX(10deg);">
+  <figcaption>TagStudio Alpha v9.7.0 running on macOS Sequoia.</figcaption>
 </figure>
 
 <div class="grid" markdown>
 
-![TagStudio screenshot](./assets/tag_bubbles.png)
+![Example tags with custom colors](./assets/tag_bubbles.png)
 
-<span style="font-family: Bai Jamjuree, Roboto, sans-serif; font-size: 1.1rem; letter-spacing: -0.05rem;"><span style="font-weight: 900;">Tag</span><span style="font-weight: 500;"><i>Studio</i></span></span> is a photo & file organization application with an underlying tag-based system that focuses on giving freedom and flexibility to the user. No proprietary programs or formats, no sea of sidecar files, and no complete upheaval of your filesystem structure.
+<span style="font-family: Bai Jamjuree, Roboto, sans-serif; font-size: 1.1rem; letter-spacing: -0.05rem;"><span style="font-weight: 900;">Tag</span><span style="font-weight: 500;"><i>Studio</i></span></span> is a photo & file organization application built on top of an open tag-based system that focuses on giving freedom and flexibility to the user. No proprietary formats or subscriptions, no sea of sidecar files, and no complete upheaval of your filesystem structure.
 
 </div>
 
@@ -43,7 +41,7 @@ hide:
 
     ***
 
-    TagStudio works with photos, videos, music, documents, and more! **All file types** are recognized by TagStudio, with most common ones having built-in preview support.
+    TagStudio works with photos, videos, music, documents, and more. **All file types** are recognized by TagStudio, with most common ones having built-in preview support.
 
     [:material-arrow-right: See Full Preview Support](preview-support.md)
 
@@ -53,15 +51,16 @@ hide:
     - :material-format-font: No character restrictions
     - :material-form-textbox: Add aliases/alternate names
     - :material-palette: Customize colors and styles
-    - :material-tag-multiple: Tags can be tagged with other tags!
-    - :material-star-four-points: And more!
+    - :material-tag-multiple: Tags can be [tagged with other tags](tags.md#parent-tags)!
+    - :material-plus-circle: And more!
 
 - :material-magnify:{ .lg .middle } **Powerful [Search](search.md)**
 
     ***
-    - Full [Boolean operator](search.md) support
-    - Filenames, paths, and extensions with [glob](<https://en.wikipedia.org/wiki/Glob_(programming)>) syntax
-    - General media types (e.g. "Photo", "Video", "Document")
+    - [Boolean operator](search.md) support
+    - Filename and path search with [glob](<https://en.wikipedia.org/wiki/Glob_(programming)>) syntax
+    - [File extension](search.md#file-types) and [media type](search.md#media-types) search (e.g. "Photo", "Video", "Document")
+    - Text and date [field](search.md#fields) search
     - Special searches (e.g. "Untagged")
     - "[Smartcase](search.md#case-sensitivity)" case sensitivity
 
@@ -69,9 +68,9 @@ hide:
 
     ***
 
-    Along with tags, add custom metadata fields such as text and dates to your files!
+    Along with tags, you can add text and date fields to your files, with custom names and reusable templates.
 
-    This is useful for adding notes and descriptions, titling files, and keeping track of extra dates and times.
+    These are useful for adding notes, descriptions, and titles, as well as important dates and times.
 
 </div>
 
@@ -83,19 +82,21 @@ hide:
 
     ***
 
-    TagStudio is licensed under the GPL-3.0 license with the source code and executable releases available on [GitHub](https://github.com/TagStudioDev/TagStudio).
+    TagStudio is licensed under GPL-3.0, with the source code and releases available on [GitHub](https://github.com/TagStudioDev/TagStudio).
 
-    [:material-arrow-right: View License](https://github.com/TagStudioDev/TagStudio/blob/main/LICENSE)
+    Work is underway to split TagStudio's core into its own library under the more permissive MIT license, so other frontends and projects can build on it without having to be licensed under GPL-3.0 themselves.
 
     [:material-arrow-right: Roadmap to MIT Core Library License](roadmap.md#core-library-cli)
 
-- :material-database:{ .lg .middle } **Central Save File**
+- :material-database:{ .lg .middle } **Local, Non-Destructive Format**
 
     ***
 
-    Opposed to filling your drives with [sidecar files](https://en.wikipedia.org/wiki/Sidecar_file), TagStudio uses a project-like [library](libraries.md) system that stores your tags and metadata inside a single save file per-library.
+    Instead of filling your folders with [sidecar files](https://en.wikipedia.org/wiki/Sidecar_file), moving or copying your files, or requiring a cloud subscription, TagStudio keeps your tags and metadata in a single portable `.TagStudio` folder inside each [library](libraries.md) you create.
 
-    [:material-arrow-right: Learn About the Format](libraries.md)
+    That data moves with your library to new folders, drives, or computers, while your files and folder structure stay exactly as they are.
+
+    [:material-arrow-right: Read More About the Format](libraries.md#library-data-folder)
 
 </div>
 
@@ -103,7 +104,7 @@ hide:
 
 ## :material-layers-triple: More Than an Application
 
-TagStudio aims to create an **open** and **robust** format for file tagging that isn't burdened by the limitations of traditional tagging and file metadata systems. **TagStudio** is the first proof-of-concept implementation of this system.
+TagStudio aims to create an **open** and **robust** format for file tagging that isn't burdened by the limitations of traditional tagging and file metadata systems. The TagStudio application is the first implementation of this format, with a formal [specification](roadmap.md#format-specification) planned for the future.
 
 <div class="grid cards" markdown>
 

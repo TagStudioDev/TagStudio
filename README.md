@@ -1,7 +1,7 @@
 <!-- SPDX-FileCopyrightText: (c) TagStudio Contributors -->
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 
-# TagStudio: A User-Focused Photo & File Management System
+# TagStudio: A User-Focused Photo & File Organization System
 
 [![Downloads](https://img.shields.io/github/downloads/TagStudioDev/TagStudio/total.svg)](https://github.com/TagStudioDev/TagStudio/releases)
 [![Translations](https://hosted.weblate.org/widget/tagstudio/strings/svg-badge.svg)](https://hosted.weblate.org/projects/tagstudio/strings/)
@@ -12,13 +12,13 @@
   <img width="60%" src="src/tagstudio/resources/qt/images/tagstudio_logo-text_color.png">
 </p>
 
-TagStudio is a photo & file organization application with an underlying tag-based system that focuses on giving freedom and flexibility to the user. No proprietary programs or formats, no sea of sidecar files, and no complete upheaval of your filesystem structure. **Read the documentation and more at [docs.tagstud.io](https://docs.tagstud.io)!**
+TagStudio is a photo & file organization application built on top of an open tag-based system that focuses on giving freedom and flexibility to the user. No proprietary formats or subscriptions, no sea of sidecar files, and no complete upheaval of your filesystem structure. **Read the documentation and more at [docs.tagstud.io](https://docs.tagstud.io)!**
 
 <p align="center">
   <img width="80%" src="docs/assets/screenshot.png" alt="TagStudio Screenshot">
 </p>
 <p align="center">
-  <i>TagStudio Alpha v9.5.5 running on macOS Sequoia.</i>
+  <i>TagStudio Alpha v9.7.0 running on macOS Sequoia.</i>
 </p>
 
 ## Contents
