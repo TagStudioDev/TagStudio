@@ -31,7 +31,5 @@
     "drop_import.progress.label.singular": "Importă documente noi...\n1 Document Importat.{suffix}",
     "drop_import.progress.window_title": "Importa Documente",
     "drop_import.title": "Document(e) Contradictori(u/i)",
-    "edit.color_manager": "Administrați Culorile Etichetelor",
-    "edit.copy_fields": "Copiați Câmpurile",
-    "edit.paste_fields": "Transmite Câmpuri"
+    "edit.color_manager": "Administrați Culorile Etichetelor"
 }
