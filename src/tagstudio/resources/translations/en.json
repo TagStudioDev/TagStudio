@@ -399,7 +399,7 @@
     "settings.show_label.option.on_hover": "On Hover",
     "settings.show_recent_libraries": "Show Recent Libraries",
     "settings.sort_added_tags_last": "Sort Added Tags Last",
-    "settings.suggest_boxes": "Search Boxes",
+    "settings.suggest_boxes": "Quick Search Bars",
     "settings.tag_click_action.add_to_search": "Add Tag to Search",
     "settings.tag_click_action.label": "Tag Click Action",
     "settings.tag_click_action.open_edit": "Edit Tag",

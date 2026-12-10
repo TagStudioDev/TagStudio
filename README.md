@@ -35,108 +35,89 @@ Translation hosting generously provided by [Weblate](https://weblate.org/en/). C
 
 ### Libraries
 
-A TagStudio library contains all of your tags, fields for a set of files based on one of your system directories. Similar to how Obsidian [vaults](https://help.obsidian.md/vault) function, TagStudio libraries act as a layer on top of your existing folders and file structure, and don't require your to move or duplicate files.
+A TagStudio library contains all of your tags and fields for a set of files based on one of your system directories. Similar to how Obsidian [vaults](https://help.obsidian.md/vault) function, TagStudio libraries act as a layer on top of your existing folders and file structure, and don't require you to move or duplicate files.
 
-TagStudio places a `.TagStudio` folder in the folder you open as a library. Files included in your library are referred to as "entries", and are kept track of inside of a SQLite database inside the `.TagStudio` folder along with tags and other library data.
+TagStudio places a `.TagStudio` folder in the folder you open as a library. Files included in your library are referred to as "entries", and are tracked in a SQLite database inside the `.TagStudio` folder along with tags and other library data.
 
 ### File Entries
 
-All file types are supported in TagStudio libraries, just not all have dedicated preview support. For a full list of filetypes with supported previews, see the "[Supported Previews](https://docs.tagstud.io/preview-support)" page on the documentation site. There's also playback support for videos, audio files, and supported animated image formats.
+All file types are supported in TagStudio libraries, just not all have dedicated preview support. For a full list of file types with supported previews, see the "[Supported Previews](https://docs.tagstud.io/preview-support)" page on the documentation site. There's also playback support for videos, audio files, and supported animated image formats.
 
 For a generalized list of what's currently supported:
 
-- **Images**
-    - Raster Images (JPEG, PNG, etc.)
-    - Vector (SVG)
-    - Animated (GIF, WEBP, APNG)
-    - RAW Formats
+- **Images** _(Raster, Vector, Animated, RAW)_
 - **Videos**
-- **Plaintext Files**
-- **Documents** _(If supported)_
-- **eBooks** _(If supported)_
+- **Audio Files**
+- **Text Files**
+- **Office Documents** _(Where supported)_
+- **eBooks** _(Where supported)_
+- **Archives**
+- **Fonts**
+- **STL Files**
 - **Photoshop PSDs**, **Blender Projects**, **Krita Projects**, and more!
 
 ### [Tags](https://docs.tagstud.io/tags) and [Fields](https://docs.tagstud.io/fields)
 
-Tags represent an object or attribute - this could be a person, place, object, concept, and more. Unlike most tagging systems, TagStudio tags are not solely represented by a line of text or a hashtag. Tags in TagStudio consist of several properties and relationships that give extra customization, searching power, and ease of tagging that cannot be achieved by string-based tags alone. TagStudio tags are designed to be as simple or as complex as you'd like, giving options to users of all skill levels and use cases.
+Tags represent an object or attribute, which could be a person, place, object, concept, or more. Unlike most tagging systems, TagStudio tags are not represented solely by a line of text or a hashtag. Tags in TagStudio consist of several properties and relationships that allow for more powerful searches, extra customization, and ease of tagging that cannot be achieved by string-based tags alone. TagStudio tags are designed to be as simple or as complex as you'd like, giving options to users of all skill levels and use cases.
 
 Tags currently consist of the following attributes:
 
-- **Name**: The full name for your tag. **_This does NOT have to be unique!_**
+- **Full Name**: The normal, full name for your tag. **_This does NOT have to be unique!_**
 - **Shortened Name**: The shortest alternate name for your tag, used for abbreviations.
 - **Aliases**: Alternate names your tag goes by.
 - **Color**: The display color of your tag.
-- **Parent Tags**: Other tags in which this tag inherits from. In practice, this means that this tag can be substituted in searches for any listed parent tags.
-    - Parent tags checked with the "disambiguation" checkbox next to them will be used to help disambiguate tag names that may not be unique.
-    - For example: If you had a tag for "Freddy Fazbear", you might add "Five Nights at Freddy's" as one of the parent tags. If the disambiguation box is checked next to "Five Nights at Freddy's" parent tag, then the tag "Freddy Fazbear" will display as "Freddy Fazbear (Five Nights at Freddy's)". Furthermore, if the "Five Nights at Freddy's" tag has a shortened name like "FNAF", then the "Freddy Fazbear" tag will display as "Freddy Fazbear (FNAF)".
-- **Is Category**: A property that when checked, treats this tag as a category in the Inspector panel.
+- **Parent Tags**: Other tags this tag inherits from. In practice, this means that this tag can be substituted in searches for any listed parent tags.
+    - Selecting the disambiguation button next to one of the parent tags will show that parent's name (or its shortened name, if it has one) in parentheses after this tag's name, helping tell apart tags that share the same name.
+    - For example: If you had a tag for "Freddy Fazbear", you might add "Five Nights at Freddy's" as one of the parent tags. If the disambiguation button is selected next to the "Five Nights at Freddy's" parent tag, then the tag "Freddy Fazbear" will display as "Freddy Fazbear (Five Nights at Freddy's)". Furthermore, if the "Five Nights at Freddy's" tag has a shortened name like "FNAF", then the "Freddy Fazbear" tag will display as "Freddy Fazbear (FNAF)".
+- **Is Category**: A property that, when selected, treats this tag as a category in the Inspector panel, and puts its child tags under that category. Category visibility for child tags can be toggled under the **Category Visibility** section of the child tag's editor.
+- **Hides Tagged Items**: A property that, when selected, hides file entries tagged with this tag from normal searches. These entries can be shown in searches regardless by enabling the "Include Hidden Tags" option in the "Search Settings" button menu to the right of the search bar.
 
-Fields, like tags, are additional pieces of custom metadata that you can add to your file entries. Fields currently have several hardcoded names (e.g. "Title", "Author", "Series") but custom field names are planned for an upcoming update.
+Fields, like tags, are additional pieces of custom metadata that you can add to your file entries. Each field is created from a field template, which sets the field's name and type. TagStudio comes with several templates to start with (e.g. "Title", "Author", "Series"), and you can edit them or create your own.
 
 Field types currently include:
 
-- **Text Lines**: Single lines of text.
-- **Text Boxes**: Multi-line pieces of text.
-- **Datetimes**: Dates and times.
+- **Text**: A single line or multiple lines of text.
+- **Datetime**: A date and time.
 
 ### [Search](https://docs.tagstud.io/search)
 
-- Search for file entries based on tags, file path (`path:`), file types (`filetype:`), and even media types! (`mediatype:`). Path searches currently use [glob](<https://en.wikipedia.org/wiki/Glob_(programming)>) syntax, so you may need to wrap your filename or filepath in asterisks while searching. This will not be strictly necessary in future versions of the program.
-- Use and combine boolean operators (`AND`, `OR`, `NOT`) along with parentheses groups, quotation escaping, and underscore substitution to create detailed search queries
-- Use special search conditions (`special:untagged` and `special:empty`) to find file entries without tags or fields, respectively
+- Search for file entries based on tags, file path (`path:`), file types (`filetype:`), and even media types (`mediatype:`). Path searches match any part of a file's path, and also support [glob](<https://en.wikipedia.org/wiki/Glob_(programming)>) syntax for more specific searches.
+- Search for text and date [fields](https://docs.tagstud.io/fields) you've added using the `field:` keyword, and fields with specific names using `field: <field content>[name=<field name>]`.
+- Use and combine boolean operators (`AND`, `OR`, `NOT`) along with parentheses groups, quotation escaping, and underscore substitution to create detailed search queries.
+- Use special search conditions (`special:untagged` and `special:empty`) to find file entries without tags or fields, respectively.
 
 ## Basic Usage
 
 > [!TIP]
-> For more usage instructions, see the [documentation site](https://docs.tagstud.io/libraries)!
+> For more usage instructions, see the [documentation site](https://docs.tagstud.io/usage)!
 
 ### Creating/Opening a Library
 
-With TagStudio opened, start by creating a new library or opening an existing one using File -> Open/Create Library from the menu bar. TagStudio will automatically create a new library from the chosen directory if one does not already exist. Upon creating a new library, TagStudio will automatically scan your folders for files and add those to your library (no files are moved during this process!).
+With TagStudio opened, start by creating a new library or opening an existing one using File -> Open/Create Library from the menu bar or by pressing <kbd>Ctrl</kbd>+<kbd>O</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>O</kbd>). TagStudio will automatically create a new library from the chosen directory if one does not already exist. Upon creating a new library, TagStudio will automatically scan your folders for files and add those to your library, all without moving, copying, or modifying your files.
 
-### Refreshing the Library
+### Syncing the Library
 
-Libraries under 10,000 files automatically scan for new or modified files when opened. In order to refresh the library manually, select "Refresh Directories" under the File menu or by pressing <kbd>Ctrl</kbd></kbd>+<kbd>R</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>R</kbd>).
+By default, TagStudio syncs your library with your files on disk every time it's opened, scanning for any new, renamed, moved, or deleted files. To sync the library at any time, select File -> Sync Library from the menu bar or press <kbd>Ctrl</kbd>+<kbd>R</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>R</kbd>). Syncing on open can be turned off in the settings.
 
-### Creating Tags
+### [Tagging](https://docs.tagstud.io/usage/#tagging)
 
-Create a new tag by accessing the "New Tag" option from the Edit menu or by pressing <kbd>Ctrl</kbd>+<kbd>T</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>T</kbd>). In the tag creation panel, enter a tag name, optional shortened name, optional tag aliases, optional parent tags, and an optional color.
+With one or more files selected, the easiest way to create tags or add existing ones is with the "Add Tag" button at the bottom of the Inspector, which opens the Quick Tag Search. Type a tag name, then press <kbd>Enter</kbd>/<kbd>Return</kbd> to add the top result to your selection. By default, if no tags match your search, pressing <kbd>Enter</kbd>/<kbd>Return</kbd> creates a new tag from your search and adds it instead. The Quick Tag Search can also be opened by pressing <kbd>Ctrl</kbd>+<kbd>T</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>T</kbd>). Press <kbd>Esc</kbd> to close it no matter what is typed.
 
-#### Tag Manager
+Tags can be given any name you'd like, along with an optional shortened name and other aliases, a color, parent tags (searching for a parent tag also finds files tagged with its child tags), and other special properties.
 
-You can manage your library of tags from opening the "Tag Manager" panel from Edit -> "Tag Manager" or by pressing <kbd>Ctrl</kbd>+<kbd>M</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>M</kbd>). From here you can create, search for, edit, and permanently delete any tags you've created in your library.
+Tags can be edited by clicking them, or by right-clicking them and selecting "Edit Tag". To open the tag editor right after creating a new tag, turn on "Edit Tags After Creating" by right-clicking the Quick Tag Search or from the settings.
 
-### Editing Tags
+Once created, tags can be searched for in the main search bar or in any tag search panel, such as the one in the toggleable "Tagging Tools" section of the Inspector.
 
-To edit a tag, click on it inside the Inspector or right-click the tag and select "Edit Tag" from the context menu.
+To remove a tag from a file entry, hover over the tag in the Inspector and click the remove button that appears, or right-click the tag and select "Remove From Entry".
 
-### Adding Tags to File Entries
+### Adding Fields
 
-Access the "Add Tag" search box by either clicking on the "Add Tag" button at the bottom of the right sidebar, accessing the "Add Tags to Selected" option from the File menu, or by pressing <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>).
-
-From here you can search for existing tags or create a new one if the one you're looking for doesn't exist. Click the "+" button next to any tags you want to the currently selected file entries. To quickly add the top result, press the <kbd>Enter</kbd>/<kbd>Return</kbd> key to add the top-most tag and reset the tag search. Press <kbd>Enter</kbd>/<kbd>Return</kbd> once more to close the dialog box. By using this method, you can quickly add various tags in quick succession just by using the keyboard!
-
-To remove a tag from a file entry, hover over the tag in the Inspector and click on the "-" icon that appears.
-
-### Adding Fields to File Entries
-
-To add a metadata field to a file entry, start by clicking the "Add Field" button at the bottom of the Inspector. From the dropdown menu, select the type of metadata field you’d like to add to the entry
-
-### Editing Fields
-
-Hover over the field and click the pencil icon. From there, add or edit text in the dialog box popup.
+Adding fields or creating field templates is very similar to [tagging](#tagging). Click the "Add Field" button or press <kbd>Ctrl</kbd>+<kbd>L</kbd> (macOS: <kbd>⌘ Command</kbd>+<kbd>L</kbd>) to open the Quick Field Search, where you can search for an existing field template or create a new one, then apply it to your current selection. By default, you'll then be prompted to edit the new field, including its name. To edit a field later, hover over it in the Inspector and click the pencil icon.
 
 ### Relinking Moved Files
 
-Inevitably some of the files inside your library will be renamed, moved, or deleted. If a file has been renamed or moved, TagStudio will display the thumbnail as a red broken chain link. To relink moved files or delete these entries, select the "Manage Unlinked Entries" option under the Tools menu. Click the "Refresh" button to scan your library for unlinked entries. Once complete, you can attempt to "Search & Relink" any unlinked file entries to their respective files, or "Delete Unlinked Entries" in the event the original files have been deleted and you no longer wish to keep their entries inside your library.
-
-> [!WARNING]
-> There is currently no method to relink entries to files that have been renamed - only moved or deleted. This is a high priority for future releases.
-
-> [!WARNING]
-> If multiple matches for a moved file are found (matches are currently defined as files with a matching filename as the original), TagStudio will currently ignore the match groups. Adding a GUI for manual selection, as well as smarter automated relinking, are high priorities for future versions.
-
-See instructions in the "[Creating Development Environment](/CONTRIBUTING.md/#creating-a-development-environment)" section from the [contributing](https://docs.tagstud.io/contributing) page.
+Inevitably some of the files inside your library will be renamed, moved, or deleted. TagStudio automatically relinks most of these entries to their files when syncing your library. Entries that can't be relinked automatically can be reviewed from Tools -> Fix Unlinked Entries. From there you can remove unlinked entries whose files no longer exist (manual relinking coming soon). See [Automatic Relinking](https://docs.tagstud.io/libraries#automatic-relinking) for every case TagStudio can relink on its own.
 
 ## Installation
 
@@ -146,24 +127,24 @@ TagStudio has builds for **Windows**, **macOS** _(Apple Silicon & Intel)_, and *
 
 For detailed instructions, installation help, and instructions for developing for TagStudio, please see the "[Installation](https://docs.tagstud.io/install)" page on our documentation website.
 
-> [!IMPORTANT]
-> If you're interested in contributing to TagStudio, please take a look at the [contribution guidelines](https://docs.tagstud.io/contributing) for how to get started!
-
-### Third-Party Dependencies
-
-For faster library scanning and refreshing, it's recommended you install [ripgrep](https://github.com/BurntSushi/ripgrep).
-
 <!-- prettier-ignore -->
 > [!CAUTION]
 > **We do not currently publish TagStudio to any package managers. Any TagStudio distributions outside of the GitHub [Releases](https://github.com/TagStudioDev/TagStudio/releases) page are _unofficial_ and not maintained by us.**
 >
 > Installation support will not be given to users installing from unofficial sources. Use these versions at your own risk!
 
+> [!IMPORTANT]
+> If you're interested in contributing to TagStudio, please take a look at the [contribution guidelines](https://docs.tagstud.io/contributing) for how to get started!
+
+### Third-Party Dependencies
+
+For faster library scanning and syncing, it's recommended you install [ripgrep](https://github.com/BurntSushi/ripgrep).
+
 ## Goals & Priorities
 
-TagStudio aims to create an **open** and **robust** format for file tagging that isn't burdened by the limitations of traditional tagging and file metadata systems. **TagStudio** is the first proof-of-concept implementation of this system.
+TagStudio aims to create an **open** and **robust** format for file tagging that isn't burdened by the limitations of traditional tagging and file metadata systems. The TagStudio application is the first implementation of this format, with a formal [specification](https://docs.tagstud.io/roadmap#format-specification) planned for the future.
 
-See the [**Roadmap**](docs/roadmap.md) on the documentation site for a complete list of planned features and estimated timeline.
+See the [**Roadmap**](https://docs.tagstud.io/roadmap) on the documentation site for a complete list of planned features and estimated timeline.
 
 ### Overall Goals
 
@@ -190,28 +171,23 @@ See the [**Roadmap**](docs/roadmap.md) on the documentation site for a complete 
 
 ### What state is the project currently in?
 
-As of writing (Alpha v9.5.5) the project is very usable, however there's still some quirks and missing QoL features. Several additional features and changes are still planned (see: [roadmap](https://docs.tagstud.io/roadmap)) that add even more power and flexibility to the tagging and field systems while making it easier to tag in bulk and perform automated operations. Bugfixes and polishes are constantly trickling in along with the larger feature releases.
+As of writing (Alpha v9.7.0), the application is perfectly usable, however it is not yet considered "feature complete". Several additional features and changes are still planned (see: [roadmap](https://docs.tagstud.io/roadmap)) that add even more power and flexibility to the tagging and field systems while making it easier to tag in bulk and perform automated operations. A CLI for other programs and scripts to use is also an important part of TagStudio's future.
 
 ### What features are you planning on adding?
 
-See the [roadmap](https://docs.tagstud.io/roadmap) page for the core features being planned and implemented for TagStudio. For a more up to date look on what's currently being added for upcoming releases, see our GitHub [milestones](https://github.com/TagStudioDev/TagStudio/milestones) for versioned releases.
+See the [roadmap](https://docs.tagstud.io/roadmap) page for the core features being planned and implemented for TagStudio. For a more up-to-date look on what's currently being added for upcoming releases, see our GitHub [milestones](https://github.com/TagStudioDev/TagStudio/milestones) for versioned releases.
 
 The most important remaining features before I consider the program to be "feature complete" are:
 
-- Custom names for Fields
-- List views for files
+- List, gallery, and masonry views
 - Multiple root directory support for libraries
-- Improved file entry relinking
 - File entry groups
-- Sorting by file date modified and created
 - Macros
 - Improved search bar with visualized tags and improved autocomplete
-- Side panel for easier tagging (pinned tags, recent tags, tag search, tag palette)
 - Improved tag management interface
-- Improved and finalized Tag Categories
 - Fixed and improved mixed entry data displays (see: [#337](https://github.com/TagStudioDev/TagStudio/issues/337))
 - Sharable tag data
-- Separate core library + API
+- Separate core library + CLI
 
 ### What features will NOT be added?
 
@@ -219,17 +195,17 @@ The most important remaining features before I consider the program to be "featu
     - There are plenty of services already (native or third-party) that allow you to mount your cloud drives as virtual drives on your system. Hosting a TagStudio library on one of these mounts should function similarly to what native integration would look like.
     - Supporting native cloud integrations such as these would be an unnecessary "reinventing the wheel" burden for us that is outside the scope of this project.
 - Native ChatGPT/Claude/Gemini/_Non-Local_ LLM Integration
-    - This could mean different things depending on your intentions. Whether it's trying to use an LLM to replace the native search, or to trying to use a model for image recognition, I'm not interested in hooking people's TagStudio libraries into non-local LLMs such as ChatGPT and/or turn the program into a "chatbot" interface (see: [Overall Goals/Privacy](#overall-goals)).
+    - This could mean different things depending on your intentions. Whether it's trying to use an LLM to replace the native search, or trying to use a model for image recognition, I'm not interested in hooking people's TagStudio libraries into non-local LLMs such as ChatGPT or turning the program into a "chatbot" interface (see: [Overall Goals/Privacy](#overall-goals)).
     - With that being said, the future TagStudio API should be well-suited to connect to any sort of service you'd like, including machine learning models if so you choose. I just won't _personally_ add any native integrations with online services.
 
 ### Is a Rust port coming?
 
-Not from us, or at least _not quite_. There are plans to break off the core TagStudio library into its own MIT-licensed module that can be used in other applications and plugins, and ideally this would be written in Rust. While I understand there's a lot of vocal support and volunteers willing to help with this, it's something that's better off coming at my/our own pace in order to ensure it's done correctly to align with the project's intentions and to remain maintainable in the future.
+There are no active plans for a Rust port at this time. However, if one ever did occur, it would likely only touch the core library once that's split from the rest of the application.
 
 ### Windows Defender thinks TagStudio is a virus or a trojan, why?
 
-Unfortunately, executable Python applications "compiled" with something like PyInstaller are notorious for raising false positives in anti-virus software, most commonly Windows Defender (see: [#276](https://github.com/TagStudioDev/TagStudio/issues/276) and related issues). There's really not much we can do about this on our end, as the malware matches frequently change and sample submissions to Microsoft are slow and often ineffective. If you're effected by this, you may need to allow TagStudio to bypass your anti-virus software.
+Unfortunately, executable Python applications "compiled" with something like PyInstaller are notorious for raising false positives in anti-virus software, most commonly Windows Defender (see: [#276](https://github.com/TagStudioDev/TagStudio/issues/276) and related issues). There's really not much we can do about this on our end, as the malware matches frequently change and sample submissions to Microsoft are slow and often ineffective. If you're affected by this, you may need to allow TagStudio to bypass your anti-virus software.
 
 ### Why is TagStudio already on version 9.x?
 
-Over the first few years of private development the project went through several major iterations and rewrites. These major version bumps came quickly, and by the time TagStudio was opened-sourced the version number had already reached v9.0. Instead of resetting to "v0.0" or "v1.0" for this public release I decided to keep my v9.x numbering scheme and reserve v10.0 for when all the core features on the [roadmap](https://docs.tagstud.io/roadmap/) are implemented. I’ve also labeled this version as an "Alpha" and will drop this once either all of the core features are implemented or the project feels stable and feature-rich enough to be considered "Beta" and beyond.
+Over the first few years of private development the project went through several major iterations and rewrites. These major version bumps came quickly, and by the time TagStudio was open-sourced the version number had already reached v9.0. Instead of resetting to "v0.0" or "v1.0" for this public release I decided to keep my v9.x numbering scheme and reserve v10.0 for when all the core features on the [roadmap](https://docs.tagstud.io/roadmap/) are implemented. I’ve also labeled this version as an "Alpha" and will drop this once either all of the core features are implemented or the project feels stable and feature-rich enough to be considered "Beta" and beyond.
