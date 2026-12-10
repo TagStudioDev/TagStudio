@@ -1331,11 +1331,11 @@ class QtDriver(BaseDriver, QObject):
         self.main_window.set_sorting_direction(library_settings.sort_ascending)
         self.main_window.set_show_hidden_entries(library_settings.show_hidden_entries)
         # Start the history at the current sort, so back doesn't lead to the default one
-        initial_state = BrowsingState(
-            page_index=0,
-            sorting_mode=self.main_window.sorting_mode,
-            ascending=self.main_window.sorting_direction,
-            show_hidden_entries=self.main_window.show_hidden_entries,
+        initial_state = (
+            BrowsingState.show_all()
+            .with_sorting_mode(self.main_window.sorting_mode)
+            .with_sorting_direction(self.main_window.sorting_direction)
+            .with_show_hidden_entries(self.main_window.show_hidden_entries)
         )
         self.navigator.reset(initial_state)
         self.tag_lists_state.load()
