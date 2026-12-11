@@ -32,8 +32,6 @@
     "drop_import.progress.window_title": "ፋይሎች አስገባ",
     "drop_import.title": "የሚጋጩ ፋይል(ሎች)",
     "edit.color_manager": "የታግ ቀለሞችን አስተዳድር",
-    "edit.copy_fields": "ኮፒ ፊልዶች",
-    "edit.paste_fields": "ፔስት ፊልድስ",
     "edit.tag_manager": "ታጎች አስተዳድር",
     "entries.duplicate.merge": "ተደጋጋሚ መረጃ አዋህድ",
     "entries.duplicate.merge.label": "ተደጋጋሚ መረጃ ማዋሃድ ላይ...",

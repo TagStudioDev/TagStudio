@@ -10,11 +10,9 @@ from PySide6 import QtGui
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialogButtonBox,
-    QHBoxLayout,
     QMessageBox,
     QPushButton,
     QVBoxLayout,
-    QWidget,
 )
 
 from tagstudio.core.constants import RESERVED_NAMESPACE_PREFIX
@@ -81,12 +79,9 @@ class TagColorManager(ModalContent):
         # )
 
     def setup_color_groups(self):
-        all_default = True
         if self.driver.lib.engine:
             tiles = self.driver.main_window.inspector.containers
             for group, colors in self.driver.lib.tag_color_groups.items():
-                if not group.startswith(RESERVED_NAMESPACE_PREFIX):
-                    all_default = False
                 color_data = ColorData(group, colors, self.driver.lib)
                 color_data.updated.connect(
                     lambda: (
@@ -115,17 +110,6 @@ class TagColorManager(ModalContent):
                     )
 
                 self.scroll_layout.addWidget(tile)
-
-            if all_default:
-                ns_container = QWidget()
-                ns_layout = QHBoxLayout(ns_container)
-                ns_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                ns_layout.setContentsMargins(0, 0, 0, 0)
-                namespace_prompt = QPushButton(Translations["namespace.new.prompt"])
-                namespace_prompt.setFixedSize(namespace_prompt.sizeHint().width() + 8, 24)
-                namespace_prompt.clicked.connect(self.create_namespace)
-                ns_layout.addWidget(namespace_prompt)
-                self.scroll_layout.addWidget(ns_container)
 
             self.is_initialized = True
 

@@ -30,7 +30,7 @@ Files that become moved, renamed, or modified will try to be automatically relin
 
 With one or more file entries selected, you can **search for** or **create a new tag** by clicking the "Add Tag" button at the bottom of the Inspector panel or by pressing <kbd>Ctrl</kbd>+<kbd>T</kbd>.
 
-This will open the the **"Tag Bar"**, a combination search/creation bar that is designed to allow you to quickly create and apply tags that don't exist yet, find and apply existing tags from your library, and verify if certain tags already exist and/or are applied to your selection.
+This will open the **Quick Tag Search**, a combination search and creation bar that is designed to allow you to quickly create and apply tags that don't exist yet, find and apply existing tags from your library, and verify if certain tags already exist and/or are applied to your selection.
 
 Every step is keyboard-friendly, allowing for an efficient tagging "flow state" when it comes to creating and applying tags.
 
@@ -39,21 +39,21 @@ Every step is keyboard-friendly, allowing for an efficient tagging "flow state" 
   <br>
   ![Empty File Entry](assets/tag_field_bars/tag_bar_empty.png){ width=80% }
   <figcaption>
-  Clicking "Add Tag" or pressing <kbd>Ctrl</kbd>+<kbd>T</kbd> replaces the "Add" buttons with a tag search bar.
+  Clicking "Add Tag" or pressing <kbd>Ctrl</kbd>+<kbd>T</kbd> replaces the "Add" buttons with the Quick Tag Search.
   <br>
   You can close the search by pressing <kbd>Enter</kbd> or clicking away (with a blank search), or at any time by pressing <kbd>Esc</kbd>.
   </figcaption>
 </figure>
 
 <!-- prettier-ignore -->
-!!! note "Classic Tag Search Panel"
-    You can access the classic tag search panel by going to **File -> Add Tag to Selected** in the menu bar, or by pressing <kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>T</kbd>. Note that this panel will change and move in the future, becoming part of a set of dockable side-panels for tagging that can stay open between making selections. See the [roadmap](./roadmap.md#uiux) for more info.
+!!! note "Tagging Tools"
+    You can open the Tagging Tools section of the Inspector by clicking the associated button at the top, or by pressing <kbd>Shift</kbd>+<kbd>Ctrl</kbd>+<kbd>T</kbd>. It includes a tag search panel that stays open while you browse and tag your library, along with your pinned and recently used tags.
 
-### :material-tag-plus: Tag Bar: Creating Tags
+### :material-tag-plus: Quick Tag Search: Creating Tags
 
-Type to search for an existing tag, or use that search term to quickly create and apply a new tag to your selection. By default, pressing <kbd>Enter</kbd> with **no results** will **create** :material-tag-plus-outline: a tag from your search query and apply it to the selected entries. This behavior can be toggled off through the right-click menu on the tag bar or by going to the **Settings**.
+Type to search for an existing tag, or use that search term to quickly create and apply a new tag to your selection. By default, pressing <kbd>Enter</kbd> with **no results** will **create** :material-tag-plus-outline: a tag from your search query and apply it to the selected entries. This behavior can be toggled off through the right-click menu on the Quick Tag Search or by going to the **Settings**.
 
-After applying a tag, the "Add Tag" button is now focused, allowing you to press <kbd>Enter</kbd> or <kbd>Space</kbd> to quickly reactivate the bar. Alternatively, you may edit your new tag by right-clicking the tag and selecting **"Edit"**.
+After applying a tag, the "Add Tag" button is now focused, allowing you to press <kbd>Enter</kbd> or <kbd>Space</kbd> to quickly reactivate the Quick Tag Search. Alternatively, you may edit your new tag by right-clicking the tag and selecting **"Edit"**.
 
 Tags can be also viewed, created, edited, or deleted from the **Edit -> Manage Tags** window.
 
@@ -66,9 +66,9 @@ Tags can be also viewed, created, edited, or deleted from the **Edit -> Manage T
 
 <!-- prettier-ignore -->
 !!! tip "Optionally Always Edit New Tags"
-    If you prefer opening an "Edit" window for tags after creating them and before they get applied to your selection, you can toggle this option on by right-clicking the search bar and clicking **"Edit After Creating a New Tag"**, or by visiting the same setting in the **Settings** window. By default, this option is **off.**
+    If you prefer opening an "Edit" window for tags after creating them and before they get applied to your selection, you can toggle this option on by right-clicking the Quick Tag Search and clicking **"Edit Tags After Creating"**, or by visiting the same setting in the **Settings** window. By default, this option is **off.**
 
-### :material-tag-search: Tag Bar: Searching for Tags
+### :material-tag-search: Quick Tag Search: Searching for Tags
 
 Pressing <kbd>Enter</kbd> with **one or more results** will **apply** :material-tag: the underlined tag to your selection (assuming it's not already on your selection).
 
@@ -85,7 +85,7 @@ You can navigate the list of autofill suggestions using the scroll wheel, and ch
 
 #### :material-tag-arrow-up: Force Create Tag
 
-Holding <kbd>Shift</kbd> while pressing <kbd>Enter</kbd> will **force create** :material-tag-plus-outline: a tag from the search bar text, regardless of the search results. This is especially useful when you need to create a new tag with a name that partially overlaps with an existing tag's name.
+Holding <kbd>Shift</kbd> while pressing <kbd>Enter</kbd> will **force create** :material-tag-plus-outline: a tag from the text in the Quick Tag Search, regardless of the search results. This is especially useful when you need to create a new tag with a name that partially overlaps with an existing tag's name.
 
 <figure markdown="span">
   ![Empty File Entry](assets/tag_field_bars/tag_bar_shift_off.png){ width=80% }
@@ -106,15 +106,15 @@ Holding <kbd>Shift</kbd> while pressing <kbd>Enter</kbd> will **force create** :
 
 Creating and adding fields to entries is extremely similar to how [tagging](#tagging) works, with a few notable differences:
 
-- Click "Add Field" or press <kbd>Ctrl</kbd>+<kbd>L</kbd> to open the field bar.
+- Click "Add Field" or press <kbd>Ctrl</kbd>+<kbd>L</kbd> to open the Quick Field Search.
 - The same template can by applied to an entry any number of times.
 - New field templates are automatically edited after being created, since they have a type that must be chosen before they can be used.
     - This is separate from the option to automatically edit a field's _contents_ once a field has been added to an entry
-- Editing a field's contents immediately after it's added to an entry is **enabled** by default, and can be toggled by right-clicking the search bar and clicking **"Edit After Adding a Field"**, or by visiting the same setting in the **Settings** window.
+- Editing a field's contents immediately after it's added to an entry is **enabled** by default, and can be toggled by right-clicking the Quick Field Search and clicking **"Edit Fields After Adding"**, or by visiting the same setting in the **Settings** window.
 
 <figure markdown="span">
   ![Empty File Entry](assets/tag_field_bars/field_bar_search.png){ width=80% }
-  <figcaption>Searching for field templates inside the field bar.</figcaption>
+  <figcaption>Searching for field templates inside the Quick Field Search.</figcaption>
 </figure>
 
 ---
