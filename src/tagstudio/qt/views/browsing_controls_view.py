@@ -82,7 +82,10 @@ class BrowsingControlsView(QHBoxLayout):
             (rm.gallery_view_icon, "browsing.view.gallery"),
         ):
             self._add_view_action(svg, key, is_available=key == "browsing.view.grid")
-        self.view_options_menu.addSection(Translations["browsing.view.file_system"])
+        file_system_section = self.view_options_menu.addSection(
+            Translations["browsing.view.file_system"]
+        )
+        file_system_section.setVisible(False)
         self._add_view_action(rm.file_system_icons_view_icon, "browsing.view.file_system_icons")
         self._add_view_action(rm.file_system_list_view_icon, "browsing.view.file_system_list")
         self.view_options_menu.addSeparator()
@@ -166,7 +169,7 @@ class BrowsingControlsView(QHBoxLayout):
         action.setIconVisibleInMenu(True)
         action.setCheckable(True)
         action.setChecked(is_available)
-        action.setEnabled(is_available)
+        action.setVisible(is_available)
 
     def _add_show_label_menu(self, title: str) -> QMenu:
         menu = self.view_options_menu.addMenu(title)
