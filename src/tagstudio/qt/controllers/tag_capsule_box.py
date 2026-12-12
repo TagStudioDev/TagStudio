@@ -2,14 +2,11 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from collections.abc import Callable
-
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QIcon
 
 from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
 from tagstudio.core.library.alchemy.library import Library
-from tagstudio.core.library.tag_cache import CachedTag
 from tagstudio.i18n.translations import Translations, tag_and_field_counts
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.capsule_box import CapsuleBox
@@ -27,7 +24,7 @@ class TagCapsuleBox(CapsuleBox):
     copy_tag_requested = Signal(int)
     delete_tag_requested = Signal(int)
     search_for_tag = Signal(int)
-    copy_all_requested = Signal()
+    copy_tags_requested = Signal(list)
     clear_requested = Signal()
 
     def __init__(
@@ -35,12 +32,10 @@ class TagCapsuleBox(CapsuleBox):
         library: Library,
         entry_state: EntryState,
         tag_lists_state: TagListsState,
-        sort_key: Callable[[CachedTag], str] | None = None,
     ) -> None:
         super().__init__()
         self._lib = library
         self._tag_lists_state = tag_lists_state
-        self._sort_key = sort_key
         self._tag_ids: list[int] = []
         entry_state.tags_edited.connect(self._on_tags_edited)
         self.restyle()
@@ -49,7 +44,7 @@ class TagCapsuleBox(CapsuleBox):
         self._copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
         self._copy_action.setIconVisibleInMenu(True)
         self._copy_action.setEnabled(False)
-        self._copy_action.triggered.connect(self.copy_all_requested.emit)
+        self._copy_action.triggered.connect(lambda: self.copy_tags_requested.emit(self._tag_ids))
         separator = QAction(self)
         separator.setSeparator(True)
         clear_action = QAction(Translations["generic.clear"], self)
@@ -59,16 +54,10 @@ class TagCapsuleBox(CapsuleBox):
         self.addActions([self._copy_action, separator, clear_action])
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
-    @property
-    def tag_ids(self) -> list[int]:
-        return self._tag_ids
-
     def set_tag_ids(self, tag_ids: list[int]) -> None:
         """Show capsules for these tags, leaving out tags that don't exist."""
         cached_tags = (self._lib.get_cached_tag(tag_id) for tag_id in tag_ids)
         tags = [tag for tag in cached_tags if tag is not None]
-        if self._sort_key is not None:
-            tags.sort(key=self._sort_key)
         self._tag_ids = [tag.id for tag in tags]
         self._copy_action.setText(
             Translations.format("edit.copy_items", items=tag_and_field_counts(len(tags), 0))

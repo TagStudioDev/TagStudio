@@ -105,13 +105,8 @@ class TagSearchPanel(SearchPanel[int]):
 
     @override
     def on_item_edit(self, item: int) -> None:
-        tag = self._lib.get_tag(item)
-        if tag is None:
-            return
-        panel = edit_tag_panel.EditTagPanel(self._lib, tag=tag)
-        modal: Modal = Modal(panel, Translations["tag.edit"], is_savable=True, inline_title=False)
-        modal.saved.connect(lambda: self.edit_item(panel))
-        modal.show()
+        if modal := edit_tag_panel.EditTagPanel.build_modal(self._lib, item):
+            modal.show()
 
     @override
     def _on_item_remove(self, item: int) -> None:
@@ -190,18 +185,6 @@ class TagSearchPanel(SearchPanel[int]):
 
         edit_item_panel.hide()
         self.on_search_query_changed(self.get_search_query())
-
-    @override
-    def edit_item(self, edit_item_panel: ModalContent) -> None:
-        if not isinstance(edit_item_panel, edit_tag_panel.EditTagPanel):
-            return
-
-        self._lib.update_tag(
-            tag=edit_item_panel.build_tag(),
-            parent_ids=edit_item_panel.parent_ids,
-            aliases=edit_item_panel.aliases,
-            exclusion_ids=edit_item_panel.exclusion_ids,
-        )
 
     @override
     def _new_item_widget(self) -> Capsule:

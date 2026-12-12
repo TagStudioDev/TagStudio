@@ -415,10 +415,9 @@ class QtDriver(BaseDriver, QObject):
         pinned_tags = self.main_window.tagging_panel.pinned_tags
         pinned_tags.search_for_tag.connect(self.search_for_tag_callback)
         pinned_tags.copy_tag_requested.connect(self.copy_tag_callback)
-        pinned_tags.copy_all_requested.connect(
-            lambda: self.set_copy_buffer(pinned_tags.tag_ids, [])
-        )
+        pinned_tags.copy_tags_requested.connect(lambda tag_ids: self.set_copy_buffer(tag_ids, []))
         pinned_tags.delete_tag_requested.connect(self.delete_tag_callback)
+        pinned_tags.exclude_tag_requested.connect(self.exclude_tag_callback)
         pinned_tags.tag_chosen.connect(
             lambda chosen_tag: self.add_tags_to_selected_callback([chosen_tag])
         )
@@ -427,9 +426,7 @@ class QtDriver(BaseDriver, QObject):
         recent_tags = self.main_window.tagging_panel.recent_tags
         recent_tags.search_for_tag.connect(self.search_for_tag_callback)
         recent_tags.copy_tag_requested.connect(self.copy_tag_callback)
-        recent_tags.copy_all_requested.connect(
-            lambda: self.set_copy_buffer(recent_tags.tag_ids, [])
-        )
+        recent_tags.copy_tags_requested.connect(lambda tag_ids: self.set_copy_buffer(tag_ids, []))
         recent_tags.delete_tag_requested.connect(self.delete_tag_callback)
         recent_tags.tag_chosen.connect(
             lambda chosen_tag: self.entry_state.add_tags(self.selection.selected, chosen_tag)
@@ -693,6 +690,9 @@ class QtDriver(BaseDriver, QObject):
 
     def copy_tag_callback(self, tag_id: int) -> None:
         self.set_copy_buffer([tag_id], [])
+
+    def exclude_tag_callback(self, tag_id: int, category_id: int) -> None:
+        self.library_pool.start(partial(self.lib.add_category_exclusion, tag_id, category_id))
 
     def delete_tag_callback(self, tag_id: int) -> None:
         tag = self.lib.get_cached_tag(tag_id)

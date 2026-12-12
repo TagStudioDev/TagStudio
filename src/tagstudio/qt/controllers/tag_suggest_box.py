@@ -110,15 +110,9 @@ class TagSuggestBox(SuggestBox[CachedTag]):
 
     @override
     def _on_item_edit(self, item: CachedTag) -> None:
-        tag = self._lib.get_tag(item.id)
-        if tag is None:
-            return
-        edit_tag_panel: EditTagPanel = EditTagPanel(self._lib, tag=tag)
-        modal: Modal = Modal(
-            edit_tag_panel, Translations["tag.edit"], is_savable=True, inline_title=False
-        )
-        modal.saved.connect(lambda: self._edit_item(edit_tag_panel))
-        modal.show()
+        if modal := EditTagPanel.build_modal(self._lib, item.id):
+            modal.saved.connect(lambda: self._update_items(self.layout().search_field.text()))
+            modal.show()
 
     @override
     def _on_item_chosen(self, item: CachedTag) -> None:
@@ -223,19 +217,6 @@ class TagSuggestBox(SuggestBox[CachedTag]):
 
         edit_item_panel.hide()
         self._on_search_query_changed(self.layout().search_field.text())
-
-    @override
-    def _edit_item(self, edit_item_panel: ModalContent) -> None:
-        if not isinstance(edit_item_panel, EditTagPanel):
-            return
-
-        self._lib.update_tag(
-            tag=edit_item_panel.build_tag(),
-            parent_ids=edit_item_panel.parent_ids,
-            aliases=edit_item_panel.aliases,
-            exclusion_ids=edit_item_panel.exclusion_ids,
-        )
-        self._update_items(self.layout().search_field.text())
 
     @override
     def _get_item_widget(self, index: int) -> UnderlinedWidget:

@@ -14,7 +14,7 @@ from tagstudio.qt.controllers.file_attributes import FileAttributes
 from tagstudio.qt.controllers.preview_thumb import PreviewThumb
 from tagstudio.qt.controllers.return_button import ReturnButton
 from tagstudio.qt.controllers.tag_suggest_box import TagSuggestBox
-from tagstudio.qt.controllers.tiles.tile_list import TileList
+from tagstudio.qt.controllers.tiles.entry_tile_list import EntryTileList
 from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT, PAD, RADIUS, WIN_PAD
 
 if typing.TYPE_CHECKING:
@@ -42,7 +42,7 @@ class InspectorView(QVBoxLayout):
 
         self.preview_thumb = PreviewThumb(driver)
         self.file_attrs = FileAttributes(driver.lib, driver)
-        self.containers = TileList(driver.lib, driver)
+        self.containers = EntryTileList(driver.lib, driver)
 
         # Visual Preview
         self.preview_section = QWidget()

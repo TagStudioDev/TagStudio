@@ -19,8 +19,10 @@ def category_names(panel: Inspector, tag_id: int) -> dict[str | None, set[str]]:
     cached_tag = unwrap(panel.containers.lib.get_cached_tag(tag_id))
     categories = panel.containers.get_tag_categories([cached_tag])
     return {
-        category.name if category else None: {tag.name for tag in tags}
-        for category, tags in categories.items()
+        tag_group.category.name if tag_group.category else None: {
+            tag.name for tag in tag_group.tags
+        }
+        for tag_group in categories
     }
 
 
@@ -76,7 +78,7 @@ def test_tag_changes_refresh_shown_tags(qt_driver: QtDriver, entry_full: Entry):
 
     tag_data = containers._tiles[0].get_inner_widget()
     assert isinstance(tag_data, TagData)
-    tag_data._on_remove(unwrap(qt_driver.lib.get_cached_tag(2000)))
+    tag_data.remove_tag_requested.emit(2000)
     assert shown_tag_ids() == {1000}
 
     qt_driver.entry_state.add_tags(entry_full.id, TAG_FAVORITE)

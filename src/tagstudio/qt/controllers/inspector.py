@@ -30,7 +30,7 @@ from tagstudio.qt.controllers.edit_text import EditText
 from tagstudio.qt.controllers.file_attributes import FileAttributeData
 from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.size_animation import SizeAnimation
-from tagstudio.qt.controllers.tiles.tile_list import TileList
+from tagstudio.qt.controllers.tiles.entry_tile_list import EntryTileList
 from tagstudio.qt.mixed.datetime_picker import DatetimePicker
 from tagstudio.qt.views.inspector_view import InspectorView
 from tagstudio.qt.views.styles.tagstudio_style import set_at_limit
@@ -224,7 +224,7 @@ class Inspector(QWidget):
             self.layout().containers.update_from_entry(selected[0])
 
     def _edit_field(self, entry_id: int, field: BaseField) -> None:
-        # TODO: A lot of this code is similar to or straight up shared with TileList.
+        # TODO: A lot of this code is similar to or straight up shared with EntryTileList.
         # It's possible to reuse it later, after a TileList refactor.
         field_type = field_type_name(field.class_name)
 
@@ -350,7 +350,7 @@ class Inspector(QWidget):
         self.layout().preview_thumb.media_player.stop()
 
     @property
-    def containers(self) -> TileList:
+    def containers(self) -> EntryTileList:
         return self.layout().containers
 
     def _content_height(self) -> int | None:

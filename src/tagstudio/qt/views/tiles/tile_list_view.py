@@ -40,12 +40,10 @@ class TileListView(QHBoxLayout):
         self.scroll_area.setWidgetResizable(True)
         self.scroll_area.setFrameShadow(QFrame.Shadow.Plain)
         self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-
-        # NOTE: I would rather have this style applied to the scroll_area
-        # background and NOT the scroll container background, so that the
-        # rounded corners are maintained when scrolling. I was unable to
-        # find the right trick to only select that particular element.
-        self.scroll_area.setStyleSheet(inset_container_style("tile_scroll_container"))
+        self.scroll_area.setStyleSheet(
+            "QScrollArea { background: transparent; }"
+            + inset_container_style("tile_scroll_container")
+        )
         self.scroll_area.setWidget(self.scroll_container)
 
         self.addWidget(self.scroll_area)

@@ -12,6 +12,7 @@ from tagstudio.i18n.translations import Translations
 from tagstudio.qt.app_state import AppState
 from tagstudio.qt.controllers.tag_capsule_box import TagCapsuleBox
 from tagstudio.qt.controllers.tag_search_panel import TagSearchPanel
+from tagstudio.qt.controllers.tiles.tag_tile_list import TagTileList
 from tagstudio.qt.entry_state import EntryState
 from tagstudio.qt.tag_lists_state import TagListsState
 from tagstudio.qt.views.search_panel_view import SearchPanelView
@@ -38,12 +39,7 @@ class TaggingPanel(QWidget):
         )
         self.tag_search.setMinimumSize(0, 0)
         self.tag_search.layout().setContentsMargins(0, 0, 0, 0)
-        self.pinned_tags = TagCapsuleBox(
-            library,
-            entry_state,
-            tag_lists_state,
-            sort_key=lambda tag: library.tag_display_name(tag).casefold(),
-        )
+        self.pinned_tags = TagTileList(library, entry_state, tag_lists_state)
         self.pinned_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
         self.pinned_tags.clear_requested.connect(tag_lists_state.clear_pinned_tags)
         self.recent_tags = TagCapsuleBox(library, entry_state, tag_lists_state)

@@ -212,24 +212,27 @@ class EditTagPanel(ModalContent):
             else Translations["color.title.no_color"]
         )
 
+    @classmethod
+    def build_modal(cls, library: Library, tag_id: int) -> Modal | None:
+        tag = library.get_tag(tag_id)
+        if tag is None:
+            return None
+        panel = cls(library, tag=tag)
+        modal = Modal(panel, Translations["tag.edit"], is_savable=True, inline_title=False)
+        modal.saved.connect(
+            lambda: library.update_tag(
+                panel.build_tag(),
+                parent_ids=panel.parent_ids,
+                aliases=panel.aliases,
+                exclusion_ids=panel.exclusion_ids,
+            )
+        )
+        return modal
+
     def _edit_tag(self, tag_id: int) -> None:
         """Open a nested modal to edit another tag, such as a parent or category."""
-        tag = self._lib.get_tag(tag_id)
-        if tag is None:
-            return
-        panel = EditTagPanel(self._lib, tag=tag)
-        edit_modal = Modal(panel, Translations["tag.edit"], is_savable=True, inline_title=False)
-
-        def update_tag():
-            self._lib.update_tag(
-                panel.build_tag(),
-                parent_ids=set(panel.parent_ids),
-                aliases=set(panel.aliases),
-                exclusion_ids=set(panel.exclusion_ids),
-            )
-
-        edit_modal.saved.connect(update_tag)
-        edit_modal.show()
+        if modal := EditTagPanel.build_modal(self._lib, tag_id):
+            modal.show()
 
     def _set_categories(self):
         category_scroll_layout = self.layout().category_scroll_layout
