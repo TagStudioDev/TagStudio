@@ -8,7 +8,6 @@ from PySide6.QtWidgets import QLayout, QWidget
 class TileData(QWidget):
     """A base class for widgets that go in a Tile widget."""
 
-    def __init__(self, title: str, view: QLayout) -> None:
+    def __init__(self, view: QLayout) -> None:
         super().__init__()
-        self.title: str = title
         self.setLayout(view)

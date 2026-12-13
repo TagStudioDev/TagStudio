@@ -15,8 +15,8 @@ class TextData(TileData):
     Can include text fields, date fields, etc.
     """
 
-    def __init__(self, title: str, text: str) -> None:
-        super().__init__(title, TextDataView())
+    def __init__(self, text: str) -> None:
+        super().__init__(TextDataView())
         self.setObjectName("text_data")
         self.set_text(text)
 

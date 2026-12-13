@@ -33,7 +33,7 @@ from PySide6.QtGui import (
     QPixmap,
     QTransform,
 )
-from PySide6.QtWidgets import QApplication, QMenu, QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
 from tagstudio.core.library.alchemy.enums import ItemType
 from tagstudio.core.library.alchemy.library import Library
@@ -108,6 +108,16 @@ class ItemThumb(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.setFixedSize(*thumb_size)
         self.setLayout(ItemThumbView(driver.entry_state.badge_tag_ids))
+        view = self.layout()
+        self.addActions(
+            [
+                view.open_file_action,
+                view.show_in_file_manager_action,
+                view.delete_separator,
+                view.delete_action,
+            ]
+        )
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
         self._connect_callbacks()
         self.set_filename_visibility(show_filename_label)
         self.set_mode(mode)
@@ -512,22 +522,16 @@ class ItemThumb(QWidget):
         self._start_drag()
 
     @override
-    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
-        if self._item_path is None or not self._image_rect().contains(event.pos()):
-            return super().contextMenuEvent(event)
-
-        if not self._selected:
-            self._driver.selection.toggle_item_selection(self.item_id, append=False, bridge=False)
-        view = self.layout()
-        view.delete_action.setText(move_to_trash_str(len(self._driver.selection.selected)))
-        QMenu.exec(
-            [
-                view.open_file_action,
-                view.show_in_file_manager_action,
-                view.delete_separator,
-                view.delete_action,
-            ],
-            event.globalPos(),
-            None,
-            self,
-        )
+    def event(self, event: QEvent) -> bool:
+        if isinstance(event, QContextMenuEvent):
+            if self._item_path is None or not self._image_rect().contains(event.pos()):
+                event.ignore()
+                return False
+            if not self._selected:
+                self._driver.selection.toggle_item_selection(
+                    self.item_id, append=False, bridge=False
+                )
+            self.layout().delete_action.setText(
+                move_to_trash_str(len(self._driver.selection.selected))
+            )
+        return super().event(event)

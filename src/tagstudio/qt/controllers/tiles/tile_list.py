@@ -6,7 +6,7 @@ from typing import NamedTuple, override
 
 import structlog
 from PySide6.QtCore import QCoreApplication, QEvent, Qt, Signal
-from PySide6.QtGui import QResizeEvent
+from PySide6.QtGui import QAction, QResizeEvent
 from PySide6.QtWidgets import QWidget
 
 from tagstudio.core.library.alchemy.library import Library
@@ -75,6 +75,11 @@ class TileList(InsetFrame):
         layout = super().layout()
         assert isinstance(layout, TileListView)
         return layout
+
+    def add_background_actions(self, actions: list[QAction]) -> None:
+        """Add these actions to the background's context menu."""
+        view = self.layout()
+        view.scroll_container.insertActions(view.pin_action, actions)
 
     @override
     def resizeEvent(self, event: QResizeEvent) -> None:
@@ -226,7 +231,7 @@ class TileList(InsetFrame):
             self._set_pin_callback(container, tag_ids)
         else:
             text = f"<i>{Translations['field.mixed_data']}</i>"
-            inner_widget = TextData("Mixed Tags", text)  # NOTE: Unlocalized but unused
+            inner_widget = TextData(text)
             container.set_inner_widget(inner_widget)
             container.set_copy_callback()
             container.set_pin_callback()
@@ -275,7 +280,6 @@ class TileList(InsetFrame):
 
     def _create_tag_data(self) -> TagData:
         tag_data = TagData(
-            Translations["entries.tags"],
             self.lib,
             self._tag_lists_state,
             remove_label=self._tag_remove_label,

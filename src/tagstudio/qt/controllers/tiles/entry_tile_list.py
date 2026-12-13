@@ -6,10 +6,12 @@ import typing
 from collections.abc import Callable
 from datetime import datetime as dt
 from functools import partial
+from typing import override
 
 import structlog
-from PySide6.QtCore import QPoint, QThreadPool, Signal
-from PySide6.QtWidgets import QMenu, QMessageBox
+from PySide6.QtCore import QEvent, QObject, QThreadPool, Signal
+from PySide6.QtGui import QAction, QIcon
+from PySide6.QtWidgets import QMessageBox
 
 from tagstudio.core.library.alchemy.enums import BrowsingState
 from tagstudio.core.library.alchemy.fields import (
@@ -69,8 +71,12 @@ class EntryTileList(TileList):
 
         view = self.layout()
         view.copy_action.triggered.connect(self.driver.copy_fields_action_callback)
-        view.paste_action.triggered.connect(self.driver.paste_fields_action_callback)
-        view.scroll_container.customContextMenuRequested.connect(self._show_background_menu)
+        self._paste_action = QAction(self)
+        self._paste_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditPaste))
+        self._paste_action.setIconVisibleInMenu(True)
+        self._paste_action.triggered.connect(self.driver.paste_fields_action_callback)
+        self.add_background_actions([self._paste_action])
+        view.scroll_container.installEventFilter(self)
 
         self.tag_chosen.connect(self._on_tag_click)
         self.edit_tag_requested.connect(self._on_edit_tag)
@@ -81,8 +87,14 @@ class EntryTileList(TileList):
         self.remove_tag_requested.connect(self._on_remove_tag)
         self.exclude_tag_requested.connect(self.driver.exclude_tag_callback)
 
-    def _show_background_menu(self, pos: QPoint) -> None:
-        """Show the context menu for the background (actions for all items)."""
+    @override
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.ContextMenu:
+            self._update_background_actions()
+        return super().eventFilter(watched, event)
+
+    def _update_background_actions(self) -> None:
+        """Update the background's context menu actions."""
         view = self.layout()
         selected = self.driver.selection.selected
         entry = self.cached_entries[0] if self.cached_entries else None
@@ -102,8 +114,8 @@ class EntryTileList(TileList):
         copy_buffer = self.driver.copy_buffer
         paste_tag_count, paste_field_count = len(copy_buffer["tags"]), len(copy_buffer["fields"])
         has_paste = bool(paste_tag_count or paste_field_count)
-        view.paste_action.setEnabled(self.driver.can_paste())
-        view.paste_action.setText(
+        self._paste_action.setEnabled(self.driver.can_paste())
+        self._paste_action.setText(
             Translations.format(
                 "edit.paste_items", items=tag_and_field_counts(paste_tag_count, paste_field_count)
             )
@@ -112,14 +124,6 @@ class EntryTileList(TileList):
         )
 
         self._set_pin_all_tag_ids(self._shown_tag_ids if tag_count else [])
-
-        background = view.scroll_container
-        QMenu.exec(
-            [view.copy_action, view.paste_action, view.pin_action],
-            background.mapToGlobal(pos),
-            None,
-            background,
-        )
 
     @property
     def top_entry_id(self) -> int:
@@ -295,7 +299,7 @@ class EntryTileList(TileList):
                 If True, field is not present in all selected items.
         """
 
-        def write_text_tile(container: Tile, field: TextField, title: str, is_mixed: bool):
+        def write_text_tile(container: Tile, field: TextField, is_mixed: bool):
             container.set_title(field.name)
 
             # Normalize line endings in any text content.
@@ -305,7 +309,7 @@ class EntryTileList(TileList):
             else:
                 text = f"<i>{Translations['field.mixed_data']}</i>"
 
-            inner_widget = TextData(title, text)
+            inner_widget = TextData(text)
             container.set_inner_widget(inner_widget)
 
             if not is_mixed:
@@ -325,14 +329,12 @@ class EntryTileList(TileList):
                 container.set_edit_callback(edit_modal.show)
                 container.set_remove_callback(
                     lambda: self.remove_message_box(
-                        prompt=self.remove_field_prompt(title),
+                        prompt=self.remove_field_prompt(field.name),
                         callback=partial(self.remove_field_callback, field, self.top_entry_id),
                     )
                 )
 
-        def write_datetime_container(
-            container: Tile, field: DatetimeField, title: str, is_mixed: bool
-        ):
+        def write_datetime_container(container: Tile, field: DatetimeField, is_mixed: bool):
             container.set_title(field.name)
 
             if not is_mixed:
@@ -346,7 +348,7 @@ class EntryTileList(TileList):
             else:
                 text = f"<i>{Translations['field.mixed_data']}</i>"
 
-            inner_widget = TextData(title, text)
+            inner_widget = TextData(text)
             container.set_inner_widget(inner_widget)
 
             if not is_mixed:
@@ -373,7 +375,7 @@ class EntryTileList(TileList):
 
         def write_unknown_container():
             container.set_title(field.name)
-            inner_widget = TextData(title, field.name)
+            inner_widget = TextData(field.name)
             container.set_inner_widget(inner_widget)
             container.set_remove_callback(
                 lambda: self.remove_message_box(
@@ -397,15 +399,13 @@ class EntryTileList(TileList):
 
         container.set_content_inset(HALF_PAD)
 
-        # Set field title
         field_type = field_type_name(field.class_name)
-        title = f"{field.name} ({field_type})"
 
         # Write containers
         if type(field) is TextField:
-            write_text_tile(container, field, title, is_mixed)
+            write_text_tile(container, field, is_mixed)
         elif type(field) is DatetimeField:
-            write_datetime_container(container, field, title, is_mixed)
+            write_datetime_container(container, field, is_mixed)
         else:
             write_unknown_container()
 

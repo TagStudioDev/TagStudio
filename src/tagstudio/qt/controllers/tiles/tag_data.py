@@ -36,7 +36,6 @@ class TagData(TileData):
 
     def __init__(
         self,
-        title: str,
         library: Library,
         tag_lists_state: TagListsState,
         remove_label: str | None = None,
@@ -48,7 +47,7 @@ class TagData(TileData):
         self._has_exclude = has_exclude
         self._capsules: list[Capsule] = []
         self._tag_ids: list[int] = []
-        super().__init__(title, CapsuleFlowLayout())
+        super().__init__(CapsuleFlowLayout())
         self.setObjectName("tag_data")
 
     @override

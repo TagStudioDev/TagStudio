@@ -43,8 +43,7 @@ class ColorData(TileData):
         self.colors: list[TagColorGroup] = colors
         self.lib: Library = library
 
-        title = "" if not self.lib.engine else self.lib.get_namespace_name(group)
-        super().__init__(title, ColorDataView())
+        super().__init__(ColorDataView())
         self.setObjectName("color_data")
 
         self.set_colors(self.colors)

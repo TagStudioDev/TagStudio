@@ -2,9 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
-
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.i18n.translations import Translations, tag_and_field_counts
 from tagstudio.qt.controllers.tiles.tile_list import TileList
@@ -31,8 +28,6 @@ class TagTileList(TileList):
         view.copy_action.setText(Translations["tag.copy.plural"])
         view.copy_action.setEnabled(False)
         view.copy_action.triggered.connect(lambda: self.copy_tags_requested.emit(self._tag_ids))
-        view.scroll_container.addActions([view.copy_action, view.pin_action])
-        view.scroll_container.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
     def set_tag_ids(self, tag_ids: list[int]) -> None:
         """Show tiles for these tags."""
@@ -57,11 +52,6 @@ class TagTileList(TileList):
 
         for capsule in self._capsules:
             capsule.set_clickable(self._are_capsules_clickable)
-
-    def add_background_actions(self, actions: list[QAction]) -> None:
-        """Add these actions to the background's context menu."""
-        view = self.layout()
-        view.scroll_container.insertActions(view.pin_action, actions)
 
     def set_capsules_clickable(self, clickable: bool) -> None:
         self._are_capsules_clickable = clickable
