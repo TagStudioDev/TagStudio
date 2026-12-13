@@ -36,17 +36,15 @@ class TagListsState(QObject):
     def is_pinned(self, tag_id: int) -> bool:
         return tag_id in self._pinned_tag_ids
 
-    def set_pinned(self, tag_id: int, is_pinned: bool) -> None:
-        """Pin or unpin a tag in the open library."""
-        if is_pinned:
-            self._pinned_tag_ids.add(tag_id)
-        else:
-            self._pinned_tag_ids.discard(tag_id)
-        self._save_pinned_tags()
+    def are_all_pinned(self, tag_ids: list[int]) -> bool:
+        return all(self.is_pinned(tag_id) for tag_id in tag_ids)
 
-    def clear_pinned_tags(self) -> None:
-        """Clear the pinned tags for the current library."""
-        self._pinned_tag_ids.clear()
+    def set_pinned(self, tag_ids: list[int], is_pinned: bool) -> None:
+        """Pin or unpin these tags in the current library."""
+        if is_pinned:
+            self._pinned_tag_ids |= set(tag_ids)
+        else:
+            self._pinned_tag_ids -= set(tag_ids)
         self._save_pinned_tags()
 
     def _save_pinned_tags(self) -> None:
@@ -82,7 +80,7 @@ class TagListsState(QObject):
         self.recent_tags_changed.emit()
 
     def load(self) -> None:
-        """Read the open library's pinned and recent tags."""
+        """Read the current library's pinned and recent tags."""
         # NOTE: Tags that don't match ones in the library are skipped.
         library_dir = unwrap(self._lib.library_dir)
         self._library_state = LibraryState.load(library_dir / TS_FOLDER_NAME / LIBRARY_STATE_NAME)
@@ -95,7 +93,7 @@ class TagListsState(QObject):
         self.recent_tags_changed.emit()
 
     def close(self) -> None:
-        """Close the open library's tag lists, saving its recent tags if they changed."""
+        """Close the current library's tag lists, saving its recent tags if they changed."""
         if self._has_unsaved_recent_tags:
             self._library_state.save()
         self._library_state = LibraryState()

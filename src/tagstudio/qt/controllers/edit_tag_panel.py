@@ -128,7 +128,6 @@ class EditTagPanel(ModalContent):
         super().hideEvent(event)
 
     def _on_tags_edited(self, tag_ids: set[int]) -> None:
-        """Show the parent tags and categories again after any tags are edited or deleted."""
         deleted_ids = {tag_id for tag_id in tag_ids if self._lib.get_cached_tag(tag_id) is None}
         self.parent_ids -= deleted_ids
         self.exclusion_ids -= deleted_ids

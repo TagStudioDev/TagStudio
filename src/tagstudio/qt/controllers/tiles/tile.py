@@ -30,6 +30,7 @@ class Tile(QWidget):
 
         self.setLayout(TileView())
         self.addAction(self.layout().copy_action)
+        self.addAction(self.layout().pin_action)
         self.set_title(title)
         self.setStyleSheet(container_style())
 
@@ -61,6 +62,17 @@ class Tile(QWidget):
             view.copy_button.clicked.connect(callback)
             view.copy_button.clicked.connect(lambda: self._set_copied(is_copied=True))
             view.copy_action.triggered.connect(callback)
+            view.copy_action.triggered.connect(lambda: self._set_copied(is_copied=True))
+
+    def set_pin_callback(self, callback: Callable[[], None] | None = None, label: str = "") -> None:
+        pin_action = self.layout().pin_action
+        with catch_warnings(record=True):
+            pin_action.triggered.disconnect()
+
+        pin_action.setText(label)
+        pin_action.setVisible(callback is not None)
+        if callback:
+            pin_action.triggered.connect(callback)
 
     def _set_copied(self, is_copied: bool) -> None:
         if is_copied != self._is_copied:
@@ -129,6 +141,8 @@ class Tile(QWidget):
             self._restyle()
             is_handled = super().event(event)
             self._is_menu_open = False
+            if not self.underMouse():
+                self._set_copied(is_copied=False)
             self._restyle()
             return is_handled
         return super().event(event)
@@ -149,8 +163,6 @@ class Tile(QWidget):
             layout.edit_button.setHidden(False)
         if self.remove_callback:
             layout.remove_button.setHidden(False)
-        # NOTE: Leaving for a context menu skips hover events
-        self.update()
         return super().enterEvent(event)
 
     @override

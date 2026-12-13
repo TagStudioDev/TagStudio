@@ -59,11 +59,15 @@ class TileList(InsetFrame):
         self._has_tag_exclude = has_tag_exclude
         self._tiles: list[Tile] = []
         self._capsules: list[Capsule] = []
+        self._pin_all_tag_ids: list[int] = []
 
         self.setLayout(TileListView())
-        scroll_bar = self.layout().scroll_area.verticalScrollBar()
-        scroll_bar.rangeChanged.connect(self._toggle_scroll_bar)
         view = self.layout()
+        scroll_bar = view.scroll_area.verticalScrollBar()
+        scroll_bar.rangeChanged.connect(self._toggle_scroll_bar)
+        tag_lists_state.pinned_tags_changed.connect(self._update_tile_pin_actions)
+        tag_lists_state.pinned_tags_changed.connect(self._update_pin_all_action)
+        view.pin_action.triggered.connect(lambda: self._toggle_pinned(self._pin_all_tag_ids))
         self._key_navigation = CapsuleKeyNavigation(self, view.scroll_area, view.scroll_layout)
 
     @override
@@ -214,20 +218,60 @@ class TileList(InsetFrame):
                 inner_widget = self._create_tag_data()
                 container.set_inner_widget(inner_widget)
             inner_widget.set_tags(tag_group.tags, tag_group.category)
-            tag_ids = [tag.id for tag in tag_group.tags]
+            tag_ids = inner_widget.tag_ids
             container.set_copy_callback(
                 lambda: self.copy_tags_requested.emit(tag_ids),
                 Translations.format("edit.copy_items", items=tag_and_field_counts(len(tag_ids), 0)),
             )
+            self._set_pin_callback(container, tag_ids)
         else:
             text = f"<i>{Translations['field.mixed_data']}</i>"
             inner_widget = TextData("Mixed Tags", text)  # NOTE: Unlocalized but unused
             container.set_inner_widget(inner_widget)
             container.set_copy_callback()
+            container.set_pin_callback()
 
         container.set_edit_callback()
         container.set_remove_callback()
         container.setHidden(False)
+
+    def _update_tile_pin_actions(self) -> None:
+        """Update the tag tiles' pin actions to match the pinned tags."""
+        for tile in self._tiles:
+            tag_data = tile.get_inner_widget()
+            if isinstance(tag_data, TagData):
+                self._set_pin_callback(tile, tag_data.tag_ids)
+
+    def _set_pin_callback(self, tile: Tile, tag_ids: list[int]) -> None:
+        tile.set_pin_callback(
+            lambda: self._toggle_pinned(tag_ids),
+            Translations.format(
+                "tag.unpin_items"
+                if self._tag_lists_state.are_all_pinned(tag_ids)
+                else "tag.pin_items",
+                items=tag_and_field_counts(len(tag_ids), 0),
+            ),
+        )
+
+    def _set_pin_all_tag_ids(self, tag_ids: list[int]) -> None:
+        self._pin_all_tag_ids = tag_ids
+        self._update_pin_all_action()
+
+    def _update_pin_all_action(self) -> None:
+        """Update the "Pin All" action to match the pinned tags."""
+        items = tag_and_field_counts(len(self._pin_all_tag_ids), 0)
+        if not self._pin_all_tag_ids:
+            text = Translations["tag.pin.plural"]
+        elif self._tag_lists_state.are_all_pinned(self._pin_all_tag_ids):
+            text = Translations.format("tag.unpin_all_items", items=items)
+        else:
+            text = Translations.format("tag.pin_all_items", items=items)
+        pin_action = self.layout().pin_action
+        pin_action.setText(text)
+        pin_action.setEnabled(bool(self._pin_all_tag_ids))
+
+    def _toggle_pinned(self, tag_ids: list[int]) -> None:
+        self._tag_lists_state.set_pinned(tag_ids, not self._tag_lists_state.are_all_pinned(tag_ids))
 
     def _create_tag_data(self) -> TagData:
         tag_data = TagData(

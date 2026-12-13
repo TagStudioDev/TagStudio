@@ -93,7 +93,7 @@ class EntryTileList(TileList):
         view.copy_action.setEnabled(has_copy)
         view.copy_action.setText(
             Translations.format(
-                "edit.copy_items", items=tag_and_field_counts(tag_count, field_count)
+                "edit.copy_all_items", items=tag_and_field_counts(tag_count, field_count)
             )
             if has_copy
             else Translations["edit.copy_tags_and_fields"]
@@ -111,9 +111,14 @@ class EntryTileList(TileList):
             else Translations["edit.paste_tags_and_fields"]
         )
 
+        self._set_pin_all_tag_ids(self._shown_tag_ids if tag_count else [])
+
         background = view.scroll_container
         QMenu.exec(
-            [view.copy_action, view.paste_action], background.mapToGlobal(pos), None, background
+            [view.copy_action, view.paste_action, view.pin_action],
+            background.mapToGlobal(pos),
+            None,
+            background,
         )
 
     @property
@@ -370,7 +375,6 @@ class EntryTileList(TileList):
             container.set_title(field.name)
             inner_widget = TextData(title, field.name)
             container.set_inner_widget(inner_widget)
-            container.set_copy_callback()
             container.set_remove_callback(
                 lambda: self.remove_message_box(
                     prompt=self.remove_field_prompt(field.name),
@@ -386,6 +390,10 @@ class EntryTileList(TileList):
         )
 
         container = self._tile(index)
+        container.set_copy_callback()
+        container.set_edit_callback()
+        container.set_remove_callback()
+        container.set_pin_callback()
 
         container.set_content_inset(HALF_PAD)
 

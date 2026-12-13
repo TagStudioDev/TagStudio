@@ -61,8 +61,7 @@ def test_pinned_tags_sorted_by_name(
     qtbot.addWidget(panel)
     foo_id, bar_id = (library.get_tag_ids_by_name(name).pop() for name in ("foo", "bar"))
 
-    tag_lists_state.set_pinned(foo_id, is_pinned=True)
-    tag_lists_state.set_pinned(bar_id, is_pinned=True)
+    tag_lists_state.set_pinned([foo_id, bar_id], is_pinned=True)
 
     tag_data = panel.pinned_tags._tiles[0].get_inner_widget()
     assert isinstance(tag_data, TagData)

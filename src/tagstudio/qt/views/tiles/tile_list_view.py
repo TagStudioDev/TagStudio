@@ -30,6 +30,10 @@ class TileListView(QHBoxLayout):
         self.paste_action = QAction(Translations["edit.paste_tags_and_fields"], self)
         self.paste_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditPaste))
         self.paste_action.setIconVisibleInMenu(True)
+        self.pin_action = QAction(Translations["tag.pin.plural"], self)
+        self.pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
+        self.pin_action.setIconVisibleInMenu(True)
+        self.pin_action.setEnabled(False)
         self.scroll_container.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
 
         self.scroll_area = QScrollArea()

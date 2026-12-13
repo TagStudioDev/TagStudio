@@ -195,7 +195,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
             lambda tag_id=item.id: capsule.set_pinned(self._tag_lists_state.is_pinned(tag_id))
         )
         capsule.on_pin.connect(
-            lambda is_pinned, tag_id=item.id: self._tag_lists_state.set_pinned(tag_id, is_pinned)
+            lambda is_pinned, tag_id=item.id: self._tag_lists_state.set_pinned([tag_id], is_pinned)
         )
         capsule.on_copy.connect(lambda tag_id=item.id: self.copy_tag_requested.emit(tag_id))
         capsule.on_delete.connect(lambda tag_id=item.id: self.delete_tag_requested.emit(tag_id))

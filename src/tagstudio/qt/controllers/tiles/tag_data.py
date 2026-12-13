@@ -47,6 +47,7 @@ class TagData(TileData):
         self._remove_label = remove_label
         self._has_exclude = has_exclude
         self._capsules: list[Capsule] = []
+        self._tag_ids: list[int] = []
         super().__init__(title, CapsuleFlowLayout())
         self.setObjectName("tag_data")
 
@@ -59,6 +60,10 @@ class TagData(TileData):
     @property
     def capsules(self) -> list[Capsule]:
         return self._capsules
+
+    @property
+    def tag_ids(self) -> list[int]:
+        return self._tag_ids
 
     def set_tags(self, tags: Iterable[CachedTag], category: CachedTag | None = None) -> None:
         tags_ = sorted(list(tags), key=lambda tag: self._lib.tag_display_name(tag).casefold())
@@ -74,6 +79,7 @@ class TagData(TileData):
                 widget.deleteLater()
 
         self._capsules = []
+        self._tag_ids = [tag.id for tag in tags_]
         for tag in tags_:
             capsule = Capsule(
                 edit_label=Translations["tag.edit"],
@@ -103,7 +109,7 @@ class TagData(TileData):
                 )
             )
             capsule.on_pin.connect(
-                lambda is_pinned, t=tag: self._tag_lists_state.set_pinned(t.id, is_pinned)
+                lambda is_pinned, t=tag: self._tag_lists_state.set_pinned([t.id], is_pinned)
             )
             capsule.on_copy.connect(lambda t=tag: self.copy_tag_requested.emit(t.id))
             capsule.on_delete.connect(lambda t=tag: self.delete_tag_requested.emit(t.id))

@@ -79,7 +79,6 @@ class TagSearchPanel(SearchPanel[int]):
         super().hideEvent(event)
 
     def _on_tags_edited(self, tag_ids: set[int]) -> None:  # pyright: ignore[reportUnusedParameter]
-        """Search again after tags are edited or deleted."""
         self.update_items(self.get_search_query())
 
     @override
@@ -158,7 +157,7 @@ class TagSearchPanel(SearchPanel[int]):
                 lambda tag_id=item: capsule.set_pinned(tag_lists_state.is_pinned(tag_id))
             )
             capsule.on_pin.connect(
-                lambda is_pinned, tag_id=item: tag_lists_state.set_pinned(tag_id, is_pinned)
+                lambda is_pinned, tag_id=item: tag_lists_state.set_pinned([tag_id], is_pinned)
             )
         capsule.on_copy.connect(lambda tag_id=item: self.copy_tag_requested.emit(tag_id))
         capsule.on_delete.connect(lambda tag_id=item: self.delete_tag_requested.emit(tag_id))

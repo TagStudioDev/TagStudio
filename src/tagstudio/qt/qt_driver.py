@@ -152,6 +152,7 @@ class QtDriver(BaseDriver, QObject):
         self.entry_state = EntryState(self.lib, self.library_pool)
         self.selection: SelectionState[int] = SelectionState(lambda: self.navigator.frame_content)
         self.copy_buffer: dict[str, list[Any]] = {"fields": [], "tags": []}
+        self.entry_state.tags_edited.connect(self._on_tags_edited)
 
         # Thumbnail Grid
         self.thumb_job_queue: Queue = Queue()
@@ -607,7 +608,7 @@ class QtDriver(BaseDriver, QObject):
         self.main_window.search_bar.set_query("")
         self.main_window.tagging_panel.tag_search.set_search_query("")
         self.tag_lists_state.close()
-        self.copy_buffer = {"fields": [], "tags": []}
+        self.set_copy_buffer([], [])
         self.main_window.set_results_text("")
         scrollbar: QScrollArea = self.main_window.thumb_grid.scroll_area
         scrollbar.verticalScrollBar().setValue(0)
@@ -682,6 +683,18 @@ class QtDriver(BaseDriver, QObject):
     def set_copy_buffer(self, tag_ids: list[int], fields: list[Any]) -> None:
         self.copy_buffer = {"fields": fields, "tags": tag_ids}
         self.main_window.menu_bar.update_clipboard_actions()
+        self.main_window.tagging_panel.set_copied_tag_ids(tag_ids)
+
+    def _on_tags_edited(self, tag_ids: set[int]) -> None:
+        # Remove deleted tags from the copy buffer
+        copied_tag_ids = self.copy_buffer["tags"]
+        kept_tag_ids = [
+            tag_id
+            for tag_id in copied_tag_ids
+            if tag_id not in tag_ids or self.lib.get_cached_tag(tag_id) is not None
+        ]
+        if len(kept_tag_ids) != len(copied_tag_ids):
+            self.set_copy_buffer(kept_tag_ids, self.copy_buffer["fields"])
 
     def can_paste(self) -> bool:
         return bool(

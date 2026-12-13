@@ -16,8 +16,7 @@ from tagstudio.qt.tag_lists_state import TagListsState
 def test_pinned_tags_load_from_library_state_file(library: Library):
     state = TagListsState(library, AppSettings())
     state.load()
-    state.set_pinned(TAG_ARCHIVED, is_pinned=True)
-    state.set_pinned(TAG_FAVORITE, is_pinned=True)
+    state.set_pinned([TAG_ARCHIVED, TAG_FAVORITE], is_pinned=True)
 
     reloaded_state = TagListsState(library, AppSettings())
     reloaded_state.load()
@@ -28,7 +27,7 @@ def test_pinned_tags_load_from_library_state_file(library: Library):
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
 def test_pinned_tags_leave_out_deleted_tags(library: Library, tag_lists_state: TagListsState):
     tag_id = library.tags[-1].id
-    tag_lists_state.set_pinned(tag_id, is_pinned=True)
+    tag_lists_state.set_pinned([tag_id], is_pinned=True)
     library.remove_tag(tag_id)
 
     tag_lists_state.load()
@@ -37,13 +36,13 @@ def test_pinned_tags_leave_out_deleted_tags(library: Library, tag_lists_state: T
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
-def test_pinned_tags_clear_from_library_state_file(tag_lists_state: TagListsState):
-    tag_lists_state.set_pinned(TAG_FAVORITE, is_pinned=True)
-    tag_lists_state.clear_pinned_tags()
+def test_pinned_tags_unpin_from_library_state_file(tag_lists_state: TagListsState):
+    tag_lists_state.set_pinned([TAG_ARCHIVED, TAG_FAVORITE], is_pinned=True)
+    tag_lists_state.set_pinned([TAG_FAVORITE], is_pinned=False)
 
     tag_lists_state.load()
 
-    assert tag_lists_state.pinned_tag_ids == set()
+    assert tag_lists_state.pinned_tag_ids == {TAG_ARCHIVED}
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)

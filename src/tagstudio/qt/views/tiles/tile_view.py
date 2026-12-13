@@ -55,6 +55,11 @@ class TileView(QVBoxLayout):
         self.copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
         self.copy_action.setIconVisibleInMenu(True)
 
+        self.pin_action = QAction(self)
+        self.pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
+        self.pin_action.setIconVisibleInMenu(True)
+        self.pin_action.setVisible(False)
+
         self.edit_button = FlatButton(
             self._rm.edit_icon_solid, self._rm.edit_icon_solid, _ICON_SIZE, _BUTTON_SIZE
         )
