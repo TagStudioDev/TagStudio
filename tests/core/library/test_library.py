@@ -3,6 +3,7 @@
 
 
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -416,6 +417,74 @@ def test_update_entry_with_multiple_identical_text_fields(library: Library, entr
     values = {field.id: field.value for field in entry.text_fields}
     assert values.pop(title_field.id) == "new value"
     assert list(values.values()) == [""]
+
+
+def test_add_field_to_entries_returns_created_rows(library: Library, entry_full: Entry):
+    created = library.add_field_to_entries(
+        [entry_full.id, 2], field=TextField(name="Notes", value="n")
+    )
+
+    assert {row.entry_id for row in created} == {entry_full.id, 2}
+    assert all(row.id is not None for row in created)
+    reloaded = {
+        entry.id: {field.name: field.value for field in entry.fields}
+        for entry in library.get_entries_full([entry_full.id, 2])
+    }
+    assert reloaded[entry_full.id]["Notes"] == "n"
+    assert reloaded[2]["Notes"] == "n"
+
+
+def test_chunked_multi_entry_fields(library: Library, monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr("tagstudio.core.library.alchemy.library.MAX_SQL_VARIABLES", 2)
+    entry_ids = library.add_entries(
+        [
+            Entry(
+                path=Path(f"chunk-{index}.txt"),
+                fields=[
+                    TextField(name="Title", value="same"),
+                    DatetimeField(name="Date", value="2024-01-01 00:00:00"),
+                ],
+            )
+            for index in range(5)
+        ]
+    )
+    library.add_tags_to_entries(entry_ids, 1000)
+
+    loaded = library.get_entries_fields_and_tag_ids(entry_ids)
+    assert [entry.id for entry, _, _ in loaded] == list(entry_ids)
+    assert all(1000 in tag_ids for _, tag_ids, _ in loaded)
+    assert all(
+        [field.class_name for field in fields] == ["TextField", "DatetimeField"]
+        for _, _, fields in loaded
+    )
+
+    text_rows = [
+        next(field for field in fields if isinstance(field, TextField)) for _, _, fields in loaded
+    ]
+    datetime_rows = [
+        next(field for field in fields if isinstance(field, DatetimeField))
+        for _, _, fields in loaded
+    ]
+    library.update_text_field(entry_ids, text_rows, "Title", "updated", is_multiline=False)
+    library.update_datetime_field(
+        entry_ids,
+        datetime_rows,
+        "Date",
+        datetime.fromisoformat("2024-05-01 00:00:00"),
+    )
+
+    reloaded = library.get_entries_fields_and_tag_ids(entry_ids)
+    for _, _, fields in reloaded:
+        assert fields[0].value == "updated"
+        assert fields[1].value == "2024-05-01 00:00:00"
+
+    library.remove_entry_field(text_rows, list(entry_ids))
+    after_remove = library.get_entries_fields_and_tag_ids(entry_ids)
+    for _, _, fields in after_remove:
+        assert [field.class_name for field in fields] == ["DatetimeField"]
+
+    untouched = unwrap(library.get_entry_full(1))
+    assert untouched.text_fields[0].value == "I'm a Test Title"
 
 
 def test_mirror_entry_fields(library: Library):

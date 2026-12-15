@@ -89,7 +89,7 @@ class TagColorManager(ModalContent):
                         self.setup_color_groups(),
                         ()
                         if len(self.driver.selection.selected) < 1
-                        else tiles.update_from_entry(self.driver.selection.selected[0]),
+                        else tiles.update_from_entries(self.driver.selection.selected),
                     )
                 )
                 tile = Tile(self.driver.lib.get_namespace_name(group))
@@ -104,7 +104,7 @@ class TagColorManager(ModalContent):
                                 self.setup_color_groups(),
                                 ()
                                 if len(self.driver.selection.selected) < 1
-                                else tiles.update_from_entry(self.driver.selection.selected[0]),
+                                else tiles.update_from_entries(self.driver.selection.selected),
                             ),
                         )
                     )

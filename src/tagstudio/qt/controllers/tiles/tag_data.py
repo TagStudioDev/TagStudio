@@ -51,9 +51,14 @@ class TagData(TileData):
     def set_entries(self, entries: list[int]) -> None:
         self._entries = entries
 
-    def set_tags(self, tags: Iterable[CachedTag], category: CachedTag | None = None) -> None:
+    def set_tags(
+        self,
+        tags: Iterable[CachedTag],
+        category: CachedTag | None = None,
+        is_partial: bool = False,
+    ) -> None:
         tags_ = sorted(list(tags), key=lambda tag: self._lib.tag_display_name(tag).casefold())
-        logger.info("[TagData] Tags:", tags=tags)
+        logger.info("[TagData] Tags:", tags=tags, is_partial=is_partial)
 
         layout = self.layout()
         focus_widget = QApplication.focusWidget()
@@ -64,6 +69,11 @@ class TagData(TileData):
                 widget.hide()
                 widget.deleteLater()
 
+        remove_label = (
+            Translations["tag.remove_from_entries"]
+            if len(self._entries) > 1
+            else Translations["tag.remove_from_entry"]
+        )
         for tag in tags_:
             capsule = Capsule(
                 edit_label=Translations["tag.edit"],
@@ -79,9 +89,11 @@ class TagData(TileData):
                     if category is not None
                     else None
                 ),
-                remove_label=Translations["tag.remove_from_entry"],
+                apply_label=Translations["tag.apply_to_all_selected"] if is_partial else None,
+                remove_label=remove_label,
                 is_tag=True,
             )
+            capsule.set_partial(is_partial)
             capsule.layout().button.setFocusPolicy(Qt.FocusPolicy.TabFocus)  # Keep grid focus
             capsule.set_text(self._lib.tag_display_name(tag))
             capsule.set_color_group(tag.color)
@@ -101,6 +113,8 @@ class TagData(TileData):
             if category is not None:
                 capsule.on_exclude.connect(lambda t=tag, c=category: self._on_exclude(t, c))
             capsule.on_remove.connect(lambda t=tag: self._on_remove(t))
+            if is_partial:
+                capsule.on_apply.connect(lambda t=tag: self._on_apply(t))
             capsule.on_edit.connect(lambda t=tag: self._on_edit(t))
             capsule.on_search.connect(lambda t=tag: self._on_search(t))
             layout.addWidget(capsule)
@@ -137,6 +151,10 @@ class TagData(TileData):
         logger.info("[TagData] remove_tag", selected=self._entries)
 
         self._driver.entry_state.remove_tags(self._entries, tag.id)
+
+    def _on_apply(self, tag: CachedTag) -> None:
+        """Add a partial tag to every selected entry."""
+        self._driver.entry_state.add_tags(self._entries, tag.id)
 
     def _on_exclude(self, tag: CachedTag, category: CachedTag) -> None:
         self._driver.library_pool.start(

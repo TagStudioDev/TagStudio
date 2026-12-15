@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 import typing
-from datetime import datetime as dt
 from enum import IntEnum
 from functools import partial
 from pathlib import Path
@@ -15,23 +14,12 @@ from PySide6.QtCore import QSize, Signal
 from PySide6.QtGui import QHideEvent, QResizeEvent, QShortcut
 from PySide6.QtWidgets import QSplitter, QWidget
 
-from tagstudio.core.library.alchemy.fields import (
-    BaseField,
-    BaseFieldTemplate,
-    DatetimeField,
-    DatetimeFieldTemplate,
-    TextField,
-    TextFieldTemplate,
-)
+from tagstudio.core.library.alchemy.fields import BaseFieldTemplate
 from tagstudio.core.utils.types import unwrap
-from tagstudio.i18n.translations import Translations, field_type_name
 from tagstudio.qt.app_state import AppState
-from tagstudio.qt.controllers.edit_text import EditText
 from tagstudio.qt.controllers.file_attributes import FileAttributeData
-from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.size_animation import SizeAnimation
 from tagstudio.qt.controllers.tiles.tile_list import TileList
-from tagstudio.qt.mixed.datetime_picker import DatetimePicker
 from tagstudio.qt.views.inspector_view import InspectorView
 from tagstudio.qt.views.styles.tagstudio_style import set_at_limit
 
@@ -111,11 +99,12 @@ class Inspector(QWidget):
 
     def _on_tags_changed(self, entry_ids: set[int], redraw: bool = False) -> None:
         selected = self._driver.selection.selected
-        if len(selected) == 1 and selected[0] in entry_ids:
-            containers = self.layout().containers
-            containers.show_current_tags(selected[0], redraw=redraw)
-            self._update_added_tags()
-            containers.update_from_entry(selected[0], on_loaded=self._update_added_tags)
+        if not selected or not set(selected).intersection(entry_ids):
+            return
+        containers = self.layout().containers
+        containers.show_current_tags(selected, redraw=redraw)
+        self._update_added_tags()
+        containers.update_from_entries(selected, on_loaded=self._update_added_tags)
 
     def _update_added_tags(self) -> None:
         self.layout().tag_search_box.added = self.layout().containers.tags
@@ -206,50 +195,12 @@ class Inspector(QWidget):
         self.layout().tag_search_box.item_chosen.connect(self._add_tag_to_selected)
 
     def _add_field_to_selected(self, template: BaseFieldTemplate) -> None:
-        self.layout().containers.add_field_to_selected(template)
-        # TODO: Allow editing of fields across multiple entries at once.
+        created = self.layout().containers.add_field_to_selected(template)
         selected = self._driver.selection.selected
-        if len(selected) == 1:
-            if self._driver.app_settings.edit_field_on_add:
-                entry = self._lib.get_entry_full(selected[0])
-                if entry is not None:
-                    entry_field = None
-                    if isinstance(template, TextFieldTemplate):
-                        entry_field = entry.text_fields[-1]
-                    elif isinstance(template, DatetimeFieldTemplate):
-                        entry_field = entry.datetime_fields[-1]
-                    if entry_field is not None:
-                        self._edit_field(entry.id, entry_field)
-
-            self.layout().containers.update_from_entry(selected[0])
-
-    def _edit_field(self, entry_id: int, field: BaseField) -> None:
-        # TODO: A lot of this code is similar to or straight up shared with TileList.
-        # It's possible to reuse it later, after a TileList refactor.
-        field_type = field_type_name(field.class_name)
-
-        if type(field) is TextField:
-            edit_modal = Modal(
-                EditText(field.name, field.value, field.is_multiline),
-                window_title=f"{Translations['field.edit']} ({field_type})",
-                is_savable=True,
-                inline_title=False,
-            )
-            edit_modal.saved_data.connect(
-                partial(self.layout().containers.update_text_field_callback, field, entry_id)
-            )
-            edit_modal.show()
-        elif type(field) is DatetimeField:
-            edit_modal = Modal(
-                DatetimePicker(self._driver, field.name, field.value or dt.now()),
-                window_title=f"{Translations['field.edit']} ({field_type})",
-                is_savable=True,
-                inline_title=False,
-            )
-            edit_modal.saved_data.connect(
-                partial(self.layout().containers.update_datetime_field_callback, field, entry_id)
-            )
-            edit_modal.show()
+        if created and self._driver.app_settings.edit_field_on_add:
+            self.layout().containers.edit_fields(created)
+        if selected:
+            self.layout().containers.update_from_entries(selected)
 
     def _add_tag_to_selected(self, tag_id: int) -> None:
         self.layout().containers.add_tags_to_selected(tag_id)
@@ -284,7 +235,9 @@ class Inspector(QWidget):
                 self._current_stats = None
                 self.layout().file_attrs.update_multi_selection(len(selected))
                 self.layout().file_attrs.update_dates()
-                self.layout().containers.hide_containers()  # TODO: Allow for mixed editing
+                self.layout().containers.update_from_entries(
+                    selected, on_loaded=self._update_added_tags
+                )
                 self.window().setWindowFilePath("")
                 self._set_selection_callback()
 

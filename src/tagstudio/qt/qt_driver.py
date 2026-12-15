@@ -1163,8 +1163,8 @@ class QtDriver(BaseDriver, QObject):
                         self.lib.add_field_to_entries(id, field=field)
         if self.copy_buffer["tags"]:
             self.entry_state.add_tags(self.selection.selected, self.copy_buffer["tags"])
-        elif len(self.selection.selected) == 1:
-            self.main_window.inspector.containers.update_from_entry(self.selection.selected[0])
+        elif self.copy_buffer["fields"] and self.selection.selected:
+            self.main_window.inspector.containers.update_from_entries(self.selection.selected)
 
     def update_recent_lib_menu(self):
         """Update the recent library menu."""

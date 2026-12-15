@@ -110,6 +110,19 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
+def _chunked_ids(ids: Sequence[int], size: int | None = None) -> Iterator[Sequence[int]]:
+    """Yield `ids` in slices that stay under SQLite's bind-variable limit."""
+    chunk_size = MAX_SQL_VARIABLES if size is None else size
+    for start in range(0, len(ids), chunk_size):
+        yield ids[start : start + chunk_size]
+
+
+def _field_rows(field: BaseField | Sequence[BaseField]) -> list[BaseField]:
+    if isinstance(field, BaseField):
+        return [field]
+    return list(field)
+
+
 class ReservedNamespaceError(Exception):
     """Raise during an unauthorized attempt to create or modify a reserved namespace value.
 
@@ -749,6 +762,58 @@ class Library:
             for entry in entries:
                 yield entry
                 session.expunge(entry)
+
+    def get_entries_fields_and_tag_ids(
+        self, entry_ids: Sequence[int]
+    ) -> list[tuple[Entry, set[int], list[BaseField]]]:
+        """Load entries with their field rows and tag IDs, without full tag graphs.
+
+        Results keep `entry_ids` order. Missing IDs are omitted. Field rows are ordered the same
+        way as `Entry.fields`: text fields by id, then datetime fields by id.
+        """
+        ordered_ids = list(entry_ids)
+        if not ordered_ids:
+            return []
+
+        entries: dict[int, Entry] = {}
+        tag_ids: dict[int, set[int]] = {entry_id: set() for entry_id in ordered_ids}
+        text_fields: dict[int, list[TextField]] = {entry_id: [] for entry_id in ordered_ids}
+        datetime_fields: dict[int, list[DatetimeField]] = {entry_id: [] for entry_id in ordered_ids}
+
+        with Session(self.engine) as session:
+            for chunk in _chunked_ids(ordered_ids):
+                for entry in session.scalars(select(Entry).where(Entry.id.in_(chunk))).all():
+                    session.expunge(entry)
+                    make_transient(entry)
+                    entries[entry.id] = entry
+                tag_stmt = select(TagEntry).where(TagEntry.entry_id.in_(chunk))
+                for tag_entry in session.scalars(tag_stmt).all():
+                    tag_ids[tag_entry.entry_id].add(tag_entry.tag_id)
+                text_stmt = (
+                    select(TextField).where(TextField.entry_id.in_(chunk)).order_by(TextField.id)
+                )
+                for field in session.scalars(text_stmt).all():
+                    session.expunge(field)
+                    make_transient(field)
+                    text_fields[field.entry_id].append(field)
+                datetime_stmt = (
+                    select(DatetimeField)
+                    .where(DatetimeField.entry_id.in_(chunk))
+                    .order_by(DatetimeField.id)
+                )
+                for field in session.scalars(datetime_stmt).all():
+                    session.expunge(field)
+                    make_transient(field)
+                    datetime_fields[field.entry_id].append(field)
+
+        loaded: list[tuple[Entry, set[int], list[BaseField]]] = []
+        for entry_id in ordered_ids:
+            entry = entries.get(entry_id)
+            if entry is None:
+                continue
+            fields: list[BaseField] = [*text_fields[entry_id], *datetime_fields[entry_id]]
+            loaded.append((entry, tag_ids[entry_id], fields))
+        return loaded
 
     def get_entry_full_by_path(self, path: Path) -> Entry | None:
         """Get the entry with the corresponding path."""
@@ -1440,78 +1505,99 @@ class Library:
 
     def remove_entry_field(
         self,
-        field: BaseField,
+        field: BaseField | Sequence[BaseField],
         entry_ids: list[int],
     ) -> None:
-        field_type = type(field)
+        """Delete one or more concrete field rows.
 
+        `entry_ids` is kept for callers that still pass the entries being edited. Rows are deleted
+        by their primary keys, in chunks, so the same field can be removed from every selected
+        entry instead of only the row whose id was passed in.
+        """
+        rows = _field_rows(field)
         logger.info(
             "remove_entry_field",
-            field=field,
-            type=field_type,
+            field_ids=[row.id for row in rows],
             entry_ids=entry_ids,
         )
+        if not rows:
+            return
 
         with Session(self.engine) as session:
-            # remove all fields matching entry and field_type
-            delete_stmt = delete(field_type).where(
-                and_(
-                    field_type.id == field.id,
-                )
-            )
-
-            session.execute(delete_stmt)
+            ids_by_type: dict[type[BaseField], list[int]] = {}
+            for row in rows:
+                ids_by_type.setdefault(type(row), []).append(row.id)
+            for field_type, field_ids in ids_by_type.items():
+                for chunk in _chunked_ids(field_ids):
+                    session.execute(delete(field_type).where(field_type.id.in_(chunk)))
             session.commit()
 
     def update_text_field(
         self,
         entry_ids: list[int] | int,
-        field: TextField,
+        field: TextField | Sequence[TextField],
         name: str,
         value: str,
         is_multiline: bool,
     ):
-        """Update a TextField field on one or more Entries."""
+        """Update one or more TextField rows on one or more Entries."""
         if isinstance(entry_ids, int):
             entry_ids = [entry_ids]
+        field_ids = [row.id for row in _field_rows(field)]
+        if not field_ids or not entry_ids:
+            return
 
-        field_type = type(field)
-
+        # Leave room for the 3 bound SET values (name, value, is_multiline).
+        chunk_size = max(1, (MAX_SQL_VARIABLES - 3) // 2)
         with Session(self.engine) as session:
-            update_stmt = (
-                update(field_type)
-                .where(and_(field_type.id == field.id, field_type.entry_id.in_(entry_ids)))
-                .values(name=name, value=value, is_multiline=is_multiline)
-            )
-
-            session.execute(update_stmt)
+            for id_chunk in _chunked_ids(field_ids, chunk_size):
+                for entry_chunk in _chunked_ids(entry_ids, chunk_size):
+                    session.execute(
+                        update(TextField)
+                        .where(
+                            and_(TextField.id.in_(id_chunk), TextField.entry_id.in_(entry_chunk))
+                        )
+                        .values(name=name, value=value, is_multiline=is_multiline)
+                    )
             session.commit()
 
     def update_datetime_field(
         self,
         entry_ids: list[int] | int,
-        field: DatetimeField,
+        field: DatetimeField | Sequence[DatetimeField],
         name: str,
         value: datetime,
     ):
-        """Update a DatetimeField field on one or more Entries."""
+        """Update one or more DatetimeField rows on one or more Entries."""
         if isinstance(entry_ids, int):
             entry_ids = [entry_ids]
+        field_ids = [row.id for row in _field_rows(field)]
+        if not field_ids or not entry_ids:
+            return
 
-        field_type = type(field)
-
+        # Leave room for the 2 bound SET values (name, value).
+        chunk_size = max(1, (MAX_SQL_VARIABLES - 2) // 2)
         with Session(self.engine) as session:
-            update_stmt = (
-                update(field_type)
-                .where(and_(field_type.id == field.id, field_type.entry_id.in_(entry_ids)))
-                .values(name=name, value=value)
-            )
-
-            session.execute(update_stmt)
+            for id_chunk in _chunked_ids(field_ids, chunk_size):
+                for entry_chunk in _chunked_ids(entry_ids, chunk_size):
+                    session.execute(
+                        update(DatetimeField)
+                        .where(
+                            and_(
+                                DatetimeField.id.in_(id_chunk),
+                                DatetimeField.entry_id.in_(entry_chunk),
+                            )
+                        )
+                        .values(name=name, value=value)
+                    )
             session.commit()
 
-    def add_field_to_entries(self, entry_ids: list[int] | int, field: BaseField) -> bool:
-        """Add a field object to an Entry."""
+    def add_field_to_entries(self, entry_ids: list[int] | int, field: BaseField) -> list[BaseField]:
+        """Add a field object to one or more entries.
+
+        Returns:
+            The created field rows, with primary keys populated. Empty when nothing was added.
+        """
         if isinstance(entry_ids, int):
             entry_ids = [entry_ids]
 
@@ -1523,17 +1609,23 @@ class Library:
             value=field.value,
         )
 
+        created: list[BaseField] = []
         with Session(self.engine) as session:
             for entry_id in entry_ids:
                 try:
-                    session.add(field.clone_with_entry_id(entry_id))
+                    clone = field.clone_with_entry_id(entry_id)
+                    session.add(clone)
                     session.commit()
+                    session.refresh(clone)
+                    session.expunge(clone)
+                    make_transient(clone)
+                    created.append(clone)
                 except IntegrityError as e:
                     logger.error(e)
                     session.rollback()
-                    return False
+                    return created
 
-        return True
+        return created
 
     def add_namespace(self, namespace: Namespace) -> bool:
         """Add a namespace value to the library.

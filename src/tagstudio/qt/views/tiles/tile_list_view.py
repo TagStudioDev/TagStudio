@@ -4,7 +4,15 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QIcon
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
 
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD, inset_container_style
@@ -18,7 +26,25 @@ class TileListView(QHBoxLayout):
         self.scroll_layout = QVBoxLayout()
         self.scroll_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.scroll_layout.setContentsMargins(HALF_PAD, HALF_PAD, HALF_PAD, HALF_PAD)
-        self.scroll_layout.setSpacing(HALF_PAD)
+        self.scroll_layout.setSpacing(0)
+
+        self.shared_layout = QVBoxLayout()
+        self.shared_layout.setContentsMargins(0, 0, 0, 0)
+        self.shared_layout.setSpacing(HALF_PAD)
+        self.scroll_layout.addLayout(self.shared_layout)
+
+        # A label, not a tile: mixed values are a section, not a field.
+        self.partial_header = QLabel(Translations["preview.partial_section"])
+        self.partial_header.setObjectName("partial_section_header")
+        self.partial_header.setWordWrap(True)
+        self.partial_header.setContentsMargins(0, HALF_PAD, 0, HALF_PAD)
+        self.partial_header.setHidden(True)
+        self.scroll_layout.addWidget(self.partial_header)
+
+        self.partial_layout = QVBoxLayout()
+        self.partial_layout.setContentsMargins(0, 0, 0, 0)
+        self.partial_layout.setSpacing(HALF_PAD)
+        self.scroll_layout.addLayout(self.partial_layout)
 
         self.scroll_container = QWidget()
         self.scroll_container.setObjectName("tile_scroll_container")

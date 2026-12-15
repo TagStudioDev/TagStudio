@@ -37,11 +37,13 @@ from tagstudio.qt.views.styles.tag_icons import icon_shrink, paint_icon
 from tagstudio.qt.views.styles.widget_effects import WidgetEffects
 
 _DASHED_LINE_REST_OPACITY = 0.4
+_PARTIAL_OPACITY = 0.72
 
 
 class Capsule(QWidget):
     """A generic tag-like widget used for tags, colors, field templates, etc."""
 
+    on_apply = Signal()
     on_click = Signal()
     on_context_menu = Signal()
     on_copy = Signal()
@@ -61,6 +63,7 @@ class Capsule(QWidget):
         search_label: str | None = None,
         copy_label: str | None = None,
         exclude_label: str | None = None,
+        apply_label: str | None = None,
         remove_label: str | None = None,
         is_tag: bool = False,
         is_stretched: bool = False,
@@ -75,6 +78,7 @@ class Capsule(QWidget):
         self._is_highlighted = False
         self._is_colorless = True
         self._is_dashed = is_dashed
+        self._is_partial = False
         self._is_pill: bool | None = None
         self._is_pinned = False
         self._is_stretched = is_stretched
@@ -119,12 +123,16 @@ class Capsule(QWidget):
             self._pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
             self._pin_action.setIconVisibleInMenu(True)
             self.layout().button.addAction(self._pin_action)
-        if exclude_label or remove_label:
+        if exclude_label or apply_label or remove_label:
             self._add_separator()
         self._exclude_action: QAction | None = None
         if exclude_label:
             self._exclude_action = self._add_action(exclude_label, self.on_exclude)
             self._exclude_action.setIconVisibleInMenu(True)
+        if apply_label:
+            apply_action = self._add_action(apply_label, self.on_apply)
+            apply_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListAdd))
+            apply_action.setIconVisibleInMenu(True)
         if remove_label:
             remove_action = self._add_action(remove_label, self.on_remove)
             remove_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
@@ -196,10 +204,25 @@ class Capsule(QWidget):
 
     def set_clickable(self, clickable: bool) -> None:
         self._is_clickable = clickable
-        self._fade.setEnabled(not clickable)
+        self._update_fade()
         self.setCursor(
             Qt.CursorShape.PointingHandCursor if clickable else Qt.CursorShape.ArrowCursor
         )
+
+    def set_partial(self, is_partial: bool) -> None:
+        """Dim a tag that is not on every selected entry, without blocking clicks."""
+        self._is_partial = is_partial
+        self._update_fade()
+
+    def _update_fade(self) -> None:
+        if not self._is_clickable:
+            self._fade.setOpacity(FADED_OPACITY)
+            self._fade.setEnabled(True)
+        elif self._is_partial:
+            self._fade.setOpacity(_PARTIAL_OPACITY)
+            self._fade.setEnabled(True)
+        else:
+            self._fade.setEnabled(False)
 
     def set_highlighted(self, is_highlighted: bool) -> None:
         if is_highlighted != self._is_highlighted:

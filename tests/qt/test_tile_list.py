@@ -36,18 +36,23 @@ def test_update_selection_single(qt_driver: QtDriver, entry_full: Entry):
         assert not container.isHidden()
 
 
-def test_update_selection_multiple(qt_driver: QtDriver):
-    # TODO: Implement mixed field editing. Currently these containers will be hidden,
-    # same as the empty selection behavior.
+def test_update_selection_multiple(qt_driver: QtDriver, qtbot):
     panel = Inspector(qt_driver)
 
-    # Select the multiple entries
+    # Select the multiple entries. Both share the Title field; their tags differ.
     qt_driver.selection.toggle_item_selection(1, append=False, bridge=False)
     qt_driver.selection.toggle_item_selection(2, append=True, bridge=False)
+    qtbot.waitUntil(lambda: panel.containers._loaded_entry_ids == [1, 2])
 
-    # TileList should show mixed field editing
-    for container in panel.containers._tiles:
-        assert container.isHidden()
+    visible_shared = [tile for tile in panel.containers._tiles if not tile.isHidden()]
+    visible_partial = [tile for tile in panel.containers._partial_tiles if not tile.isHidden()]
+    assert len(visible_shared) == 1
+    assert visible_shared[0].edit_callback is not None
+    assert visible_partial
+    assert all(tile.edit_callback is None for tile in visible_partial)
+    header = panel.containers.layout().partial_header
+    assert not header.isHidden()
+    assert type(header).__name__ == "QLabel"
 
 
 def test_add_tag_to_selection_single(qt_driver: QtDriver, entry_full: Entry):
