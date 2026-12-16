@@ -76,6 +76,9 @@ class ResourceManager:
     model: Image.Image
     mute_icon: bytes
     pause_icon: bytes
+    pin_icon: bytes
+    pin_off_icon: bytes
+    pin_off_icon_solid: bytes
     pinned_tags_icon_solid: bytes
     plaintext: Image.Image
     presentation: Image.Image

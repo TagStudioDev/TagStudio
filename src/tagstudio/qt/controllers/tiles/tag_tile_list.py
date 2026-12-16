@@ -18,14 +18,20 @@ class TagTileList(TileList):
         entry_state: EntryState,
         tag_lists_state: TagListsState,
         has_tag_exclude: bool = False,
+        are_tags_pinned: bool = False,
     ) -> None:
-        super().__init__(library, tag_lists_state, has_tag_exclude=has_tag_exclude)
+        super().__init__(
+            library,
+            tag_lists_state,
+            has_tag_exclude=has_tag_exclude,
+            are_tags_pinned=are_tags_pinned,
+        )
         self._tag_ids: list[int] = []
         self._are_capsules_clickable = True
         entry_state.tags_edited.connect(self._on_tags_edited)
 
         view = self.layout()
-        view.copy_action.setText(Translations["tag.copy.plural"])
+        view.copy_action.setText(Translations["edit.copy_all_tags"])
         view.copy_action.setEnabled(False)
         view.copy_action.triggered.connect(lambda: self.copy_tags_requested.emit(self._tag_ids))
 
@@ -38,7 +44,7 @@ class TagTileList(TileList):
         copy_action.setText(
             Translations.format("edit.copy_all_items", items=tag_and_field_counts(len(tags), 0))
             if tags
-            else Translations["tag.copy.plural"]
+            else Translations["edit.copy_all_tags"]
         )
         copy_action.setEnabled(bool(tags))
         self._set_pin_all_tag_ids(self._tag_ids)

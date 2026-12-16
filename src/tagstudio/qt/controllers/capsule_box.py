@@ -11,6 +11,7 @@ from tagstudio.qt.helpers.capsule_key_navigation import CapsuleKeyNavigation
 from tagstudio.qt.views.capsule_box_view import CapsuleBoxView
 
 
+# TODO: Make recent tags a special kind of tile to deduplicate TileList code
 class CapsuleBox(QWidget):
     """Capsules in a flow layout inside a scrolling inset frame."""
 

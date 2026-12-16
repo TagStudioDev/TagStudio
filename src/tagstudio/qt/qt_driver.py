@@ -78,6 +78,7 @@ from tagstudio.qt.controllers.sync_banner import SyncBanner
 from tagstudio.qt.controllers.tag_search_panel import TagSearchPanel
 from tagstudio.qt.controllers.update_available_message_box import UpdateAvailableMessageBox
 from tagstudio.qt.entry_state import EntryState
+from tagstudio.qt.helpers.confirm import confirm
 from tagstudio.qt.mixed.fix_dupe_files import FixDupeFilesModal
 from tagstudio.qt.mixed.fix_unlinked import FixUnlinkedEntriesModal
 from tagstudio.qt.mixed.folders_to_tags import FoldersToTagsModal
@@ -171,7 +172,6 @@ class QtDriver(BaseDriver, QObject):
         self.about_modal: Modal | None = None
         self.changelog_modal: Modal | None = None
         self.color_manager: Modal | None = None  # TODO: Convert to full window modes
-        self.delete_tag_message_box: QMessageBox | None = None
         self.field_template_manager: Modal | None = None  # TODO: Determine what this folds into
         self.fix_dupe_files_modal: FixDupeFilesModal | None = None
         self.fix_ignored_entries_modal: FixIgnoredEntriesModal | None = None
@@ -712,23 +712,12 @@ class QtDriver(BaseDriver, QObject):
         if tag is None:
             return
 
-        message_box = QMessageBox(
-            QMessageBox.Icon.Warning,
+        if confirm(
             Translations["tag.remove"],
             Translations.format("tag.confirm_delete", tag_name=self.lib.tag_display_name(tag)),
-            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
-        )
-        delete_button = unwrap(message_box.button(QMessageBox.StandardButton.Ok))
-        delete_button.setText(Translations["generic.delete_alt"])
-        unwrap(message_box.button(QMessageBox.StandardButton.Cancel)).setText(
-            Translations["generic.cancel_alt"]
-        )
-        message_box.setDefaultButton(QMessageBox.StandardButton.Cancel)
-        delete_button.clicked.connect(
-            lambda: self.library_pool.start(partial(self.lib.remove_tag, tag_id))
-        )
-        message_box.show()
-        self.delete_tag_message_box = message_box
+            Translations["generic.delete_alt"],
+        ):
+            self.library_pool.start(partial(self.lib.remove_tag, tag_id))
 
     def add_tags_to_selected_callback(self, tag_ids: list[int]):
         self.entry_state.add_tags(self.selection.selected, tag_ids)

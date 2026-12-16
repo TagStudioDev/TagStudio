@@ -2,15 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Any, override
+from typing import TYPE_CHECKING, override
 
 import structlog
 from PySide6 import QtGui
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialogButtonBox,
-    QMessageBox,
     QPushButton,
     QVBoxLayout,
 )
@@ -23,6 +21,7 @@ from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.modal_content import ModalContent
 from tagstudio.qt.controllers.tiles.color_data import ColorData
 from tagstudio.qt.controllers.tiles.tile import Tile
+from tagstudio.qt.helpers.confirm import confirm
 from tagstudio.qt.mixed.build_namespace import BuildNamespacePanel
 from tagstudio.qt.views.modal_view import ModalView
 from tagstudio.qt.views.styles.stylesheets import PAD
@@ -96,17 +95,8 @@ class TagColorManager(ModalContent):
                 tile.set_inner_widget(color_data)
                 if not group.startswith(RESERVED_NAMESPACE_PREFIX):
                     tile.set_remove_callback(
-                        lambda checked=False, g=group: self.delete_namespace_dialog(
-                            prompt=Translations["color.namespace.delete.prompt"],
-                            callback=lambda namespace=g: (
-                                self.lib.delete_namespace(namespace),
-                                self.reset(),
-                                self.setup_color_groups(),
-                                ()
-                                if len(self.driver.selection.selected) < 1
-                                else tiles.update_from_entry(self.driver.selection.selected[0]),
-                            ),
-                        )
+                        lambda checked=False, g=group: self.delete_namespace(g),
+                        Translations["color.namespace.delete.title"],
                     )
 
                 self.scroll_layout.addWidget(tile)
@@ -140,23 +130,20 @@ class TagColorManager(ModalContent):
 
         self.create_namespace_modal.show()
 
-    def delete_namespace_dialog(self, prompt: str, callback: Callable[..., Any]) -> None:
-        message_box = QMessageBox()
-        message_box.setText(prompt)
-        message_box.setWindowTitle(Translations["color.namespace.delete.title"])
-        message_box.setIcon(QMessageBox.Icon.Warning)
-        cancel_button = message_box.addButton(
-            Translations["generic.cancel_alt"], QMessageBox.ButtonRole.RejectRole
-        )
-        delete_button = message_box.addButton(
-            Translations["generic.delete_alt"], QMessageBox.ButtonRole.AcceptRole
-        )
-        message_box.setEscapeButton(cancel_button)
-        message_box.setDefaultButton(cancel_button)
-        message_box.exec()
-        if message_box.clickedButton() != delete_button:
+    def delete_namespace(self, namespace: str) -> None:
+        if not confirm(
+            Translations["color.namespace.delete.title"],
+            Translations["color.namespace.delete.prompt"],
+            Translations["generic.delete_alt"],
+        ):
             return
-        callback()
+        self.lib.delete_namespace(namespace)
+        self.reset()
+        self.setup_color_groups()
+        if len(self.driver.selection.selected) > 0:
+            self.driver.main_window.inspector.containers.update_from_entry(
+                self.driver.selection.selected[0]
+            )
 
     @override
     def showEvent(self, event: QtGui.QShowEvent) -> None:

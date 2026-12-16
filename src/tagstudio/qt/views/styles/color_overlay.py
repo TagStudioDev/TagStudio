@@ -4,9 +4,9 @@
 
 from PIL import Image, ImageQt
 from PySide6.QtCore import QByteArray, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtSvg import QSvgRenderer
-from PySide6.QtWidgets import QAbstractButton
+from PySide6.QtWidgets import QAbstractButton, QStyle, QWidget
 
 from tagstudio.qt.views.styles.palette import Palette
 
@@ -51,6 +51,13 @@ def toggle_icon(svg: bytes, checked_svg: bytes, size: QSize, device_pixel_ratio:
         QIcon.State.On,
     )
     return icon
+
+
+def menu_icon(svg: bytes, widget: QWidget) -> QIcon:
+    """An SVG icon for context menus."""
+    side = widget.style().pixelMetric(QStyle.PixelMetric.PM_SmallIconSize)
+    color = QGuiApplication.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Text)
+    return QIcon(svg_color_overlay(svg, color, widget.devicePixelRatioF(), QSize(side, side)))
 
 
 def set_svg_icon(button: QAbstractButton, svg: bytes, color: QColor) -> None:

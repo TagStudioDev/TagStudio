@@ -134,7 +134,7 @@ def test_categories_sort_by_name(qt_driver: QtDriver, entry_full: Entry):
 
     qt_driver.selection.toggle_item_selection(entry_full.id, append=False, bridge=False)
 
-    titles = [tile.title for tile in panel.containers._tiles[:2]]
+    titles = [tile.layout().title_widget.text() for tile in panel.containers._tiles[:2]]
     assert titles == [header("apple", 4), header("Banana", 4)]
 
 

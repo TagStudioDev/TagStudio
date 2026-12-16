@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from PySide6.QtGui import QAction, QIcon
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from tagstudio.i18n.translations import Translations
@@ -44,7 +44,6 @@ class TaggingPanelView(QVBoxLayout):
         self.addStretch()
 
         self.pin_copied_action = QAction(Translations["tag.pin_copied"], self)
-        self.pin_copied_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
         self.pin_copied_action.setIconVisibleInMenu(True)
         self.pin_copied_action.setEnabled(False)
 

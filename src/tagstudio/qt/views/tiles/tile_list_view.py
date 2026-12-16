@@ -6,7 +6,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QSizePolicy, QVBoxLayout, QWidget
 
-from tagstudio.i18n.translations import Translations
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD, inset_container_style
 
 
@@ -27,10 +26,8 @@ class TileListView(QHBoxLayout):
         self.copy_action = QAction(self)
         self.copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
         self.copy_action.setIconVisibleInMenu(True)
-        self.pin_action = QAction(Translations["tag.pin.plural"], self)
-        self.pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
+        self.pin_action = QAction(self)
         self.pin_action.setIconVisibleInMenu(True)
-        self.pin_action.setEnabled(False)
         self.scroll_container.addActions([self.copy_action, self.pin_action])
         self.scroll_container.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 

@@ -231,6 +231,18 @@
         "mode": "rb",
         "path": "qt/images/media/pause.svg"
     },
+    "pin_icon": {
+        "mode": "rb",
+        "path": "qt/images/panels/pin-outline.svg"
+    },
+    "pin_off_icon": {
+        "mode": "rb",
+        "path": "qt/images/panels/pin-off-outline.svg"
+    },
+    "pin_off_icon_solid": {
+        "mode": "rb",
+        "path": "qt/images/panels/pin-off.svg"
+    },
     "pinned_tags_icon_solid": {
         "mode": "rb",
         "path": "qt/images/panels/pin.svg"

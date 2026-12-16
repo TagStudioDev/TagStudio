@@ -9,7 +9,7 @@ from typing import override
 import structlog
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QMessageBox, QPushButton
+from PySide6.QtWidgets import QPushButton
 
 from tagstudio.core.constants import RESERVED_NAMESPACE_PREFIX
 from tagstudio.core.library.alchemy.models import TagColorGroup
@@ -17,6 +17,7 @@ from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.tiles.tile_data import TileData
+from tagstudio.qt.helpers.confirm import confirm
 from tagstudio.qt.mixed.build_color import BuildColorPanel
 from tagstudio.qt.views.styles.stylesheets import CAPSULE_HEIGHT
 from tagstudio.qt.views.styles.tagstudio_style import set_color_group
@@ -126,21 +127,11 @@ class ColorData(TileData):
         self.edit_modal.show()
 
     def delete_color(self, color_group: TagColorGroup):
-        message_box = QMessageBox(
-            QMessageBox.Icon.Warning,
+        if not confirm(
             Translations["color.delete"],
             Translations.format("color.confirm_delete", color_name=color_group.name),
-        )
-        cancel_button = message_box.addButton(
-            Translations["generic.cancel_alt"], QMessageBox.ButtonRole.RejectRole
-        )
-        delete_button = message_box.addButton(
-            Translations["generic.delete_alt"], QMessageBox.ButtonRole.AcceptRole
-        )
-        message_box.setEscapeButton(cancel_button)
-        message_box.setDefaultButton(cancel_button)
-        message_box.exec()
-        if message_box.clickedButton() != delete_button:
+            Translations["generic.delete_alt"],
+        ):
             return
 
         logger.info("[ColorData] Removing color", color=color_group)

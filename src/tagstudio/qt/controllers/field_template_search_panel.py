@@ -7,17 +7,16 @@ from warnings import catch_warnings
 
 import structlog
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QMessageBox
 
 from tagstudio.core.library.alchemy.fields import BaseFieldTemplate
 from tagstudio.core.library.alchemy.library import Library
-from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations, field_type_name
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.edit_field_template_modal import EditFieldTemplateModal
 from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.modal_content import ModalContent
 from tagstudio.qt.controllers.search_panel import SearchPanel
+from tagstudio.qt.helpers.confirm import confirm
 from tagstudio.qt.views.search_panel_view import SearchPanelView
 
 logger = structlog.get_logger(__name__)
@@ -82,23 +81,11 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
         if self._is_chooser:
             return
 
-        message_box = QMessageBox(
-            QMessageBox.Icon.Warning,
+        if not confirm(
             Translations["field_template.delete"],
             Translations.format("field_template.confirm_delete", field_template_name=item.name),
-            QMessageBox.StandardButton.Ok | QMessageBox.StandardButton.Cancel,
-        )
-        unwrap(message_box.button(QMessageBox.StandardButton.Ok)).setText(
-            Translations["generic.delete_alt"]
-        )
-        unwrap(message_box.button(QMessageBox.StandardButton.Cancel)).setText(
-            Translations["generic.cancel_alt"]
-        )
-        message_box.setDefaultButton(QMessageBox.StandardButton.Cancel)
-
-        result = message_box.exec()
-
-        if result != QMessageBox.StandardButton.Ok:
+            Translations["generic.delete_alt"],
+        ):
             return
 
         self.__lib.remove_field_template(item)

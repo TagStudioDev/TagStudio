@@ -2,7 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from PySide6.QtCore import Qt, Signal
+from typing import override
+
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QAction, QIcon
 
 from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
@@ -12,10 +14,11 @@ from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.capsule_box import CapsuleBox
 from tagstudio.qt.entry_state import EntryState
 from tagstudio.qt.tag_lists_state import TagListsState
-from tagstudio.qt.views.styles.stylesheets import PAD, TagShape
+from tagstudio.qt.views.styles.stylesheets import PAD, TagShape, pin_menu_icon
 from tagstudio.qt.views.styles.tag_icons import tag_icon
 
 
+# TODO: Make recent tags a special kind of tile to deduplicate TileList code
 class TagCapsuleBox(CapsuleBox):
     """Tag capsules in a flow layout inside a scrolling inset frame."""
 
@@ -25,7 +28,7 @@ class TagCapsuleBox(CapsuleBox):
     delete_tag_requested = Signal(int)
     search_for_tag = Signal(int)
     copy_tags_requested = Signal(list)
-    clear_requested = Signal()
+    clear_requested = Signal(list)
 
     def __init__(
         self,
@@ -40,25 +43,33 @@ class TagCapsuleBox(CapsuleBox):
         entry_state.tags_edited.connect(self._on_tags_edited)
         self.restyle()
 
-        self._copy_action = QAction(Translations["tag.copy.plural"], self)
+        self._copy_action = QAction(Translations["edit.copy_all_tags"], self)
         self._copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
         self._copy_action.setIconVisibleInMenu(True)
         self._copy_action.setEnabled(False)
         self._copy_action.triggered.connect(lambda: self.copy_tags_requested.emit(self._tag_ids))
-        self._pin_all_action = QAction(Translations["tag.pin.plural"], self)
-        self._pin_all_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
+        self._pin_all_action = QAction(Translations["tag.pin_all"], self)
+        self._pin_all_action.setIcon(pin_menu_icon(is_pinned=False, widget=self))
         self._pin_all_action.setIconVisibleInMenu(True)
         self._pin_all_action.setEnabled(False)
-        self._pin_all_action.triggered.connect(self._on_pin_all)
-        tag_lists_state.pinned_tags_changed.connect(self._update_pin_all_action)
+        self._pin_all_action.triggered.connect(
+            lambda: tag_lists_state.set_pinned(self._tag_ids, is_pinned=True)
+        )
         separator = QAction(self)
         separator.setSeparator(True)
-        clear_action = QAction(Translations["generic.clear"], self)
-        clear_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditClear))
-        clear_action.setIconVisibleInMenu(True)
-        clear_action.triggered.connect(self.clear_requested.emit)
-        self.addActions([self._copy_action, self._pin_all_action, separator, clear_action])
+        self._clear_action = QAction(Translations["generic.clear"], self)
+        self._clear_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditClear))
+        self._clear_action.setIconVisibleInMenu(True)
+        self._clear_action.setEnabled(False)
+        self._clear_action.triggered.connect(lambda: self.clear_requested.emit(self._tag_ids))
+        self.addActions([self._copy_action, self._pin_all_action, separator, self._clear_action])
         self.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
+
+    @override
+    def changeEvent(self, event: QEvent) -> None:
+        if event.type() == QEvent.Type.ThemeChange:
+            self._pin_all_action.setIcon(pin_menu_icon(is_pinned=False, widget=self))
+        super().changeEvent(event)
 
     def set_tag_ids(self, tag_ids: list[int]) -> None:
         """Show capsules for these tags, leaving out tags that don't exist."""
@@ -68,10 +79,16 @@ class TagCapsuleBox(CapsuleBox):
         self._copy_action.setText(
             Translations.format("edit.copy_all_items", items=tag_and_field_counts(len(tags), 0))
             if tags
-            else Translations["tag.copy.plural"]
+            else Translations["edit.copy_all_tags"]
         )
         self._copy_action.setEnabled(bool(tags))
-        self._update_pin_all_action()
+        self._pin_all_action.setText(
+            Translations.format("tag.pin_all_items", items=tag_and_field_counts(len(tags), 0))
+            if tags
+            else Translations["tag.pin_all"]
+        )
+        self._pin_all_action.setEnabled(bool(tags))
+        self._clear_action.setEnabled(bool(tags))
         capsules: list[Capsule] = []
         for tag in tags:
             capsule = Capsule(
@@ -103,24 +120,6 @@ class TagCapsuleBox(CapsuleBox):
             capsule.on_search.connect(lambda tag_id=tag.id: self.search_for_tag.emit(tag_id))
             capsules.append(capsule)
         self.set_capsules(capsules)
-
-    # TODO: Make recent tags a special kind of tile to deduplicate TileList code
-    def _update_pin_all_action(self) -> None:
-        """Update the "Pin All" action to match the pinned tags."""
-        items = tag_and_field_counts(len(self._tag_ids), 0)
-        if not self._tag_ids:
-            text = Translations["tag.pin.plural"]
-        elif self._tag_lists_state.are_all_pinned(self._tag_ids):
-            text = Translations.format("tag.unpin_all_items", items=items)
-        else:
-            text = Translations.format("tag.pin_all_items", items=items)
-        self._pin_all_action.setText(text)
-        self._pin_all_action.setEnabled(bool(self._tag_ids))
-
-    def _on_pin_all(self) -> None:
-        self._tag_lists_state.set_pinned(
-            self._tag_ids, not self._tag_lists_state.are_all_pinned(self._tag_ids)
-        )
 
     def restyle(self) -> None:
         """Style the capsules' inset to match the tag shape."""

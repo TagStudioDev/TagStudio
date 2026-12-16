@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from tagstudio.qt.controllers.flat_button import FlatButton
 from tagstudio.qt.resource_manager import ResourceManager
-from tagstudio.qt.views.styles.stylesheets import HALF_PAD
+from tagstudio.qt.views.styles.stylesheets import EDIT_ICON, HALF_PAD
 
 # TODO: There should be a global button theme somewhere.
 _BUTTON_SIZE = 22
@@ -51,14 +51,34 @@ class TileView(QVBoxLayout):
         self.title_layout.addWidget(self.copy_button)
         self.copy_button.setHidden(True)
 
+        self.pin_button = FlatButton(
+            self._rm.pin_off_icon_solid, self._rm.pin_off_icon_solid, _ICON_SIZE, _BUTTON_SIZE
+        )
+        self.title_layout.addWidget(self.pin_button)
+        self.pin_button.setHidden(True)
+
+        self.edit_action = QAction(self)
+        self.edit_action.setIcon(QIcon.fromTheme(EDIT_ICON))
+        self.edit_action.setIconVisibleInMenu(True)
+        self.edit_action.setVisible(False)
+        self.edit_separator = QAction(self)
+        self.edit_separator.setSeparator(True)
+
         self.copy_action = QAction(self)
         self.copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
         self.copy_action.setIconVisibleInMenu(True)
+        self.copy_action.setVisible(False)
 
         self.pin_action = QAction(self)
-        self.pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
         self.pin_action.setIconVisibleInMenu(True)
         self.pin_action.setVisible(False)
+
+        self.remove_separator = QAction(self)
+        self.remove_separator.setSeparator(True)
+        self.remove_action = QAction(self)
+        self.remove_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
+        self.remove_action.setIconVisibleInMenu(True)
+        self.remove_action.setVisible(False)
 
         self.edit_button = FlatButton(
             self._rm.edit_icon_solid, self._rm.edit_icon_solid, _ICON_SIZE, _BUTTON_SIZE

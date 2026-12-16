@@ -6,12 +6,15 @@ import math
 import platform
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QGuiApplication, QIcon
+from PySide6.QtWidgets import QWidget
 
 from tagstudio.core.library.alchemy.enums import TagColorEnum
 from tagstudio.core.library.alchemy.models import TagColorGroup
 from tagstudio.core.library.tag_cache import TagColor
 from tagstudio.core.utils.singleton import Singleton
+from tagstudio.qt.resource_manager import ResourceManager
+from tagstudio.qt.views.styles.color_overlay import menu_icon
 from tagstudio.qt.views.styles.palette import (
     ColorType,
     Palette,
@@ -44,6 +47,11 @@ CAPSULE_FONT_SIZE = 13
 CAPSULE_FONT_WEIGHT = QFont.Weight.DemiBold
 SWATCH_SIZE = 24
 CHEVRON_SIZE = QSize(20, 20)
+EDIT_ICON = (  # Theme icon for edit actions
+    QIcon.ThemeIcon.MailMessageNew
+    if platform.system() in ("Darwin", "Windows")
+    else "document-edit"
+)
 
 FADED_OPACITY = 0.3
 
@@ -368,6 +376,12 @@ def boxed_label_style(is_large: bool = False, color: UiColor | None = None) -> s
 def icon_button_style() -> str:
     """Style used for icon-only buttons, which draw no background even while pressed."""
     return "QPushButton { background: transparent; border: none; }"
+
+
+def pin_menu_icon(is_pinned: bool, widget: QWidget) -> QIcon:
+    """The context menu icon for pinning or unpinning tags."""
+    rm = ResourceManager()
+    return menu_icon(rm.pin_off_icon if is_pinned else rm.pin_icon, widget)
 
 
 def item_thumb_filename_style(is_selected: bool = False, is_placeholder: bool = False) -> str:

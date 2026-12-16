@@ -4,7 +4,7 @@
 
 from typing import override
 
-from PySide6.QtCore import QSize
+from PySide6.QtCore import QEvent, QSize
 from PySide6.QtWidgets import QWidget
 
 from tagstudio.core.library.alchemy.library import Library
@@ -14,8 +14,10 @@ from tagstudio.qt.controllers.tag_capsule_box import TagCapsuleBox
 from tagstudio.qt.controllers.tag_search_panel import TagSearchPanel
 from tagstudio.qt.controllers.tiles.tag_tile_list import TagTileList
 from tagstudio.qt.entry_state import EntryState
+from tagstudio.qt.helpers.confirm import confirm
 from tagstudio.qt.tag_lists_state import TagListsState
 from tagstudio.qt.views.search_panel_view import SearchPanelView
+from tagstudio.qt.views.styles.stylesheets import pin_menu_icon
 from tagstudio.qt.views.tagging_panel_view import TaggingPanelView
 
 _STARTING_WIDTH = 240
@@ -40,16 +42,23 @@ class TaggingPanel(QWidget):
         )
         self.tag_search.setMinimumSize(0, 0)
         self.tag_search.layout().setContentsMargins(0, 0, 0, 0)
-        self.pinned_tags = TagTileList(library, entry_state, tag_lists_state, has_tag_exclude=True)
+        self.pinned_tags = TagTileList(
+            library,
+            entry_state,
+            tag_lists_state,
+            has_tag_exclude=True,
+            are_tags_pinned=True,
+        )
         self.pinned_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
         self.recent_tags = TagCapsuleBox(library, entry_state, tag_lists_state)
         self.recent_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
-        self.recent_tags.clear_requested.connect(tag_lists_state.clear_recent_tags)
+        self.recent_tags.clear_requested.connect(self._clear_recent_tags)
         self.setLayout(TaggingPanelView(self.tag_search, self.pinned_tags, self.recent_tags))
         pin_copied_action = self.layout().pin_copied_action
         pin_copied_action.triggered.connect(
             lambda: tag_lists_state.set_pinned(self._copied_tag_ids, is_pinned=True)
         )
+        pin_copied_action.setIcon(pin_menu_icon(is_pinned=False, widget=self))
         self.pinned_tags.add_background_actions([pin_copied_action])
         section_splitter = self.layout().section_splitter
         for index, section in enumerate(section_splitter.sections[1:], start=1):
@@ -57,7 +66,6 @@ class TaggingPanel(QWidget):
             section.finish_contents()
 
         tag_lists_state.pinned_tags_changed.connect(self._show_pinned_tags)
-        tag_lists_state.pinned_tags_changed.connect(self._update_pin_copied_action)
         tag_lists_state.recent_tags_changed.connect(self._show_recent_tags)
 
     def focus_tag_search(self) -> None:
@@ -94,19 +102,7 @@ class TaggingPanel(QWidget):
     def set_copied_tag_ids(self, tag_ids: list[int]) -> None:
         """Set the copied tags for the "Pin Copied Tags" action."""
         self._copied_tag_ids = tag_ids
-        self._update_pin_copied_action()
-
-    def _show_pinned_tags(self) -> None:
-        """Show the pinned tags."""
-        self.pinned_tags.set_tag_ids(list(self._tag_lists_state.pinned_tag_ids))
-
-    def _show_recent_tags(self) -> None:
-        """Show the recent tags."""
-        self.recent_tags.set_tag_ids(self._tag_lists_state.recent_tag_ids)
-
-    def _update_pin_copied_action(self) -> None:
-        """Update the "Pin Copied Tags" action to match the pinned and copied tags."""
-        count = sum(not self._tag_lists_state.is_pinned(tag_id) for tag_id in self._copied_tag_ids)
+        count = len(tag_ids)
         pin_copied_action = self.layout().pin_copied_action
         pin_copied_action.setText(
             Translations.format(
@@ -118,6 +114,29 @@ class TaggingPanel(QWidget):
         )
         pin_copied_action.setEnabled(bool(count))
 
+    def _show_pinned_tags(self) -> None:
+        """Show the pinned tags."""
+        self.pinned_tags.set_tag_ids(list(self._tag_lists_state.pinned_tag_ids))
+
+    def _show_recent_tags(self) -> None:
+        """Show the recent tags."""
+        self.recent_tags.set_tag_ids(self._tag_lists_state.recent_tag_ids)
+
+    def _clear_recent_tags(self, tag_ids: list[int]) -> None:
+        count = len(tag_ids)
+        if not confirm(
+            Translations["panel.tagging.recent_tags.clear"],
+            Translations.format(
+                "panel.tagging.recent_tags.confirm_clear.singular"
+                if count == 1
+                else "panel.tagging.recent_tags.confirm_clear.plural",
+                count=count,
+            ),
+            Translations["generic.clear_alt"],
+        ):
+            return
+        self._tag_lists_state.clear_recent_tags()
+
     @override
     def layout(self) -> TaggingPanelView:
         layout = super().layout()
@@ -127,3 +146,9 @@ class TaggingPanel(QWidget):
     @override
     def sizeHint(self) -> QSize:
         return QSize(_STARTING_WIDTH, super().sizeHint().height())
+
+    @override
+    def changeEvent(self, event: QEvent) -> None:
+        if event.type() == QEvent.Type.ThemeChange:
+            self.layout().pin_copied_action.setIcon(pin_menu_icon(is_pinned=False, widget=self))
+        super().changeEvent(event)

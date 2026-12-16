@@ -11,7 +11,7 @@ from PySide6.QtGui import QEnterEvent
 from PySide6.QtWidgets import QPushButton, QWidget
 
 from tagstudio.core.utils.types import unwrap
-from tagstudio.qt.views.styles.stylesheets import HALF_PAD, container_style, header
+from tagstudio.qt.views.styles.stylesheets import HALF_PAD, container_style, header, pin_menu_icon
 from tagstudio.qt.views.tiles.tile_view import TileView
 
 
@@ -27,10 +27,20 @@ class Tile(QWidget):
         self.remove_callback: Callable[[], None] | None = None
         self._is_copied = False
         self._is_menu_open = False
+        self._is_pinned = False
 
         self.setLayout(TileView())
-        self.addAction(self.layout().copy_action)
-        self.addAction(self.layout().pin_action)
+        view = self.layout()
+        self.addActions(
+            [
+                view.edit_action,
+                view.edit_separator,
+                view.copy_action,
+                view.pin_action,
+                view.remove_separator,
+                view.remove_action,
+            ]
+        )
         self.set_title(title)
         self.setStyleSheet(container_style())
 
@@ -52,27 +62,49 @@ class Tile(QWidget):
         self._set_copied(is_copied=False)
         self._keep_button_space(view.copy_button, keep=callback is not None)
         view.copy_action.setText(label)
+        view.copy_action.setVisible(callback is not None)
         view.copy_button.setToolTip(label)
-        self.setContextMenuPolicy(
-            Qt.ContextMenuPolicy.ActionsContextMenu
-            if callback
-            else Qt.ContextMenuPolicy.DefaultContextMenu
-        )
+        self._update_menu()
         if callback:
             view.copy_button.clicked.connect(callback)
             view.copy_button.clicked.connect(lambda: self._set_copied(is_copied=True))
             view.copy_action.triggered.connect(callback)
             view.copy_action.triggered.connect(lambda: self._set_copied(is_copied=True))
 
-    def set_pin_callback(self, callback: Callable[[], None] | None = None, label: str = "") -> None:
-        pin_action = self.layout().pin_action
+    def set_pin_callback(
+        self,
+        callback: Callable[[], None] | None = None,
+        label: str = "",
+        is_pinned: bool = False,
+    ) -> None:
+        view = self.layout()
         with catch_warnings(record=True):
-            pin_action.triggered.disconnect()
+            view.pin_button.clicked.disconnect()
+            view.pin_action.triggered.disconnect()
 
-        pin_action.setText(label)
-        pin_action.setVisible(callback is not None)
+        self._is_pinned = is_pinned
+        self._keep_button_space(view.pin_button, keep=is_pinned)
+        view.pin_button.setToolTip(label)
+        view.pin_action.setText(label)
+        view.pin_action.setVisible(callback is not None)
+        self._update_menu()
         if callback:
-            pin_action.triggered.connect(callback)
+            view.pin_button.clicked.connect(callback)
+            view.pin_action.triggered.connect(callback)
+
+    def _update_menu(self) -> None:
+        """Update the right-click context menu."""
+        view = self.layout()
+        has_edit = view.edit_action.isVisible()
+        has_copy = view.copy_action.isVisible()
+        has_remove = view.remove_action.isVisible()
+        view.edit_separator.setVisible(has_edit)
+        view.remove_separator.setVisible(has_copy and has_remove)
+        self.setContextMenuPolicy(
+            Qt.ContextMenuPolicy.ActionsContextMenu
+            if has_edit or has_copy or has_remove
+            else Qt.ContextMenuPolicy.DefaultContextMenu
+        )
 
     def _set_copied(self, is_copied: bool) -> None:
         if is_copied != self._is_copied:
@@ -84,23 +116,41 @@ class Tile(QWidget):
             container_style(is_highlighted=self._is_menu_open, is_copied=self._is_copied)
         )
 
-    def set_edit_callback(self, callback: Callable[[], None] | None = None) -> None:
+    def set_edit_callback(
+        self, callback: Callable[[], None] | None = None, label: str = ""
+    ) -> None:
+        view = self.layout()
         with catch_warnings(record=True):
-            self.layout().edit_button.clicked.disconnect()
+            view.edit_button.clicked.disconnect()
+            view.edit_action.triggered.disconnect()
 
         self.edit_callback = callback
-        self._keep_button_space(self.layout().edit_button, keep=callback is not None)
+        self._keep_button_space(view.edit_button, keep=callback is not None)
+        view.edit_action.setText(label)
+        view.edit_action.setVisible(callback is not None)
+        view.edit_button.setToolTip(label)
+        self._update_menu()
         if callback:
-            self.layout().edit_button.clicked.connect(callback)
+            view.edit_button.clicked.connect(callback)
+            view.edit_action.triggered.connect(callback)
 
-    def set_remove_callback(self, callback: Callable[[], None] | None = None) -> None:
+    def set_remove_callback(
+        self, callback: Callable[[], None] | None = None, label: str = ""
+    ) -> None:
+        view = self.layout()
         with catch_warnings(record=True):
-            self.layout().remove_button.clicked.disconnect()
+            view.remove_button.clicked.disconnect()
+            view.remove_action.triggered.disconnect()
 
         self.remove_callback = callback
-        self._keep_button_space(self.layout().remove_button, keep=callback is not None)
+        self._keep_button_space(view.remove_button, keep=callback is not None)
+        view.remove_action.setText(label)
+        view.remove_action.setVisible(callback is not None)
+        view.remove_button.setToolTip(label)
+        self._update_menu()
         if callback:
-            self.layout().remove_button.clicked.connect(callback)
+            view.remove_button.clicked.connect(callback)
+            view.remove_action.triggered.connect(callback)
 
     def _keep_button_space(self, button: QPushButton, keep: bool) -> None:
         policy = button.sizePolicy()
@@ -131,12 +181,17 @@ class Tile(QWidget):
         layout.title_layout.setContentsMargins(HALF_PAD - inset, 0, 0, 0)
 
     def set_title(self, title: str) -> None:
-        self.title = header(title, 4)
-        self.layout().title_widget.setText(self.title)
+        self.layout().title_widget.setText(header(title, 4))
 
     @override
     def event(self, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.ContextMenu and self.copy_callback:
+        if (
+            event.type() == QEvent.Type.ContextMenu
+            and self.contextMenuPolicy() == Qt.ContextMenuPolicy.ActionsContextMenu
+        ):
+            pin_action = self.layout().pin_action
+            if pin_action.isVisible():
+                pin_action.setIcon(pin_menu_icon(self._is_pinned, self))
             self._is_menu_open = True
             self._restyle()
             is_handled = super().event(event)
@@ -159,6 +214,8 @@ class Tile(QWidget):
         layout = self.layout()
         if self.copy_callback:
             layout.copy_button.setHidden(False)
+        if self._is_pinned:
+            layout.pin_button.setHidden(False)
         if self.edit_callback:
             layout.edit_button.setHidden(False)
         if self.remove_callback:
@@ -170,6 +227,8 @@ class Tile(QWidget):
         layout = self.layout()
         if self.copy_callback:
             layout.copy_button.setHidden(True)
+        if self._is_pinned:
+            layout.pin_button.setHidden(True)
         if self.edit_callback:
             layout.edit_button.setHidden(True)
         if self.remove_callback:

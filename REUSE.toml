@@ -59,6 +59,8 @@ SPDX-License-Identifier = "MIT"
 [[annotations]]
 path = [
     "src/tagstudio/resources/qt/images/eye.svg",
+    "src/tagstudio/resources/qt/images/panels/pin-outline.svg",
+    "src/tagstudio/resources/qt/images/panels/pin.svg",
     "src/tagstudio/resources/qt/images/search/folder.svg",
     "src/tagstudio/resources/qt/images/search/tag.svg",
     "src/tagstudio/resources/qt/images/search/text-box.svg",
@@ -86,7 +88,8 @@ path = [
     "src/tagstudio/resources/qt/images/information-slab-circle-outline.svg",
     "src/tagstudio/resources/qt/images/information-slab-circle.svg",
     "src/tagstudio/resources/qt/images/panels/clock.svg",
-    "src/tagstudio/resources/qt/images/panels/pin.svg",
+    "src/tagstudio/resources/qt/images/panels/pin-off-outline.svg",
+    "src/tagstudio/resources/qt/images/panels/pin-off.svg",
     "src/tagstudio/resources/qt/images/panels/tag-search.svg",
     "src/tagstudio/resources/qt/images/rail/chart-box-outline.svg",
     "src/tagstudio/resources/qt/images/rail/chart-box.svg",
@@ -110,9 +113,7 @@ SPDX-FileCopyrightText = [
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = [
-    "src/tagstudio/resources/qt/images/search/view-gallery.svg",
-]
+path = ["src/tagstudio/resources/qt/images/search/view-gallery.svg"]
 SPDX-FileCopyrightText = [
     "(c) github:google/material-design-icons Contributors",
     "(c) github:Templarian/MaterialDesign Contributors",

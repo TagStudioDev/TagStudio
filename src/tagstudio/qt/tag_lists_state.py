@@ -36,9 +36,6 @@ class TagListsState(QObject):
     def is_pinned(self, tag_id: int) -> bool:
         return tag_id in self._pinned_tag_ids
 
-    def are_all_pinned(self, tag_ids: list[int]) -> bool:
-        return all(self.is_pinned(tag_id) for tag_id in tag_ids)
-
     def set_pinned(self, tag_ids: list[int], is_pinned: bool) -> None:
         """Pin or unpin these tags in the current library."""
         if is_pinned:

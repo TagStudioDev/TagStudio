@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-import sys
 from typing import override
 
 from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, Signal, SignalInstance
@@ -10,15 +9,13 @@ from PySide6.QtGui import (
     QAction,
     QColor,
     QEnterEvent,
-    QGuiApplication,
     QIcon,
     QKeyEvent,
     QMouseEvent,
     QPainter,
     QPaintEvent,
-    QPalette,
 )
-from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy, QStyle, QWidget
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy, QWidget
 
 from tagstudio.core.library.alchemy.models import TagColorGroup
 from tagstudio.core.library.tag_cache import TagColor
@@ -26,12 +23,14 @@ from tagstudio.i18n.translations import Translations
 from tagstudio.qt.helpers.escape_text import escape_text
 from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.capsule_view import CapsuleView
-from tagstudio.qt.views.styles.color_overlay import svg_color_overlay
+from tagstudio.qt.views.styles.color_overlay import menu_icon
 from tagstudio.qt.views.styles.stylesheets import (
+    EDIT_ICON,
     FADED_OPACITY,
     RADIUS,
     TagShape,
     capsule_colors,
+    pin_menu_icon,
 )
 from tagstudio.qt.views.styles.tag_icons import icon_shrink, paint_icon
 from tagstudio.qt.views.styles.widget_effects import WidgetEffects
@@ -96,11 +95,7 @@ class Capsule(QWidget):
         # our own custom icons. Or custom icons with fallbacks for people who really want that.
         if edit_label:
             self._edit_action = self._add_action(edit_label, self.on_edit)
-            if sys.platform in ("darwin", "win32"):
-                edit_icon = QIcon.fromTheme(QIcon.ThemeIcon.MailMessageNew)
-            else:
-                edit_icon = QIcon.fromTheme("document-edit")
-            self._edit_action.setIcon(edit_icon)
+            self._edit_action.setIcon(QIcon.fromTheme(EDIT_ICON))
             self._edit_action.setIconVisibleInMenu(True)
         if search_label:
             search_action = self._add_action(search_label, self.on_search)
@@ -116,7 +111,6 @@ class Capsule(QWidget):
         if has_pin:
             self._pin_action = QAction(Translations["tag.pin"], self)
             self._pin_action.triggered.connect(lambda: self.on_pin.emit(not self._is_pinned))
-            self._pin_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.MailAttachment))
             self._pin_action.setIconVisibleInMenu(True)
             self.layout().button.addAction(self._pin_action)
         if exclude_label or remove_label:
@@ -160,15 +154,6 @@ class Capsule(QWidget):
             separator.setSeparator(True)
             button.addAction(separator)
 
-    def _exclude_icon(self) -> QIcon:
-        side = self.style().pixelMetric(QStyle.PixelMetric.PM_SmallIconSize)
-        color = QGuiApplication.palette().color(QPalette.ColorGroup.Active, QPalette.ColorRole.Text)
-        return QIcon(
-            svg_color_overlay(
-                ResourceManager().eye_closed, color, self.devicePixelRatioF(), QSize(side, side)
-            )
-        )
-
     def _on_button_clicked(self) -> None:
         if self._is_clickable:
             self.on_click.emit()
@@ -177,8 +162,10 @@ class Capsule(QWidget):
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.ContextMenu:
             if self._exclude_action is not None:
-                self._exclude_action.setIcon(self._exclude_icon())
+                self._exclude_action.setIcon(menu_icon(ResourceManager().eye_closed, self))
             self.on_context_menu.emit()
+            if self._pin_action is not None:
+                self._pin_action.setIcon(pin_menu_icon(self._is_pinned, self))
         if (
             isinstance(event, QKeyEvent)
             and event.type() == QEvent.Type.KeyPress

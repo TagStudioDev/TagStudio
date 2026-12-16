@@ -11,7 +11,6 @@ from typing import override
 import structlog
 from PySide6.QtCore import QEvent, QObject, QThreadPool, Signal
 from PySide6.QtGui import QAction, QIcon
-from PySide6.QtWidgets import QMessageBox
 
 from tagstudio.core.library.alchemy.enums import BrowsingState
 from tagstudio.core.library.alchemy.fields import (
@@ -29,9 +28,11 @@ from tagstudio.qt.app_settings import TagClickActionOption
 from tagstudio.qt.controllers.edit_tag_panel import EditTagPanel
 from tagstudio.qt.controllers.edit_text import EditText
 from tagstudio.qt.controllers.modal import Modal
+from tagstudio.qt.controllers.modal_content import ModalContent
 from tagstudio.qt.controllers.tiles.text_data import TextData
 from tagstudio.qt.controllers.tiles.tile import Tile
 from tagstudio.qt.controllers.tiles.tile_list import TagGroup, TileList
+from tagstudio.qt.helpers.confirm import confirm
 from tagstudio.qt.mixed.datetime_picker import DatetimePicker
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD
 
@@ -84,7 +85,7 @@ class EntryTileList(TileList):
         self.copy_tags_requested.connect(lambda tag_ids: self.driver.set_copy_buffer(tag_ids, []))
         self.delete_tag_requested.connect(self.driver.delete_tag_callback)
         self.search_for_tag.connect(self.driver.search_for_tag_callback)
-        self.remove_tag_requested.connect(self._on_remove_tag)
+        self.remove_tag_requested.connect(self._remove_tags)
         self.exclude_tag_requested.connect(self.driver.exclude_tag_callback)
 
     @override
@@ -108,7 +109,7 @@ class EntryTileList(TileList):
                 "edit.copy_all_items", items=tag_and_field_counts(tag_count, field_count)
             )
             if has_copy
-            else Translations["edit.copy_tags_and_fields"]
+            else Translations["edit.copy_all_tags_and_fields"]
         )
 
         copy_buffer = self.driver.copy_buffer
@@ -222,9 +223,6 @@ class EntryTileList(TileList):
         self._hide_tiles_from(0)
         self._update_key_navigation()
 
-    def remove_field_prompt(self, name: str) -> str:
-        return Translations.format("field.confirm_remove", name=name)
-
     def add_field_to_selected(
         self, field_templates: BaseFieldTemplate | list[BaseFieldTemplate]
     ) -> None:
@@ -272,8 +270,15 @@ class EntryTileList(TileList):
         self, field: TextField, entry_id: int, content: dict[str, str | bool]
     ) -> None:
         """Callback called when a text field has updated data."""
-        self._update_text_field(
-            field, str(content["name"]), str(content["value"]), bool(content["is_multiline"])
+        entry_ids = [e.id for e in self.cached_entries]
+        assert entry_ids, "No entries selected"
+
+        self.lib.update_text_field(
+            entry_ids,
+            field,
+            str(content["name"]),
+            str(content["value"]),
+            bool(content["is_multiline"]),
         )
         self.update_from_entry(entry_id)
 
@@ -281,13 +286,24 @@ class EntryTileList(TileList):
         self, field: DatetimeField, entry_id: int, content: dict[str, str]
     ) -> None:
         """Callback called when a datetime field has updated data."""
-        self.update_datetime_field(field, str(content["name"]), str(content["value"]))
+        entry_ids = [e.id for e in self.cached_entries]
+        assert entry_ids, "No entries selected"
+
+        self.lib.update_datetime_field(
+            entry_ids, field, str(content["name"]), dt.fromisoformat(str(content["value"]))
+        )
         self.update_from_entry(entry_id)
 
-    def remove_field_callback(self, field: BaseField, entry_id: int) -> None:
-        """Callback called when a field needs to be removed from an entry."""
-        self._remove_field(field)
-        self.update_from_entry(entry_id)
+    @override
+    def write_tag_tile(self, index: int, tag_group: TagGroup, is_mixed: bool = False) -> None:
+        super().write_tag_tile(index, tag_group, is_mixed)
+        tag_ids = [tag.id for tag in tag_group.tags]
+        label = Translations.format(
+            "tag.remove_items_from_entry", items=tag_and_field_counts(len(tag_ids), 0)
+        )
+        self._tile(index).set_remove_callback(
+            lambda: self._confirm_remove_tags(tag_ids, label), label
+        )
 
     def write_field_tile(self, index: int, field: BaseField, is_mixed: bool = False) -> None:
         """Update/Create data for a field Tile.
@@ -313,25 +329,19 @@ class EntryTileList(TileList):
             container.set_inner_widget(inner_widget)
 
             if not is_mixed:
-                edit_modal = Modal(
-                    EditText(field.name, field.value, field.is_multiline),
-                    window_title=f"{Translations['field.edit']} ({field_type})",
-                    is_savable=True,
-                    inline_title=False,
-                )
-                edit_modal.saved_data.connect(
-                    partial(self.update_text_field_callback, field, self.top_entry_id)
-                )
-
                 container.set_copy_callback(
                     lambda: self.driver.set_copy_buffer([], [field]), Translations["field.copy"]
                 )
-                container.set_edit_callback(edit_modal.show)
+                container.set_edit_callback(
+                    lambda: self._edit_field(
+                        field,
+                        EditText(field.name, field.value, field.is_multiline),
+                        self.update_text_field_callback,
+                    ),
+                    Translations["field.edit"],
+                )
                 container.set_remove_callback(
-                    lambda: self.remove_message_box(
-                        prompt=self.remove_field_prompt(field.name),
-                        callback=partial(self.remove_field_callback, field, self.top_entry_id),
-                    )
+                    lambda: self._remove_field(field), Translations["field.remove"]
                 )
 
         def write_datetime_container(container: Tile, field: DatetimeField, is_mixed: bool):
@@ -352,25 +362,19 @@ class EntryTileList(TileList):
             container.set_inner_widget(inner_widget)
 
             if not is_mixed:
-                edit_modal = Modal(
-                    DatetimePicker(self.driver, field.name, field.value or dt.now()),
-                    window_title=f"{Translations['field.edit']} ({field_type})",
-                    is_savable=True,
-                    inline_title=False,
-                )
-                edit_modal.saved_data.connect(
-                    partial(self.update_datetime_field_callback, field, self.top_entry_id)
-                )
-
                 container.set_copy_callback(
                     lambda: self.driver.set_copy_buffer([], [field]), Translations["field.copy"]
                 )
-                container.set_edit_callback(edit_modal.show)
+                container.set_edit_callback(
+                    lambda: self._edit_field(
+                        field,
+                        DatetimePicker(self.driver, field.name, field.value or dt.now()),
+                        self.update_datetime_field_callback,
+                    ),
+                    Translations["field.edit"],
+                )
                 container.set_remove_callback(
-                    lambda: self.remove_message_box(
-                        prompt=self.remove_field_prompt(field.name),
-                        callback=partial(self.remove_field_callback, field, self.top_entry_id),
-                    )
+                    lambda: self._remove_field(field), Translations["field.remove"]
                 )
 
         def write_unknown_container():
@@ -378,10 +382,7 @@ class EntryTileList(TileList):
             inner_widget = TextData(field.name)
             container.set_inner_widget(inner_widget)
             container.set_remove_callback(
-                lambda: self.remove_message_box(
-                    prompt=self.remove_field_prompt(field.name),
-                    callback=partial(self.remove_field_callback, field, self.top_entry_id),
-                )
+                lambda: self._remove_field(field), Translations["field.remove"]
             )
 
         logger.info(
@@ -399,8 +400,6 @@ class EntryTileList(TileList):
 
         container.set_content_inset(HALF_PAD)
 
-        field_type = field_type_name(field.class_name)
-
         # Write containers
         if type(field) is TextField:
             write_text_tile(container, field, is_mixed)
@@ -410,6 +409,18 @@ class EntryTileList(TileList):
             write_unknown_container()
 
         container.setHidden(False)
+
+    def _edit_field(
+        self, field: BaseField, content: ModalContent, saved_callback: Callable[..., None]
+    ) -> None:
+        modal = Modal(
+            content,
+            window_title=f"{Translations['field.edit']} ({field_type_name(field.class_name)})",
+            is_savable=True,
+            inline_title=False,
+        )
+        modal.saved_data.connect(partial(saved_callback, field, self.top_entry_id))
+        modal.show()
 
     def _on_tag_click(self, tag_id: int) -> None:
         match self.driver.app_settings.tag_click_action:
@@ -438,11 +449,26 @@ class EntryTileList(TileList):
                     )
                 )
 
-    def _on_remove_tag(self, tag_id: int) -> None:
+    def _remove_tags(self, tag_ids: int | list[int]) -> None:
         entry_ids = [e.id for e in self.cached_entries]
-        logger.info("[EntryTileList] remove_tag", selected=entry_ids)
+        logger.info("[EntryTileList] Removing Tags", selected=entry_ids)
 
-        self.driver.entry_state.remove_tags(entry_ids, tag_id)
+        self.driver.entry_state.remove_tags(entry_ids, tag_ids)
+
+    def _confirm_remove_tags(self, tag_ids: list[int], label: str) -> None:
+        count = len(tag_ids)
+        if not confirm(
+            label,
+            Translations.format(
+                "tag.confirm_remove_from_entry.singular"
+                if count == 1
+                else "tag.confirm_remove_from_entry.plural",
+                count=count,
+            ),
+            Translations["generic.remove_alt"],
+        ):
+            return
+        self._remove_tags(tag_ids)
 
     def _on_edit_tag(self, tag_id: int) -> None:
         if modal := EditTagPanel.build_modal(self.lib, tag_id):
@@ -450,6 +476,12 @@ class EntryTileList(TileList):
 
     def _remove_field(self, field: BaseField) -> None:
         """Remove a field from all selected Entries."""
+        if not confirm(
+            Translations["field.remove"],
+            Translations.format("field.confirm_remove", name=field.name),
+            Translations["generic.remove_alt"],
+        ):
+            return
         logger.info(
             "[EntryTileList] Removing Field",
             field=field,
@@ -457,39 +489,7 @@ class EntryTileList(TileList):
         )
         entry_ids = [e.id for e in self.cached_entries]
         self.lib.remove_entry_field(field, entry_ids)
-
-    def _update_text_field(
-        self, field: TextField, name: str, value: str, is_multiline: bool
-    ) -> None:
-        """Update a text field across selected entries."""
-        entry_ids = [e.id for e in self.cached_entries]
-        assert entry_ids, "No entries selected"
-
-        self.lib.update_text_field(entry_ids, field, name, value, is_multiline)
-
-    def update_datetime_field(self, field: DatetimeField, name: str, value: str) -> None:
-        """Update a datetime field across selected entries."""
-        entry_ids = [e.id for e in self.cached_entries]
-        assert entry_ids, "No entries selected"
-
-        self.lib.update_datetime_field(entry_ids, field, name, dt.fromisoformat(value))
-
-    def remove_message_box(self, prompt: str, callback: Callable[..., None]) -> None:
-        message_box = QMessageBox()
-        message_box.setText(prompt)
-        message_box.setWindowTitle(Translations["field.remove"])
-        message_box.setIcon(QMessageBox.Icon.Warning)
-        cancel_button = message_box.addButton(
-            Translations["generic.cancel_alt"], QMessageBox.ButtonRole.RejectRole
-        )
-        remove_button = message_box.addButton(
-            Translations["generic.remove_alt"], QMessageBox.ButtonRole.AcceptRole
-        )
-        message_box.setEscapeButton(cancel_button)
-        message_box.setDefaultButton(cancel_button)
-        message_box.exec()
-        if message_box.clickedButton() == remove_button:
-            callback()
+        self.update_from_entry(self.top_entry_id)
 
     @property
     def tags(self) -> list[int]:
