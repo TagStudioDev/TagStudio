@@ -78,6 +78,8 @@ class TaggingPanel(QWidget):
             [self.layout().clear_recent_separator, clear_recent_action], is_after_pin_actions=True
         )
         section_splitter = self.layout().section_splitter
+        section_splitter.sections[1].add_header_actions(self.pinned_tags.background_actions)
+        section_splitter.sections[2].add_header_actions(self.recent_tags.background_actions)
         for index, section in enumerate(section_splitter.sections[1:], start=1):
             section_splitter.toggle_collapsed(index)
             section.finish_contents()

@@ -99,6 +99,10 @@ class TileList(InsetFrame):
         assert isinstance(layout, TileListView)
         return layout
 
+    @property
+    def background_actions(self) -> list[QAction]:
+        return self.layout().scroll_container.actions()
+
     def add_background_actions(
         self, actions: list[QAction], is_after_pin_actions: bool = False
     ) -> None:

@@ -85,9 +85,12 @@ class TagShape(metaclass=Singleton):
 
 
 def container_style(
-    is_highlighted: bool = False, is_copied: bool = False, has_hover: bool = True
+    object_name: str = "tile",
+    is_highlighted: bool = False,
+    is_copied: bool = False,
+    has_hover: bool = True,
 ) -> str:
-    """Style used for Tile widgets."""
+    """Style used for Tile widgets (and the tagging tools section header right-click state)."""
     hover_color = QColor("#0FFFFFFF" if is_dark_theme() else "#22000000")
     if is_copied:
         hover_color = Palette.accent_alt()
@@ -95,7 +98,7 @@ def container_style(
     hover = f"rgba{hover_color.toTuple()}"
     background = f"background-color: {hover};" if is_highlighted else ""
     style = f"""
-    QWidget#tile{{
+    QWidget#{object_name}{{
         border-radius: 4px;
         {background}
     }}
@@ -103,10 +106,10 @@ def container_style(
     if not has_hover:
         return style
     return f"""{style}
-    QWidget#tile::hover{{
+    QWidget#{object_name}::hover{{
         background-color: {hover};
     }}
-    QWidget#tile::pressed{{
+    QWidget#{object_name}::pressed{{
         background-color: {ThemePalette.COLOR_PRESSED.value};
     }}
     """

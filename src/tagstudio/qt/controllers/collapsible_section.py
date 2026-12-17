@@ -5,12 +5,17 @@
 from typing import override
 
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QTransform
+from PySide6.QtGui import QAction, QContextMenuEvent, QTransform
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.styles.color_overlay import svg_color_overlay, theme_foreground_color
-from tagstudio.qt.views.styles.stylesheets import CHEVRON_SIZE, HALF_PAD, icon_button_style
+from tagstudio.qt.views.styles.stylesheets import (
+    CHEVRON_SIZE,
+    HALF_PAD,
+    container_style,
+    icon_button_style,
+)
 
 _TITLE_ICON_SIZE = QSize(18, 18)
 
@@ -25,7 +30,9 @@ class CollapsibleSection(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
 
-        self._header_layout = QHBoxLayout()
+        self._header = QWidget()
+        self._header.setObjectName("section_header")
+        self._header_layout = QHBoxLayout(self._header)
         self._header_layout.setContentsMargins(0, 0, 0, 0)
         self._header_layout.setSpacing(HALF_PAD)
         self._svg = svg
@@ -43,7 +50,7 @@ class CollapsibleSection(QWidget):
         self._title_label.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self._header_layout.addWidget(self._title_label, stretch=1)
         self._header_layout.addWidget(self.collapse_button)
-        layout.addLayout(self._header_layout)
+        layout.addWidget(self._header)
 
         self._contents = QWidget()
         self._contents_max_height = self._contents.maximumHeight()
@@ -61,11 +68,30 @@ class CollapsibleSection(QWidget):
             self._set_icons()
         super().changeEvent(event)
 
+    @override
+    def event(self, event: QEvent) -> bool:
+        if (
+            isinstance(event, QContextMenuEvent)
+            and self.contextMenuPolicy() == Qt.ContextMenuPolicy.ActionsContextMenu
+        ):
+            self._header.setStyleSheet(
+                container_style(self._header.objectName(), is_highlighted=True, has_hover=False)
+            )
+            is_handled = super().event(event)
+            self._header.setStyleSheet("")
+            return is_handled
+        return super().event(event)
+
     @property
     def header_height(self) -> int:
         return max(
             self._title_label.sizeHint().height(), _TITLE_ICON_SIZE.height(), CHEVRON_SIZE.height()
         )
+
+    def add_header_actions(self, actions: list[QAction]) -> None:
+        """Add these actions to the header's context menu."""
+        self.addActions(actions)
+        self.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
     def set_collapsed(self, collapsed: bool) -> None:
         self.is_collapsed = collapsed
