@@ -69,9 +69,19 @@ class TagListsState(QObject):
         self._has_unsaved_recent_tags = True
         self.recent_tags_changed.emit()
 
+    def remove_recent_tags(self, tag_ids: list[int]) -> None:
+        """Remove these tags from the recent tags for the current library."""
+        # Re-save the recent tags without the one(s) being removed
+        self._save_recent_tag_ids(
+            [tag_id for tag_id in self._library_state.recent_tag_ids if tag_id not in tag_ids]
+        )
+
     def clear_recent_tags(self) -> None:
         """Clear the recent tags for the current library."""
-        self._library_state.recent_tag_ids = []
+        self._save_recent_tag_ids([])
+
+    def _save_recent_tag_ids(self, tag_ids: list[int]) -> None:
+        self._library_state.recent_tag_ids = tag_ids
         self._library_state.save()
         self._has_unsaved_recent_tags = False
         self.recent_tags_changed.emit()

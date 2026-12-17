@@ -498,6 +498,7 @@
     "tag.properties": "Properties",
     "tag.remove": "Delete Tag",
     "tag.remove_from_entry": "Remove From Entry",
+    "tag.remove_from_recent_tags": "Remove From Recent Tags",
     "tag.remove_items_from_entry": "Remove {items} From Entry",
     "tag.search_for_tag": "Search for Tag",
     "tag.shorthand": "Shortened Name",

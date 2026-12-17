@@ -62,8 +62,12 @@ class TaggingPanel(QWidget):
             tiles_have_hover=False,
             tiles_have_copy=False,
             tiles_have_pin=False,
+            tags_remove_label=Translations["tag.remove_from_recent_tags"],
         )
         self.recent_tags.edit_tag_requested.connect(self.tag_search.on_item_edit)
+        self.recent_tags.remove_tag_requested.connect(
+            lambda tag_id: tag_lists_state.remove_recent_tags([tag_id])
+        )
         self.recent_tags.tags_shown.connect(self._on_recent_tags_shown)
         self.setLayout(TaggingPanelView(self.tag_search, self.pinned_tags, self.recent_tags))
         pin_copied_action = self.layout().pin_copied_action

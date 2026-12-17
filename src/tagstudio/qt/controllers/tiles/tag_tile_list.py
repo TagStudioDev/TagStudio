@@ -28,6 +28,7 @@ class TagTileList(TileList):
         tiles_have_pin: bool = True,
         tiles_have_unpin: bool = False,
         tags_have_exclude: bool = False,
+        tags_remove_label: str | None = None,
         background_has_pin: bool = True,
         background_has_unpin: bool = False,
     ) -> None:
@@ -40,6 +41,7 @@ class TagTileList(TileList):
             tiles_have_pin=tiles_have_pin,
             tiles_have_unpin=tiles_have_unpin,
             tags_have_exclude=tags_have_exclude,
+            tags_remove_label=tags_remove_label,
             background_has_pin=background_has_pin,
             background_has_unpin=background_has_unpin,
         )
