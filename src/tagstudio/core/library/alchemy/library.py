@@ -98,7 +98,7 @@ from tagstudio.core.library.ignore import migrate_ext_list
 from tagstudio.core.library.json.library import Library as JsonLibrary
 from tagstudio.core.library.library_settings import LibrarySettings
 from tagstudio.core.library.tag_cache import CachedTag, TagCache
-from tagstudio.core.utils.filesystem import is_fs_case_sensitive
+from tagstudio.core.utils.filesystem import is_fs_case_sensitive, is_network_fs
 from tagstudio.core.utils.normalization import norm_str
 from tagstudio.core.utils.stat import get_date_created, get_date_modified, get_file_size
 from tagstudio.core.utils.types import unwrap
@@ -446,12 +446,15 @@ class Library:
 
         An example of a setup where WAL will fail to open is SMB shares.
         """
-        try:
-            with closing(sqlite3.connect(db_path, autocommit=True)) as conn:
-                conn.execute("PRAGMA journal_mode=WAL")
-            return
-        except sqlite3.OperationalError as e:
-            logger.info("[Library] Could not use WAL mode, switching to rollback mode", error=e)
+        # NOTE: SQLite docs say that WAL mode should not be used on network file systems.
+        # Sometimes the PRAGMA will fail upfront, other times it may not (see #1601).
+        if not is_network_fs(db_path):
+            try:
+                with closing(sqlite3.connect(db_path, autocommit=True)) as conn:
+                    conn.execute("PRAGMA journal_mode=WAL")
+                return
+            except sqlite3.OperationalError as e:
+                logger.info("[Library] Could not use WAL mode, switching to rollback mode", error=e)
 
         # NOTE: locking_mode=EXCLUSIVE lets an existing WAL database open without shared memory,
         # meaning it can fall back to the default rollback journal mode behavior.

@@ -54,6 +54,7 @@ python3Packages.buildPythonApplication {
       pillow
       pillow-heif
       platformdirs
+      psutil
       py7zr
       pydantic
       pygments
