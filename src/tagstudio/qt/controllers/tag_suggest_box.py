@@ -160,7 +160,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
         underlined_widget: UnderlinedWidget = self._get_item_widget(index)
         capsule = underlined_widget.widget
         assert isinstance(capsule, Capsule)
-        capsule.has_remove = False
+        capsule.has_remove_button = False
         underlined_widget.setHidden(item is None)
         if item and item.id in self.added:
             opacity_effect = QGraphicsOpacityEffect(self)
@@ -226,7 +226,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
             while self.layout().content_layout.count() <= index:
                 capsule = Capsule(
                     edit_label=Translations["tag.edit"],
-                    has_remove=True,
+                    has_remove_button=True,
                     has_pin=True,
                     has_delete=True,
                     search_label=Translations["tag.search_for_tag"],

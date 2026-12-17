@@ -354,7 +354,7 @@ class EditTagPanel(ModalContent):
         row.addWidget(disam_button)
 
         # Add Tag Capsule
-        capsule = Capsule(edit_label=Translations["tag.edit"], has_remove=True, is_tag=True)
+        capsule = Capsule(edit_label=Translations["tag.edit"], has_remove_button=True, is_tag=True)
         capsule.set_text(self._lib.tag_display_name(tag))
         capsule.set_color_group(tag.color)
         capsule.set_icon(tag_icon(tag.id))

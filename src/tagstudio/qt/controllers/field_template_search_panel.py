@@ -104,7 +104,7 @@ class FieldTemplateSearchPanel(SearchPanel[BaseFieldTemplate]):
         """Set the field template for a capsule widget at a specific index."""
         capsule = self.get_item_widget(index)
         capsule.set_text(f"{item.name} ({field_type_name(item.class_name)})")
-        capsule.has_remove = not self._is_chooser
+        capsule.has_remove_button = not self._is_chooser
 
         # Disconnect previous callbacks
         with catch_warnings(record=True):

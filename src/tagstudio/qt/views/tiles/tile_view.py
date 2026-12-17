@@ -51,11 +51,11 @@ class TileView(QVBoxLayout):
         self.title_layout.addWidget(self.copy_button)
         self.copy_button.setHidden(True)
 
-        self.pin_button = FlatButton(
+        self.unpin_button = FlatButton(
             self._rm.pin_off_icon_solid, self._rm.pin_off_icon_solid, _ICON_SIZE, _BUTTON_SIZE
         )
-        self.title_layout.addWidget(self.pin_button)
-        self.pin_button.setHidden(True)
+        self.title_layout.addWidget(self.unpin_button)
+        self.unpin_button.setHidden(True)
 
         self.edit_action = QAction(self)
         self.edit_action.setIcon(QIcon.fromTheme(EDIT_ICON))
@@ -72,6 +72,10 @@ class TileView(QVBoxLayout):
         self.pin_action = QAction(self)
         self.pin_action.setIconVisibleInMenu(True)
         self.pin_action.setVisible(False)
+
+        self.unpin_action = QAction(self)
+        self.unpin_action.setIconVisibleInMenu(True)
+        self.unpin_action.setVisible(False)
 
         self.remove_separator = QAction(self)
         self.remove_separator.setSeparator(True)

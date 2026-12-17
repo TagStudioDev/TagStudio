@@ -69,7 +69,7 @@ class ColorData(TileData):
         for color in colors_:
             capsule = Capsule(
                 edit_label=Translations["color.edit"] if is_mutable else None,
-                has_remove=is_mutable,
+                has_remove_button=is_mutable,
             )
             capsule.set_text(color.name)
             capsule.set_color_group(color)

@@ -35,7 +35,6 @@ from tagstudio.qt.app_settings import (
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.modal_content import ModalContent
-from tagstudio.qt.controllers.tag_capsule_box import TagCapsuleBox
 from tagstudio.qt.controllers.tag_search_panel import TagSearchPanel
 from tagstudio.qt.controllers.tiles.tile_list import TileList
 from tagstudio.qt.views.settings_modal_view import SettingsModalView
@@ -338,7 +337,7 @@ class SettingsModal(ModalContent):
         TagShape.is_circle_badge = app_settings["circular_badges"]
         # Restyle displayed tags and containers so they take the new shape and padding
         for widget in QApplication.allWidgets():
-            if isinstance(widget, (Capsule, TagCapsuleBox, TagSearchPanel, TileList)):
+            if isinstance(widget, (Capsule, TagSearchPanel, TileList)):
                 widget.restyle()
         # Update main_window to refresh badge shape
         driver.main_window.update()

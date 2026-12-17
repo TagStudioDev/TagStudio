@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QIcon
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.collapsible_section import CollapsibleSection
 from tagstudio.qt.controllers.section_splitter import SectionSplitter
 from tagstudio.qt.resource_manager import ResourceManager
-from tagstudio.qt.views.styles.stylesheets import CAPSULE_BOX_MIN_HEIGHT, WIN_PAD
+from tagstudio.qt.views.styles.stylesheets import TAG_LIST_MIN_HEIGHT, WIN_PAD
 
 
 class TaggingPanelView(QVBoxLayout):
@@ -47,6 +47,13 @@ class TaggingPanelView(QVBoxLayout):
         self.pin_copied_action.setIconVisibleInMenu(True)
         self.pin_copied_action.setEnabled(False)
 
+        self.clear_recent_separator = QAction(self)
+        self.clear_recent_separator.setSeparator(True)
+        self.clear_recent_action = QAction(Translations["generic.clear"], self)
+        self.clear_recent_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditClear))
+        self.clear_recent_action.setIconVisibleInMenu(True)
+        self.clear_recent_action.setEnabled(False)
+
     def _tag_list_section(self, svg: bytes, title: str, tag_list: QWidget) -> CollapsibleSection:
-        tag_list.setMinimumHeight(CAPSULE_BOX_MIN_HEIGHT)
+        tag_list.setMinimumHeight(TAG_LIST_MIN_HEIGHT)
         return CollapsibleSection(svg, title, tag_list)

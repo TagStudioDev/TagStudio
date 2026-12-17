@@ -110,7 +110,7 @@ class FieldSuggestBox(SuggestBox[BaseFieldTemplate]):
         underlined_widget: UnderlinedWidget = self._get_item_widget(index)
         capsule = underlined_widget.widget
         assert isinstance(capsule, Capsule)
-        capsule.has_remove = False
+        capsule.has_remove_button = False
         underlined_widget.setHidden(item is None)
 
         if item is None:

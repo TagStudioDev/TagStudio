@@ -2,7 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
-from collections.abc import Iterable
 from typing import override
 
 import structlog
@@ -38,13 +37,15 @@ class TagData(TileData):
         self,
         library: Library,
         tag_lists_state: TagListsState,
-        remove_label: str | None = None,
-        has_exclude: bool = False,
+        tags_have_exclude: bool = False,
+        tags_have_remove_button: bool = False,
+        tags_remove_label: str | None = None,
     ):
         self._lib = library
         self._tag_lists_state = tag_lists_state
-        self._remove_label = remove_label
-        self._has_exclude = has_exclude
+        self._tags_have_exclude = tags_have_exclude
+        self._tags_have_remove_button = tags_have_remove_button
+        self._tags_remove_label = tags_remove_label
         self._capsules: list[Capsule] = []
         self._tag_ids: list[int] = []
         super().__init__(CapsuleFlowLayout())
@@ -64,8 +65,7 @@ class TagData(TileData):
     def tag_ids(self) -> list[int]:
         return self._tag_ids
 
-    def set_tags(self, tags: Iterable[CachedTag], category: CachedTag | None = None) -> None:
-        tags_ = sorted(list(tags), key=lambda tag: self._lib.tag_display_name(tag).casefold())
+    def set_tags(self, tags: list[CachedTag], category: CachedTag | None = None) -> None:
         logger.info("[TagData] Tags:", tags=tags)
 
         layout = self.layout()
@@ -78,11 +78,11 @@ class TagData(TileData):
                 widget.deleteLater()
 
         self._capsules = []
-        self._tag_ids = [tag.id for tag in tags_]
-        for tag in tags_:
+        self._tag_ids = [tag.id for tag in tags]
+        for tag in tags:
             capsule = Capsule(
                 edit_label=Translations["tag.edit"],
-                has_remove=self._remove_label is not None,
+                has_remove_button=self._tags_have_remove_button,
                 has_pin=True,
                 has_delete=True,
                 search_label=Translations["tag.search_for_tag"],
@@ -91,10 +91,10 @@ class TagData(TileData):
                     Translations.format(
                         "tag.dont_show_in_category", category=escape_text(category.name)
                     )
-                    if self._has_exclude and category is not None
+                    if self._tags_have_exclude and category is not None
                     else None
                 ),
-                remove_label=self._remove_label,
+                remove_label=self._tags_remove_label,
                 is_tag=True,
             )
             capsule.set_text(self._lib.tag_display_name(tag))
@@ -112,7 +112,7 @@ class TagData(TileData):
             )
             capsule.on_copy.connect(lambda t=tag: self.copy_tag_requested.emit(t.id))
             capsule.on_delete.connect(lambda t=tag: self.delete_tag_requested.emit(t.id))
-            if self._has_exclude and category is not None:
+            if self._tags_have_exclude and category is not None:
                 capsule.on_exclude.connect(
                     lambda t=tag, c=category: self.exclude_tag_requested.emit(t.id, c.id)
                 )

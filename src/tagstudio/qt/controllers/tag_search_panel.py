@@ -137,7 +137,7 @@ class TagSearchPanel(SearchPanel[int]):
         capsule.set_color_group(tag.color)
         capsule.set_icon(tag_icon(item))
         is_reserved = item in range(RESERVED_TAG_START, RESERVED_TAG_END)
-        capsule.has_remove = not self._is_chooser and not is_reserved
+        capsule.has_remove_button = not self._is_chooser and not is_reserved
         capsule.set_delete_enabled(not is_reserved)
 
         # Disconnect previous callbacks
@@ -189,7 +189,7 @@ class TagSearchPanel(SearchPanel[int]):
     def _new_item_widget(self) -> Capsule:
         return Capsule(
             edit_label=Translations["tag.edit"],
-            has_remove=True,
+            has_remove_button=True,
             has_pin=self._tag_lists_state is not None,
             has_delete=self._has_delete,
             search_label=Translations["tag.search_for_tag"] if self._has_search else None,

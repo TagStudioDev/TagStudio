@@ -51,8 +51,9 @@ class EntryTileList(TileList):
         super().__init__(
             library,
             driver.tag_lists_state,
-            tag_remove_label=Translations["tag.remove_from_entry"],
-            has_tag_exclude=True,
+            tags_have_exclude=True,
+            tags_have_remove_button=True,
+            tags_remove_label=Translations["tag.remove_from_entry"],
         )
 
         self.driver: QtDriver = driver
@@ -124,7 +125,7 @@ class EntryTileList(TileList):
             else Translations["edit.paste_tags_and_fields"]
         )
 
-        self._set_pin_all_tag_ids(self._shown_tag_ids if tag_count else [])
+        self._set_pin_action_tag_ids(self._shown_tag_ids if tag_count else [])
 
     @property
     def top_entry_id(self) -> int:

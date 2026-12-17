@@ -53,7 +53,7 @@ class Capsule(QWidget):
 
     def __init__(
         self,
-        has_remove: bool = False,
+        has_remove_button: bool = False,
         has_pin: bool = False,
         has_delete: bool = False,
         edit_label: str | None = None,
@@ -78,7 +78,7 @@ class Capsule(QWidget):
         self._is_pinned = False
         self._is_stretched = is_stretched
         self._is_tag = is_tag
-        self.has_remove = has_remove
+        self.has_remove_button = has_remove_button
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
@@ -304,14 +304,14 @@ class Capsule(QWidget):
 
     @override
     def enterEvent(self, event: QEnterEvent) -> None:
-        if self.has_remove:
+        if self.has_remove_button:
             self.layout().remove_button.setHidden(False)
         self.update()
         return super().enterEvent(event)
 
     @override
     def leaveEvent(self, event: QEvent) -> None:
-        if self.has_remove:
+        if self.has_remove_button:
             self.layout().remove_button.setHidden(True)
         self.update()
         return super().leaveEvent(event)

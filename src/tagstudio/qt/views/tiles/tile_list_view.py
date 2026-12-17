@@ -28,7 +28,9 @@ class TileListView(QHBoxLayout):
         self.copy_action.setIconVisibleInMenu(True)
         self.pin_action = QAction(self)
         self.pin_action.setIconVisibleInMenu(True)
-        self.scroll_container.addActions([self.copy_action, self.pin_action])
+        self.unpin_action = QAction(self)
+        self.unpin_action.setIconVisibleInMenu(True)
+        self.scroll_container.addActions([self.copy_action, self.pin_action, self.unpin_action])
         self.scroll_container.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
         self.scroll_area = QScrollArea()

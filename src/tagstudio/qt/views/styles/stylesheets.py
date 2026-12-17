@@ -59,7 +59,7 @@ PAD = 6  # Standard padding value
 HALF_PAD = PAD // 2
 WIN_PAD = 12  # Padding used for window edge margins
 
-CAPSULE_BOX_MIN_HEIGHT = (CAPSULE_HEIGHT * 2) + (PAD * 2) + HALF_PAD  # Tag lists, etc.
+TAG_LIST_MIN_HEIGHT = (CAPSULE_HEIGHT * 2) + (PAD * 2) + HALF_PAD
 
 # macOS supports tinting the window color with a color picked from the user's wallpaper,
 # which can be shown in Qt by setting the window to transparent.
@@ -84,7 +84,9 @@ class TagShape(metaclass=Singleton):
         return inset - TagShape.PILL_INSET_REDUCTION if TagShape.is_pill else inset
 
 
-def container_style(is_highlighted: bool = False, is_copied: bool = False) -> str:
+def container_style(
+    is_highlighted: bool = False, is_copied: bool = False, has_hover: bool = True
+) -> str:
     """Style used for Tile widgets."""
     hover_color = QColor("#0FFFFFFF" if is_dark_theme() else "#22000000")
     if is_copied:
@@ -92,11 +94,15 @@ def container_style(is_highlighted: bool = False, is_copied: bool = False) -> st
         hover_color.setAlpha(100)
     hover = f"rgba{hover_color.toTuple()}"
     background = f"background-color: {hover};" if is_highlighted else ""
-    return f"""
+    style = f"""
     QWidget#tile{{
         border-radius: 4px;
         {background}
     }}
+    """
+    if not has_hover:
+        return style
+    return f"""{style}
     QWidget#tile::hover{{
         background-color: {hover};
     }}

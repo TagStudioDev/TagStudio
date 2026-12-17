@@ -29,7 +29,7 @@ logger = structlog.get_logger(__name__)
 
 class TagGroup(NamedTuple):
     title: str
-    tags: set[CachedTag]
+    tags: list[CachedTag]
     category: CachedTag | None
 
 
@@ -49,30 +49,48 @@ class TileList(InsetFrame):
         self,
         library: Library,
         tag_lists_state: TagListsState,
-        tag_remove_label: str | None = None,
-        has_tag_exclude: bool = False,
-        are_tags_pinned: bool = False,
+        tiles_have_title: bool = True,
+        tiles_have_hover: bool = True,
+        tiles_have_copy: bool = True,
+        tiles_have_pin: bool = True,
+        tiles_have_unpin: bool = False,
+        tags_have_exclude: bool = False,
+        tags_have_remove_button: bool = False,
+        tags_remove_label: str | None = None,
+        background_has_pin: bool = True,
+        background_has_unpin: bool = False,
     ) -> None:
         super().__init__()
 
         self.lib = library
         self._tag_lists_state = tag_lists_state
-        self._tag_remove_label = tag_remove_label
-        self._has_tag_exclude = has_tag_exclude
-        self._are_tags_pinned = are_tags_pinned
+        self._tiles_have_title = tiles_have_title
+        self._tiles_have_hover = tiles_have_hover
+        self._tiles_have_copy = tiles_have_copy
+        self._tiles_have_pin = tiles_have_pin
+        self._tiles_have_unpin = tiles_have_unpin
+        self._tags_have_exclude = tags_have_exclude
+        self._tags_have_remove_button = tags_have_remove_button
+        self._tags_remove_label = tags_remove_label
         self._tiles: list[Tile] = []
         self._capsules: list[Capsule] = []
-        self._pin_all_tag_ids: list[int] = []
+        self._pin_action_tag_ids: list[int] = []
 
         self.setLayout(TileListView())
         view = self.layout()
         scroll_bar = view.scroll_area.verticalScrollBar()
         scroll_bar.rangeChanged.connect(self._toggle_scroll_bar)
-        view.pin_action.setIcon(pin_menu_icon(are_tags_pinned, self))
+        view.pin_action.setVisible(background_has_pin)
+        view.pin_action.setIcon(pin_menu_icon(is_pinned=False, widget=self))
         view.pin_action.triggered.connect(
-            lambda: self._on_pin(self._pin_all_tag_ids, view.pin_action.text())
+            lambda: self._tag_lists_state.set_pinned(self._pin_action_tag_ids, is_pinned=True)
         )
-        self._set_pin_all_tag_ids([])
+        view.unpin_action.setVisible(background_has_unpin)
+        view.unpin_action.setIcon(pin_menu_icon(is_pinned=True, widget=self))
+        view.unpin_action.triggered.connect(
+            lambda: self._on_unpin(self._pin_action_tag_ids, view.unpin_action.text())
+        )
+        self._set_pin_action_tag_ids([])
         self._key_navigation = CapsuleKeyNavigation(self, view.scroll_area, view.scroll_layout)
 
     @override
@@ -81,15 +99,22 @@ class TileList(InsetFrame):
         assert isinstance(layout, TileListView)
         return layout
 
-    def add_background_actions(self, actions: list[QAction]) -> None:
+    def add_background_actions(
+        self, actions: list[QAction], is_after_pin_actions: bool = False
+    ) -> None:
         """Add these actions to the background's context menu."""
         view = self.layout()
-        view.scroll_container.insertActions(view.pin_action, actions)
+        if is_after_pin_actions:
+            view.scroll_container.addActions(actions)
+        else:
+            view.scroll_container.insertActions(view.pin_action, actions)
 
     @override
     def changeEvent(self, event: QEvent) -> None:
         if event.type() == QEvent.Type.ThemeChange:
-            self.layout().pin_action.setIcon(pin_menu_icon(self._are_tags_pinned, self))
+            view = self.layout()
+            view.pin_action.setIcon(pin_menu_icon(is_pinned=False, widget=self))
+            view.unpin_action.setIcon(pin_menu_icon(is_pinned=True, widget=self))
         super().changeEvent(event)
 
     @override
@@ -120,7 +145,7 @@ class TileList(InsetFrame):
         """Get the tile at this index, creating it if needed."""
         if index < len(self._tiles):
             return self._tiles[index]
-        tile = Tile()
+        tile = Tile(has_title=self._tiles_have_title, has_hover=self._tiles_have_hover)
         self._tiles.append(tile)
         self.layout().scroll_layout.addWidget(tile)
         return tile
@@ -156,7 +181,7 @@ class TileList(InsetFrame):
                 tile.set_content_inset(TagShape.content_inset(HALF_PAD))
 
     def get_tag_categories(self, tags: list[CachedTag]) -> list[TagGroup]:
-        """Get the tags grouped under their category tags, sorted by category name.
+        """Get the tags grouped under their category tags, everything sorted by name.
 
         Example:
         Tag: ["Johnny Bravo", Parent Tags: "Cartoon Network (TV)", "Character"] maps to:
@@ -199,7 +224,7 @@ class TileList(InsetFrame):
         return [
             TagGroup(
                 Translations["entries.tags"] if not category_tag else category_tag.name,
-                category_tags,
+                sorted(category_tags, key=lambda tag: self.lib.tag_display_name(tag).casefold()),
                 category_tag,
             )
             for category_tag, category_tags in sorted(
@@ -235,47 +260,61 @@ class TileList(InsetFrame):
                 container.set_inner_widget(inner_widget)
             inner_widget.set_tags(tag_group.tags, tag_group.category)
             tag_ids = inner_widget.tag_ids
-            container.set_copy_callback(
-                lambda: self.copy_tags_requested.emit(tag_ids),
-                Translations.format("edit.copy_items", items=tag_and_field_counts(len(tag_ids), 0)),
-            )
-            pin_label = Translations.format(
-                "tag.unpin_items" if self._are_tags_pinned else "tag.pin_items",
-                items=tag_and_field_counts(len(tag_ids), 0),
-            )
-            container.set_pin_callback(
-                lambda: self._on_pin(tag_ids, pin_label),
-                pin_label,
-                is_pinned=self._are_tags_pinned,
-            )
+            items = tag_and_field_counts(len(tag_ids), 0)
+            if self._tiles_have_copy:
+                container.set_copy_callback(
+                    lambda: self.copy_tags_requested.emit(tag_ids),
+                    Translations.format("edit.copy_items", items=items),
+                )
+            else:
+                container.set_copy_callback()
+            if self._tiles_have_pin:
+                container.set_pin_callback(
+                    lambda: self._tag_lists_state.set_pinned(tag_ids, is_pinned=True),
+                    Translations.format("tag.pin_items", items=items),
+                )
+            else:
+                container.set_pin_callback()
+            if self._tiles_have_unpin:
+                unpin_label = Translations.format("tag.unpin_items", items=items)
+                container.set_unpin_callback(
+                    lambda: self._on_unpin(tag_ids, unpin_label), unpin_label
+                )
+            else:
+                container.set_unpin_callback()
         else:
             text = f"<i>{Translations['field.mixed_data']}</i>"
             inner_widget = TextData(text)
             container.set_inner_widget(inner_widget)
             container.set_copy_callback()
             container.set_pin_callback()
+            container.set_unpin_callback()
 
         container.set_edit_callback()
         container.set_remove_callback()
         container.setHidden(False)
 
-    def _set_pin_all_tag_ids(self, tag_ids: list[int]) -> None:
-        """Set the tags for the "Pin All" action."""
-        self._pin_all_tag_ids = tag_ids
-        if not tag_ids:
-            text = Translations["tag.unpin_all" if self._are_tags_pinned else "tag.pin_all"]
-        else:
-            text = Translations.format(
-                "tag.unpin_all_items" if self._are_tags_pinned else "tag.pin_all_items",
-                items=tag_and_field_counts(len(tag_ids), 0),
-            )
-        pin_action = self.layout().pin_action
-        pin_action.setText(text)
-        pin_action.setEnabled(bool(tag_ids))
+    def _set_pin_action_tag_ids(self, tag_ids: list[int]) -> None:
+        """Set the tags for the "Pin All" and/or "Unpin All" actions."""
+        self._pin_action_tag_ids = tag_ids
+        items = tag_and_field_counts(len(tag_ids), 0)
+        view = self.layout()
+        view.pin_action.setText(
+            Translations.format("tag.pin_all_items", items=items)
+            if tag_ids
+            else Translations["tag.pin_all"]
+        )
+        view.pin_action.setEnabled(bool(tag_ids))
+        view.unpin_action.setText(
+            Translations.format("tag.unpin_all_items", items=items)
+            if tag_ids
+            else Translations["tag.unpin_all"]
+        )
+        view.unpin_action.setEnabled(bool(tag_ids))
 
-    def _on_pin(self, tag_ids: list[int], label: str) -> None:
+    def _on_unpin(self, tag_ids: list[int], label: str) -> None:
         count = len(tag_ids)
-        if self._are_tags_pinned and not confirm(
+        if not confirm(
             label,
             Translations.format(
                 "tag.confirm_unpin.singular" if count == 1 else "tag.confirm_unpin.plural",
@@ -284,14 +323,15 @@ class TileList(InsetFrame):
             label,
         ):
             return
-        self._tag_lists_state.set_pinned(tag_ids, not self._are_tags_pinned)
+        self._tag_lists_state.set_pinned(tag_ids, is_pinned=False)
 
     def _create_tag_data(self) -> TagData:
         tag_data = TagData(
             self.lib,
             self._tag_lists_state,
-            remove_label=self._tag_remove_label,
-            has_exclude=self._has_tag_exclude,
+            tags_have_exclude=self._tags_have_exclude,
+            tags_have_remove_button=self._tags_have_remove_button,
+            tags_remove_label=self._tags_remove_label,
         )
         tag_data.tag_chosen.connect(self.tag_chosen.emit)
         tag_data.edit_tag_requested.connect(self.edit_tag_requested.emit)

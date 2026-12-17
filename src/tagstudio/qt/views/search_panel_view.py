@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.inset_scroll_box import InsetScrollBox
-from tagstudio.qt.views.styles.stylesheets import CAPSULE_BOX_MIN_HEIGHT, MED_HEIGHT, RADIUS
+from tagstudio.qt.views.styles.stylesheets import MED_HEIGHT, RADIUS, TAG_LIST_MIN_HEIGHT
 
 
 class SearchPanelView(QVBoxLayout):
@@ -35,7 +35,7 @@ class SearchPanelView(QVBoxLayout):
 
         # Scroll area
         self.results_box = InsetScrollBox()
-        self.results_box.setMinimumHeight(CAPSULE_BOX_MIN_HEIGHT)
+        self.results_box.setMinimumHeight(TAG_LIST_MIN_HEIGHT)
         results_box_view = self.results_box.layout()
         self.scroll_area = results_box_view.scroll_area  # Alias
         self.scroll_contents = results_box_view.scroll_contents  # Alias

@@ -13,4 +13,6 @@ def overflows_with_scroll_bar(scroll_area: QScrollArea, width: int) -> bool:
     content_height = max(
         contents.heightForWidth(content_width), contents.minimumSizeHint().height()
     )
-    return content_height > scroll_area.viewport().height()
+    # NOTE: Using the viewport's height directly from scroll_area.viewport() can cause
+    # a rare but ANNOYING recursion error, while this doesn't (shouldn't)
+    return content_height > scroll_area.maximumViewportSize().height()
