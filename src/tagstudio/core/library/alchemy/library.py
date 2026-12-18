@@ -40,7 +40,7 @@ from sqlalchemy import (
     update,
 )
 from sqlalchemy.dialects import sqlite
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 from sqlalchemy.orm import (
     Session,
     contains_eager,
@@ -416,17 +416,30 @@ class Library:
                     needs_json_migration=True,
                 )
 
-        if is_new:
-            open_status = self.create_sqlite_library(library_dir, in_memory)
-        else:
-            open_status = self.open_sqlite_library(library_dir, in_memory)
-        if open_status.success:
-            self._tag_cache = TagCache(self.engine)
-            self._tag_cache.load()
-            settings_path = library_dir / TS_FOLDER_NAME / SETTINGS_NAME
-            self.settings = LibrarySettings.load(settings_path)
-            if not in_memory and not settings_path.exists():
-                self.settings.save()
+        try:
+            if is_new:
+                open_status = self.create_sqlite_library(library_dir, in_memory)
+            else:
+                open_status = self.open_sqlite_library(library_dir, in_memory)
+            if open_status.success:
+                self._tag_cache = TagCache(self.engine)
+                self._tag_cache.load()
+                settings_path = library_dir / TS_FOLDER_NAME / SETTINGS_NAME
+                self.settings = LibrarySettings.load(settings_path)
+                if not in_memory and not settings_path.exists():
+                    self.settings.save()
+        except (sqlite3.Error, DBAPIError) as e:
+            logger.error("[Library] Couldn't open library", error=e)
+            error = e.orig if isinstance(e, DBAPIError) else e
+            error_code = getattr(error, "sqlite_errorname", None)
+            error_description = f"{type(error).__name__}: {error}"
+            if error_code:
+                error_description += f" ({error_code})"
+            return OpenLibraryResult(
+                success=False,
+                library_path=library_dir,
+                error_description=error_description,
+            )
         return open_status
 
     @staticmethod
