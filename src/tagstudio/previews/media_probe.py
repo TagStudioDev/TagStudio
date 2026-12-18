@@ -8,8 +8,8 @@ from typing import NamedTuple
 
 import av
 import structlog
-from av.error import FFmpegError
-from av.stream import Disposition
+from av.error import FFmpegError  # pyright: ignore[reportMissingModuleSource]
+from av.stream import Disposition  # pyright: ignore[reportMissingModuleSource]
 from PIL import Image, ImageSequence
 
 from tagstudio.core.media_types import MediaTypes

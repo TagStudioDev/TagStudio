@@ -7,8 +7,8 @@ from typing import override
 
 import av
 import structlog
-from av.error import FFmpegError
-from av.video.frame import VideoFrame
+from av import VideoFrame
+from av.error import FFmpegError  # pyright: ignore[reportMissingModuleSource]
 from PIL import UnidentifiedImageError
 from PIL.Image import DecompressionBombError, Image, fromarray
 
@@ -68,15 +68,15 @@ def video_thumb(filepath: Path) -> Image | None:
         if is_readable_video(filepath):
             with av.open(str(filepath), timeout=10) as container:
                 stream = container.streams.video[0]
-                stream.thread_count = 1
-                if container.duration is not None:
+                stream.cctx.thread_count = 1
+                if container.duration is not None and container.start_time is not None:
                     middle = container.start_time + container.duration // 2
                     container.seek(middle)
                     frame = next(
                         (
                             f
                             for f in container.decode(stream)
-                            if f.pts is None or f.time >= middle / av.time_base
+                            if f.time is None or f.time >= middle / av.time_base
                         ),
                         None,
                     )
