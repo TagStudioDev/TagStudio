@@ -50,7 +50,6 @@ python3Packages.buildPythonApplication {
       humanfriendly
       mutagen
       numpy
-      opencv-python
       openexr
       pillow
       pillow-heif

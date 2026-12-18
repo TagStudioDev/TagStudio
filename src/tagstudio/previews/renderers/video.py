@@ -2,13 +2,13 @@
 # SPDX-License-Identifier: MIT
 
 
-import math
 from pathlib import Path
 from typing import override
 
-import cv2
+import av
 import structlog
-from cv2.typing import MatLike
+from av.error import FFmpegError
+from av.video.frame import VideoFrame
 from PIL import UnidentifiedImageError
 from PIL.Image import DecompressionBombError, Image, fromarray
 
@@ -63,33 +63,37 @@ def video_thumb(filepath: Path) -> Image | None:
         filepath (Path): The path of the file.
     """
     im: Image | None = None
-    frame: MatLike | None = None
+    frame: VideoFrame | None = None
     try:
         if is_readable_video(filepath):
-            video = cv2.VideoCapture(str(filepath), cv2.CAP_FFMPEG, [cv2.CAP_PROP_N_THREADS, 1])
-            video.set(
-                cv2.CAP_PROP_POS_FRAMES,
-                (video.get(cv2.CAP_PROP_FRAME_COUNT) // 2),
-            )
-            # NOTE: Depending on the video format, compression, and
-            # frame count, seeking halfway does not work and the thumb
-            # must be pulled from the earliest available frame.
-            max_frame_seek: int = 10
-            for i in range(
-                0,
-                min(max_frame_seek, math.floor(video.get(cv2.CAP_PROP_FRAME_COUNT))),
-            ):
-                success, frame = video.read()
-                if not success:
-                    video.set(cv2.CAP_PROP_POS_FRAMES, i)
-                else:
-                    break
+            with av.open(str(filepath), timeout=10) as container:
+                stream = container.streams.video[0]
+                stream.thread_count = 1
+                if container.duration is not None:
+                    middle = container.start_time + container.duration // 2
+                    container.seek(middle)
+                    frame = next(
+                        (
+                            f
+                            for f in container.decode(stream)
+                            if f.pts is None or f.time >= middle / av.time_base
+                        ),
+                        None,
+                    )
+                    # NOTE: Depending on the video format, compression, and
+                    # frame count, seeking halfway does not work and the thumb
+                    # must be pulled from the earliest available frame.
+                    if frame is None:
+                        container.seek(0)
+                if frame is None:
+                    frame = next(container.decode(stream), None)
             if frame is not None:
-                frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                im = fromarray(frame)
+                im = fromarray(frame.to_ndarray(format="rgb24"))
+                if frame.rotation:
+                    im = im.rotate(frame.rotation, expand=True)
     except (
         UnidentifiedImageError,
-        cv2.error,
+        FFmpegError,
         DecompressionBombError,
         OSError,
     ) as e:
