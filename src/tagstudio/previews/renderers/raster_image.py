@@ -2,16 +2,13 @@
 # SPDX-License-Identifier: MIT
 
 
-import os
 from io import BytesIO
 from pathlib import Path
 from typing import override
 
-import cv2
-import numpy as np
 import structlog
 from PIL import ImageOps, UnidentifiedImageError
-from PIL.Image import DecompressionBombError, Image, fromarray
+from PIL.Image import DecompressionBombError, Image
 from PIL.Image import open as open_image
 from pillow_heif import register_heif_opener  # pyright: ignore[reportUnknownVariableType]
 
@@ -28,7 +25,6 @@ except ImportError as e:
     logger.error('[ThumbRenderer] Could not import the "pillow_jxl" module', error=e)
 
 register_heif_opener()
-os.environ["OPENCV_IO_ENABLE_OPENEXR"] = "1"
 
 
 class RasterImagePreview(BasePreview):
@@ -42,7 +38,6 @@ class RasterImagePreview(BasePreview):
         MediaTypes.register("image.raster", ".avif", RENDER)
         MediaTypes.register("image.raster", ".bmp", RENDER)
         MediaTypes.register("image.raster", ".png", RENDER)
-        MediaTypes.register("image.raster", ".exr", RENDER)
         MediaTypes.register("image.raster", ".gif", RENDER)
         MediaTypes.register("image.raster", ".jxl", RENDER)
         MediaTypes.register("image.raster", ".psd", RENDER)
@@ -76,9 +71,6 @@ def raster_image_thumb(filepath: Path, size: tuple[int, int] | None = None) -> I
     """
     im: Image | None = None
     try:
-        if filepath.suffix.lower() == ".exr":
-            return exr_image_thumb(filepath)
-
         with filepath.open("rb") as file:
             im = image_from_bytes(BytesIO(file.read()), min_size=size)
     except (
@@ -88,31 +80,6 @@ def raster_image_thumb(filepath: Path, size: tuple[int, int] | None = None) -> I
         OSError,
         UnidentifiedImageError,
     ) as e:
-        logger.error("Couldn't render thumbnail", filepath=filepath, error=type(e).__name__)
-    return im
-
-
-def exr_image_thumb(filepath: Path) -> Image | None:
-    """Render a thumbnail for a EXR image type.
-
-    Args:
-        filepath (Path): The path of the file.
-    """
-    im: Image | None = None
-    try:
-        # Load the EXR data to an array and rotate the color space from BGRA -> RGBA
-        raw_array = cv2.imread(str(filepath), cv2.IMREAD_UNCHANGED)
-        assert raw_array is not None
-        raw_array[..., :3] = raw_array[..., 2::-1]
-
-        # Correct the gamma of the raw array
-        gamma = 2.2
-        array_gamma = np.power(np.clip(raw_array, 0, 1), 1 / gamma)
-        array = (array_gamma * 255).astype(np.uint8)
-
-        im = fromarray(array, mode="RGBA")
-
-    except Exception as e:
         logger.error("Couldn't render thumbnail", filepath=filepath, error=type(e).__name__)
     return im
 

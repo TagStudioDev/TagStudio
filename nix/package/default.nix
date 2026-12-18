@@ -51,6 +51,7 @@ python3Packages.buildPythonApplication {
       mutagen
       numpy
       opencv-python
+      openexr
       pillow
       pillow-heif
       platformdirs
