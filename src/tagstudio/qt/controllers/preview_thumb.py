@@ -11,6 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, override
 
+import OpenEXR
 import rawpy
 import structlog
 from PIL import Image, UnidentifiedImageError
@@ -603,6 +604,16 @@ class PreviewThumb(QWidget):
                     FileNotFoundError,
                 ):
                     pass
+            elif ext == ".exr":
+                try:
+                    with OpenEXR.File(str(image_path), header_only=True) as file:  # pyright: ignore
+                        top_left, bottom_right = file.header()["dataWindow"]  # pyright: ignore
+                        stats.width = int(bottom_right[0] - top_left[0] + 1)
+                        stats.height = int(bottom_right[1] - top_left[1] + 1)
+                except RuntimeError as e:
+                    logger.error(
+                        "[PreviewThumb] Could not get EXR image stats", filepath=filepath, error=e
+                    )
             elif MediaTypes.contains("image.raster", ext, SEARCH):
                 try:
                     with Image.open(str(image_path)) as image:
