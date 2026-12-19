@@ -54,7 +54,9 @@ from tagstudio.previews.media_probe import (
     get_duration,
     get_video_size,
     has_audio_stream,
+    is_always_video,
     is_readable_video,
+    is_transport_stream,
 )
 from tagstudio.qt.controllers.file_attributes import FileAttributeData
 from tagstudio.qt.mixed.media_player import MediaPlayer
@@ -694,8 +696,11 @@ class PreviewThumb(QWidget):
         ext = filepath.suffix.lower()
 
         # Video
-        if MediaTypes.contains("video", ext, SEARCH):
-            if self._driver.app_settings.enable_media_player:
+        if is_always_video(ext) or (
+            MediaTypes.contains("video", ext, SEARCH) and is_transport_stream(filepath)
+        ):
+            # NOTE: .hevc files don't play in the media player
+            if self._driver.app_settings.enable_media_player and ext != ".hevc":
                 self._display_video(filepath)
             else:
                 self._display_image(filepath, is_new_file, get_stats=self._get_video_stats)

@@ -27,6 +27,7 @@ from tagstudio.core.utils.normalization import exists, norm_path, path_on_disk
 from tagstudio.core.utils.str_formatting import format_duration
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations
+from tagstudio.previews.media_probe import is_always_video
 from tagstudio.qt.app_settings import (
     FileClickActionOption,
     FolderClickActionOption,
@@ -153,7 +154,7 @@ class FileAttributes(QWidget):
             dimensions = f"{stats.width} × {stats.height} px"
         elif is_loading_stats and (
             MediaTypes.contains("image.raster", get_inner_ext(filepath) or ext, SEARCH)
-            or MediaTypes.contains("video", ext, SEARCH)
+            or is_always_video(ext)
         ):
             dimensions = _LOADING
         view.set_property(view.dimensions_label, dimensions)
@@ -162,7 +163,8 @@ class FileAttributes(QWidget):
         if stats.duration is not None:
             duration = format_duration(stats.duration)
         elif is_loading_stats and (
-            MediaTypes.contains("video", ext, SEARCH)
+            # NOTE: .hevc files don't have a readable duration
+            (is_always_video(ext) and ext != ".hevc")
             or MediaTypes.contains("audio", ext, SEARCH)
             or ext in {".apng", ".gif"}  # Usually animated, unlike PNG, WebP, or JPEG XL
         ):

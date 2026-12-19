@@ -19,6 +19,11 @@ from tagstudio.core.utils.stat import get_date_modified
 
 logger = structlog.get_logger(__name__)
 
+_MPEG_TS_SYNC_BYTE = 0x47  # Start of each MPEG transport stream packet (also ASCII 'G')
+# NOTE: Normal MTS files use 188-byte packets, with newer ones starting with 4-byte timecode fields
+# See: https://en.wikipedia.org/wiki/MPEG_transport_stream
+_MPEG_TS_PACKET_SIZES = ((0, 188), (4, 192))  # (Packet header offset, Packet size)
+
 
 class ProbeResult(NamedTuple):
     """A media file's duration in seconds and its readable streams."""
@@ -44,6 +49,11 @@ def probe_file(filepath: Path) -> ProbeResult | None:
 
 @lru_cache(maxsize=256)
 def _cached_probe(filepath: Path, _mod_time: float) -> ProbeResult | None:
+    ext = filepath.suffix.lower()
+    if MediaTypes.contains("plaintext.typescript", ext, SEARCH) and not is_transport_stream(
+        filepath
+    ):
+        return None
     try:
         with av.open(str(filepath), timeout=10) as container:
             duration = None if container.duration is None else container.duration / av.time_base
@@ -93,6 +103,30 @@ def is_readable_video(filepath: Path | str) -> bool:
     """
     probe = probe_file(Path(filepath))
     return probe is not None and probe.has_video_stream
+
+
+def is_transport_stream(filepath: Path) -> bool:
+    """Whether a file is assumed to be an MPEG transport stream."""
+    try:
+        with open(path_on_disk(filepath), "rb") as file:
+            head = file.read(1024)
+    except OSError:
+        return False
+    # Check for the sync byte (0x47) at the beginning of each packet to determine the file type.
+    # NOTE: 0x47 is also ASCII 'G', so checking multiple packets reduces false positives.
+    for offset, size in _MPEG_TS_PACKET_SIZES:
+        if len(head) > offset + size * 2 and all(
+            head[offset + size * i] == _MPEG_TS_SYNC_BYTE for i in range(3)
+        ):
+            return True
+    return False
+
+
+def is_always_video(ext: str) -> bool:
+    """Return whether an extension is only used by videos."""
+    return MediaTypes.contains("video", ext, SEARCH) and not MediaTypes.contains(
+        "plaintext.typescript", ext, SEARCH
+    )
 
 
 def _is_audio_or_video(ext: str) -> bool:

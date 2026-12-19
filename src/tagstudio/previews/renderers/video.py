@@ -28,11 +28,14 @@ class VideoPreview(BasePreview):
     @override
     @classmethod
     def register_types(cls) -> None:
+        # NOTE: CodePreview renders .mts and .ts, and directs detected MPEG transport streams here
         MediaTypes.register("video", ".3gp", RENDER)
         MediaTypes.register("video", ".avi", RENDER)
         MediaTypes.register("video", ".flv", RENDER)
         MediaTypes.register("video", ".gifv", RENDER)
         MediaTypes.register("video", ".hevc", RENDER)
+        MediaTypes.register("video", ".m2t", RENDER)
+        MediaTypes.register("video", ".m2ts", RENDER)
         MediaTypes.register("video", ".m4p", RENDER)
         MediaTypes.register("video", ".m4v", RENDER)
         MediaTypes.register("video", ".mkv", RENDER)

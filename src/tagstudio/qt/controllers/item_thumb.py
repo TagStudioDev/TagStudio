@@ -45,6 +45,7 @@ from tagstudio.core.utils.normalization import path_on_disk
 from tagstudio.core.utils.str_formatting import format_duration
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.platform_strings import move_to_trash_str
+from tagstudio.previews.media_probe import is_always_video
 from tagstudio.qt.views.item_thumb_view import ItemThumbView
 from tagstudio.qt.views.styles.palette import Palette
 from tagstudio.qt.views.styles.stylesheets import (
@@ -201,7 +202,8 @@ class ItemThumb(QWidget):
         self.layout().ext_label.setText(ext.upper()[1:] or filename.stem.upper())
 
         self._has_duration = False
-        if MediaTypes.contains("video", ext, SEARCH) or MediaTypes.contains("audio", ext, SEARCH):
+        # NOTE: .hevc files don't have a duration
+        if (is_always_video(ext) and ext != ".hevc") or MediaTypes.contains("audio", ext, SEARCH):
             self._has_duration = True
 
         self.update_extension_visibility()

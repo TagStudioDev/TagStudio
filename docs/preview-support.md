@@ -49,19 +49,19 @@ Images will generate thumbnails the first time they are viewed or since the last
 
 Video thumbnails will default to the closest viable frame from the middle of the video.
 
-| Filetype              | Extensions              |
-| --------------------- | ----------------------- |
-| 3GP                   | `.3gp`                  |
-| AVI                   | `.avi`                  |
-| AVIF                  | `.avif`                 |
-| FLV                   | `.flv`                  |
-| HEVC                  | `.hevc`                 |
-| Matroska              | `.mkv`                  |
-| MP4                   | `.mp4` , `.m4p`         |
-| MPEG Transport Stream | `.ts`                   |
-| QuickTime             | `.mov`, `.movie`, `.qt` |
-| WebM                  | `.webm`                 |
-| WMV                   | `.wmv`                  |
+| Filetype              | Extensions                     |
+| --------------------- | ------------------------------ |
+| 3GP                   | `.3gp`                         |
+| AVI                   | `.avi`                         |
+| AVIF                  | `.avif`                        |
+| FLV                   | `.flv`                         |
+| HEVC                  | `.hevc`                        |
+| Matroska              | `.mkv`                         |
+| MP4                   | `.mp4` , `.m4p`                |
+| MPEG Transport Stream | `.m2t`, `.m2ts`, `.mts`, `.ts` |
+| QuickTime             | `.mov`, `.movie`, `.qt`        |
+| WebM                  | `.webm`                        |
+| WMV                   | `.wmv`                         |
 
 ### :material-sine-wave: Audio
 
@@ -158,6 +158,7 @@ Text files render the first 256 bytes of text information to an image preview fo
 | Markdown   | `.md`, `.markdown`, `.mkd`, `.rmd`            | :material-close-circle:{.lg .red}  |
 | Plain Text | `.txt`, `.text`                               | :material-minus-circle:{.lg .gray} |
 | TOML       | `.toml`                                       | :material-close-circle:{.lg .red}  |
+| TSV        | `.tsv`                                        | :material-close-circle:{.lg .red}  |
 | XML        | `.xml`, `.xul`                                | :material-close-circle:{.lg .red}  |
 | YAML       | `.yaml`, `.yml`                               | :material-close-circle:{.lg .red}  |
 

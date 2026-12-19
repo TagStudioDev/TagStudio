@@ -26,6 +26,7 @@ from tagstudio.core.utils.decompression import decompressed, get_inner_ext, is_c
 from tagstudio.core.utils.normalization import exists, path_on_disk
 from tagstudio.previews.base_preview import RENDER, BasePreview
 from tagstudio.previews.enums import Theme
+from tagstudio.previews.media_probe import is_transport_stream
 from tagstudio.qt.cache_manager import CacheManager
 
 ImageFile.LOAD_TRUNCATED_IMAGES = True
@@ -103,6 +104,10 @@ class FileRenderer:
         ext = get_inner_ext(filepath) or MediaTypes.get_ext(filepath)
         renderer = cls.find_renderer(filepath)
         groups = MediaTypes.find(ext, SEARCH)  # Fallback icons use the SEARCH context
+        if MediaTypes.contains("plaintext.typescript", ext, SEARCH) and not is_transport_stream(
+            filepath
+        ):
+            groups = [g for g in groups if g.key not in ("video", "video.transport_stream")]
         groups.sort(  # Most specific first, then the group that renders it, then by priority
             key=lambda g: (
                 g.key.count("."),

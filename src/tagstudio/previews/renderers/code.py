@@ -25,9 +25,12 @@ from pygments.token import (
 )
 
 from tagstudio.core.media_types import MediaTypes
+from tagstudio.core.query_lang.file_groups import SEARCH
 from tagstudio.previews.base_preview import RENDER, BasePreview
 from tagstudio.previews.enums import Theme
+from tagstudio.previews.media_probe import is_transport_stream
 from tagstudio.previews.renderers.text import text_thumb
+from tagstudio.previews.renderers.video import VideoPreview
 
 logger = structlog.get_logger(__name__)
 
@@ -168,6 +171,7 @@ class CodePreview(BasePreview):
         MediaTypes.register("code", ".spec", RENDER)
         MediaTypes.register("code", ".tex", RENDER)
         MediaTypes.register("code", ".theme", RENDER)
+        MediaTypes.register("code", ".tsv", RENDER)
 
     @override
     @classmethod
@@ -179,6 +183,9 @@ class CodePreview(BasePreview):
         size: tuple[int, int],
         dpi_scale: float,
     ) -> Image | None:
+        ext = filepath.suffix.lower()
+        if MediaTypes.contains("video", ext, SEARCH) and is_transport_stream(filepath):
+            return VideoPreview.render(filepath, is_small, theme, size, dpi_scale)
         return text_thumb(filepath, size, CodeStyle)
 
 

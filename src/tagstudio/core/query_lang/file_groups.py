@@ -505,6 +505,7 @@ def register_types() -> None:
     MediaTypes.register("image.raster", ".bmp", SEARCH)
     MediaTypes.register("image.raster", ".exr", SEARCH)
     MediaTypes.register("image.raster", ".gif", SEARCH)
+    MediaTypes.register("image.raster", ".hdr", SEARCH)
     MediaTypes.register("image.raster", ".jxl", SEARCH)
     MediaTypes.register("image.raster", ".png", SEARCH)
     MediaTypes.register("image.raster", ".webp", SEARCH)
@@ -633,6 +634,7 @@ def register_types() -> None:
     # Spreadsheets -------------------------------------------------------------
     MediaTypes.add_name_aliases("spreadsheet", ["Spreadsheet", "Sheet"])
     MediaTypes.register("spreadsheet", ".csv", SEARCH)
+    MediaTypes.register("spreadsheet", ".tsv", SEARCH)
 
     # Plaintext ----------------------------------------------------------------
     # NOTE: If extensions here can be grouped or moved to more specific categories, do that.
@@ -642,6 +644,7 @@ def register_types() -> None:
     MediaTypes.register("plaintext", ".cfg", SEARCH)
     MediaTypes.register("plaintext", ".conf", SEARCH)
     MediaTypes.register("plaintext", ".config", SEARCH)
+    MediaTypes.register("plaintext", ".csv", SEARCH)
     MediaTypes.register("plaintext", ".gitignore", SEARCH)
     MediaTypes.register("plaintext", ".i3u", SEARCH)
     MediaTypes.register("plaintext", ".lang", SEARCH)
@@ -652,6 +655,7 @@ def register_types() -> None:
     MediaTypes.register("plaintext", ".spec", SEARCH)
     MediaTypes.register("plaintext", ".theme", SEARCH)
     MediaTypes.register("plaintext", ".timestamp", SEARCH)
+    MediaTypes.register("plaintext", ".tsv", SEARCH)
     MediaTypes.register("plaintext", "contributing", SEARCH)
     MediaTypes.register("plaintext", "license", SEARCH)
     MediaTypes.register("plaintext", "readme", SEARCH)
@@ -787,6 +791,16 @@ def register_types() -> None:
     MediaTypes.register("video", ".mp4", SEARCH)
     MediaTypes.register("video", ".webm", SEARCH)
     MediaTypes.register("video", ".wmv", SEARCH)
+
+    # MPEG Transport Stream
+    MediaTypes.add_name_aliases(
+        "video.transport_stream",
+        ["MPEG Transport Stream", "Transport Stream", "MTS"],
+    )
+    MediaTypes.register("video.transport_stream", ".m2t", SEARCH)
+    MediaTypes.register("video.transport_stream", ".m2ts", SEARCH)
+    MediaTypes.register("video.transport_stream", ".mts", SEARCH)
+    MediaTypes.register("video.transport_stream", ".ts", SEARCH)
 
 
 register_types()  # Register all filetypes for the SEARCH context.
