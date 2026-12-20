@@ -157,8 +157,8 @@ def test_cancelled_path_cache_build_not_kept(library: Library):
     assert len(library.get_or_build_path_cache()) == 2
 
 
-def test_get_entries_across_chunks(library: Library, monkeypatch: pytest.MonkeyPatch):
-    """`get_entries()` must return every requested entry (in order) across chunks."""
+def test_get_entries_across_batches(library: Library, monkeypatch: pytest.MonkeyPatch):
+    """`get_entries()` must return every requested entry (in order) across batches."""
     monkeypatch.setattr("tagstudio.core.library.alchemy.library.MAX_SQL_VARIABLES", 2)
     entry_ids = library.add_entries([Entry(path=Path(f"{i}.txt"), fields=[]) for i in range(5)])
 
@@ -166,14 +166,30 @@ def test_get_entries_across_chunks(library: Library, monkeypatch: pytest.MonkeyP
     assert [entry.id for entry in library.get_entries(requested)] == requested[:-1]
 
 
-def test_get_file_entry_tuples_across_chunks(library: Library, monkeypatch: pytest.MonkeyPatch):
-    """`get_file_entry_tuples()` must yield every requested entry's stored path across chunks."""
+def test_get_file_entry_tuples_across_batches(library: Library, monkeypatch: pytest.MonkeyPatch):
+    """`get_file_entry_tuples()` must yield every requested entry's stored path across batches."""
     monkeypatch.setattr("tagstudio.core.library.alchemy.library.MAX_SQL_VARIABLES", 2)
     entry_ids = library.add_entries([Entry(path=Path(f"{i}.txt"), fields=[]) for i in range(5)])
 
     expected = {entry_id: f"{i}.txt" for i, entry_id in enumerate(entry_ids)}
     file_entries = library.get_file_entry_tuples([*entry_ids, -1])
     assert {entry.id: entry.path for entry in file_entries} == expected
+
+
+def test_get_tag_entries_across_batches(library: Library, monkeypatch: pytest.MonkeyPatch):
+    """`get_tag_entries()` must return every requested tag's entries across batches."""
+    monkeypatch.setattr("tagstudio.core.library.alchemy.library.MAX_SQL_VARIABLES", 2)
+    entry_a = Entry(path=Path("a.txt"), fields=[])
+    entry_b = Entry(path=Path("b.txt"), fields=[])
+    entry_c = Entry(path=Path("c.txt"), fields=[])
+    entry_a_id, entry_b_id, entry_c_id = library.add_entries([entry_a, entry_b, entry_c])
+
+    library.add_tags_to_entries([entry_a_id, entry_b_id], 1500)
+    library.add_tags_to_entries([entry_b_id, entry_c_id], 2000)
+
+    tag_entries = library.get_tag_entries([1500, 2000], [entry_a_id, entry_b_id, entry_c_id])
+    assert tag_entries[1500] == {entry_a_id, entry_b_id}
+    assert tag_entries[2000] == {entry_b_id, entry_c_id}
 
 
 def test_create_tag(library: Library, generate_tag: Callable[..., Tag]):

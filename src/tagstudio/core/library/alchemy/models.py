@@ -9,7 +9,6 @@ from typing import override
 from sqlalchemy import ForeignKey, ForeignKeyConstraint, Integer
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from tagstudio.core.constants import TAG_ARCHIVED, TAG_FAVORITE
 from tagstudio.core.library.alchemy.db import Base, PathType
 from tagstudio.core.library.alchemy.fields import (
     BaseField,
@@ -226,14 +225,6 @@ class Entry(Base):
         fields.extend(self.text_fields)
         fields.extend(self.datetime_fields)
         return fields
-
-    @property
-    def is_favorite(self) -> bool:
-        return any(tag.id == TAG_FAVORITE for tag in self.tags)
-
-    @property
-    def is_archived(self) -> bool:
-        return any(tag.id == TAG_ARCHIVED for tag in self.tags)
 
     def __init__(
         self,

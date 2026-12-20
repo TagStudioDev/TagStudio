@@ -3,6 +3,7 @@
 
 
 from collections.abc import Iterable
+from itertools import batched
 from threading import Lock
 from typing import NamedTuple
 
@@ -173,10 +174,9 @@ class TagCache:
     def _read_cached_tags(self, tag_ids: set[int] | None) -> dict[int, CachedTag]:
         """Read the tag cache's data for these tags, or for every tag if `tag_ids` is `None`."""
         if tag_ids is not None and len(tag_ids) > MAX_SQL_VARIABLES:
-            id_list = list(tag_ids)
             cached_tags: dict[int, CachedTag] = {}
-            for i in range(0, len(id_list), MAX_SQL_VARIABLES):
-                cached_tags.update(self._read_cached_tags(set(id_list[i : i + MAX_SQL_VARIABLES])))
+            for batch in batched(tag_ids, MAX_SQL_VARIABLES, strict=False):
+                cached_tags.update(self._read_cached_tags(set(batch)))
             return cached_tags
 
         tag_query = select(

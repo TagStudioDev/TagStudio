@@ -57,13 +57,6 @@ class TagColorEnum(enum.IntEnum):
     COOL_GRAY = 36
     OLIVE = 37
 
-    @staticmethod
-    def get_color_from_str(color_name: str) -> TagColorEnum:
-        for color in TagColorEnum:
-            if color.name == color_name.upper().replace(" ", "_"):
-                return color
-        return TagColorEnum.DEFAULT
-
 
 class ItemType(enum.Enum):
     ENTRY = 0

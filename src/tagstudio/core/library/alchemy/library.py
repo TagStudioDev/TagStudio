@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterable, Iterator, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from itertools import batched
 from os import makedirs
 from pathlib import Path
 from threading import Lock
@@ -23,7 +24,6 @@ from sqlalchemy import (
     URL,
     ColumnExpressionArgument,
     Engine,
-    ScalarResult,
     String,
     Update,
     and_,
@@ -716,12 +716,9 @@ class Library:
     def get_entries(self, entry_ids: Iterable[int]) -> list[Entry]:
         entry_ids = list(entry_ids)
         entries: dict[int, Entry] = {}
-        for sub_list in [
-            entry_ids[i : i + MAX_SQL_VARIABLES]
-            for i in range(0, len(entry_ids), MAX_SQL_VARIABLES)
-        ]:
+        for batch in batched(entry_ids, MAX_SQL_VARIABLES, strict=False):
             with Session(self.engine) as session:
-                statement = select(Entry).where(Entry.id.in_(sub_list))
+                statement = select(Entry).where(Entry.id.in_(batch))
                 entries.update((e.id, e) for e in session.scalars(statement))
         return [entries[id] for id in entry_ids if id in entries]
 
@@ -731,40 +728,9 @@ class Library:
         existing: set[int] = set()
 
         with Session(self.engine) as session:
-            for sub_list in [
-                entry_ids[i : i + MAX_SQL_VARIABLES]
-                for i in range(0, len(entry_ids), MAX_SQL_VARIABLES)
-            ]:
-                existing.update(session.scalars(select(Entry.id).where(Entry.id.in_(sub_list))))
+            for batch in batched(entry_ids, MAX_SQL_VARIABLES, strict=False):
+                existing.update(session.scalars(select(Entry.id).where(Entry.id.in_(batch))))
         return set(entry_ids) - existing
-
-    def get_entries_full(self, entry_ids: list[int] | set[int]) -> Iterator[Entry]:
-        """Load entry and join with all joins and all tags."""
-        with Session(self.engine) as session:
-            statement = select(Entry).where(Entry.id.in_(set(entry_ids)))
-            statement = (
-                statement.outerjoin(Entry.text_fields)
-                .outerjoin(Entry.datetime_fields)
-                .outerjoin(Entry.tags)
-            )
-            statement = statement.options(
-                selectinload(Entry.text_fields),
-                selectinload(Entry.datetime_fields),
-                selectinload(Entry.tags).options(
-                    selectinload(Tag.aliases),
-                    selectinload(Tag.parent_tags),
-                ),
-            )
-            statement = statement.distinct()
-            entries: ScalarResult[Entry] | list[Entry] = session.execute(statement).scalars()
-            entries = entries.unique()
-
-            entry_order_dict = {e_id: order for order, e_id in enumerate(entry_ids)}
-            entries = sorted(entries, key=lambda e: entry_order_dict[e.id])
-
-            for entry in entries:
-                yield entry
-                session.expunge(entry)
 
     def get_entry_full_by_path(self, path: Path) -> Entry | None:
         """Get the entry with the corresponding path."""
@@ -856,13 +822,20 @@ class Library:
         self, tag_ids: Iterable[int], entry_ids: Iterable[int]
     ) -> dict[int, set[int]]:
         """Returns a dict of tag_id->(entry_ids with tag_id)."""
+        tag_ids = list(tag_ids)
+        entry_ids = list(entry_ids)
         tag_entries: dict[int, set[int]] = dict((id, set()) for id in tag_ids)
         with Session(self.engine) as session:
-            statement = select(TagEntry).where(
-                and_(TagEntry.tag_id.in_(tag_ids), TagEntry.entry_id.in_(entry_ids))
-            )
-            for tag_entry in session.scalars(statement).fetchall():
-                tag_entries[tag_entry.tag_id].add(tag_entry.entry_id)
+            for tag_batch in batched(tag_ids, MAX_SQL_VARIABLES // 2, strict=False):
+                for entry_batch in batched(entry_ids, MAX_SQL_VARIABLES // 2, strict=False):
+                    statement = select(TagEntry).where(
+                        and_(
+                            TagEntry.tag_id.in_(tag_batch),
+                            TagEntry.entry_id.in_(entry_batch),
+                        )
+                    )
+                    for tag_entry in session.scalars(statement).fetchall():
+                        tag_entries[tag_entry.tag_id].add(tag_entry.entry_id)
         return tag_entries
 
     @property
@@ -997,16 +970,13 @@ class Library:
         """Remove entries from the library."""
         removed_paths: dict[int, str] = {}
         with Session(self.engine) as session:
-            for sub_list in [
-                entry_ids[i : i + MAX_SQL_VARIABLES]
-                for i in range(0, len(entry_ids), MAX_SQL_VARIABLES)
-            ]:
-                session.execute(delete(TagEntry).where(TagEntry.entry_id.in_(sub_list)))
-                session.execute(delete(TextField).where(TextField.entry_id.in_(sub_list)))
-                session.execute(delete(DatetimeField).where(DatetimeField.entry_id.in_(sub_list)))
+            for batch in batched(entry_ids, MAX_SQL_VARIABLES, strict=False):
+                session.execute(delete(TagEntry).where(TagEntry.entry_id.in_(batch)))
+                session.execute(delete(TextField).where(TextField.entry_id.in_(batch)))
+                session.execute(delete(DatetimeField).where(DatetimeField.entry_id.in_(batch)))
                 rows = session.execute(
                     delete(Entry)
-                    .where(Entry.id.in_(sub_list))
+                    .where(Entry.id.in_(batch))
                     .returning(Entry.id, type_coerce(Entry.path, String).label("path"))
                 )
                 removed_paths.update({row.id: row.path for row in rows})
@@ -1020,10 +990,7 @@ class Library:
 
     def get_file_entry_tuples(self, entry_ids: list[int]) -> Iterator[FileEntryTuple]:
         """Yield the ID, path, and file stats of each Entry in `entry_ids`."""
-        for sub_list in [
-            entry_ids[i : i + MAX_SQL_VARIABLES]
-            for i in range(0, len(entry_ids), MAX_SQL_VARIABLES)
-        ]:
+        for batch in batched(entry_ids, MAX_SQL_VARIABLES, strict=False):
             with Session(self.engine) as session:
                 rows = session.execute(
                     select(
@@ -1032,7 +999,7 @@ class Library:
                         Entry.date_created,
                         Entry.date_modified,
                         Entry.file_size,
-                    ).where(Entry.id.in_(sub_list))
+                    ).where(Entry.id.in_(batch))
                 ).all()
             for row in rows:
                 stat = None
@@ -1681,26 +1648,23 @@ class Library:
             The total number of tags added across all entries.
         """
         total_added: int = 0
+        entry_ids_ = [entry_ids] if isinstance(entry_ids, int) else list(entry_ids)
+        tag_ids_ = [tag_ids] if isinstance(tag_ids, int) else list(tag_ids)
         logger.info(
             "[Library][add_tags_to_entries]",
-            entry_ids=entry_ids,
-            tag_ids=tag_ids,
+            entry_count=len(entry_ids_),
+            tag_count=len(tag_ids_),
         )
 
-        entry_ids_ = [entry_ids] if isinstance(entry_ids, int) else entry_ids
-        tag_ids_ = [tag_ids] if isinstance(tag_ids, int) else tag_ids
         values: list[tuple[int, int]] = []
         for tag_id in tag_ids_:
             values.extend((tag_id, entry_id) for entry_id in entry_ids_)
 
         with Session(self.engine, expire_on_commit=False) as session:
-            for sub_list in [
-                values[i : i + MAX_SQL_VARIABLES // 2]
-                for i in range(0, len(values), MAX_SQL_VARIABLES // 2)
-            ]:
+            for batch in batched(values, MAX_SQL_VARIABLES // 2, strict=False):
                 stmt = (
                     sqlite.insert(TagEntry)
-                    .values(sub_list)
+                    .values(batch)
                     .on_conflict_do_nothing()
                     .returning(TagEntry)
                 )
@@ -1714,28 +1678,21 @@ class Library:
         self, entry_ids: int | Iterable[int], tag_ids: int | Iterable[int]
     ):
         """Remove one or more tags from one or more entries."""
-        logger.info(
-            "[Library][remove_tags_from_entries]",
-            entry_ids=entry_ids,
-            tag_ids=tag_ids,
-        )
-
         entry_ids_ = [entry_ids] if isinstance(entry_ids, int) else list(entry_ids)
         tag_ids_ = [tag_ids] if isinstance(tag_ids, int) else list(tag_ids)
+        logger.info(
+            "[Library][remove_tags_from_entries]",
+            entry_count=len(entry_ids_),
+            tag_count=len(tag_ids_),
+        )
 
         with Session(self.engine, expire_on_commit=False) as session:
-            for tags_sub_list in [
-                tag_ids_[i : i + MAX_SQL_VARIABLES // 2]
-                for i in range(0, len(tag_ids_), MAX_SQL_VARIABLES // 2)
-            ]:
-                for entries_sub_list in [
-                    entry_ids_[i : i + MAX_SQL_VARIABLES // 2]
-                    for i in range(0, len(entry_ids_), MAX_SQL_VARIABLES // 2)
-                ]:
+            for tag_batch in batched(tag_ids_, MAX_SQL_VARIABLES // 2, strict=False):
+                for entry_batch in batched(entry_ids_, MAX_SQL_VARIABLES // 2, strict=False):
                     stmt = delete(TagEntry).where(
                         and_(
-                            TagEntry.tag_id.in_(tags_sub_list),
-                            TagEntry.entry_id.in_(entries_sub_list),
+                            TagEntry.tag_id.in_(tag_batch),
+                            TagEntry.entry_id.in_(entry_batch),
                         )
                     )
                     session.execute(stmt)
@@ -1804,28 +1761,6 @@ class Library:
                 selectinload(Tag.category_exclusions),
             )
             tag = session.scalar(tags_query.where(Tag.id == tag_id))
-
-            if tag is not None:
-                session.expunge(tag)
-
-                for parent in tag.parent_tags:
-                    session.expunge(parent)
-
-                for alias in tag.aliases:
-                    session.expunge(alias)
-
-        return tag
-
-    def get_tag_by_name(self, tag_name: str) -> Tag | None:
-        with Session(self.engine) as session:
-            statement = (
-                select(Tag)
-                .options(selectinload(Tag.parent_tags), selectinload(Tag.aliases))
-                .outerjoin(TagAlias)
-                .where(or_(Tag.name == tag_name, TagAlias.name == tag_name))
-            )
-
-            tag = session.scalar(statement)
 
             if tag is not None:
                 session.expunge(tag)
