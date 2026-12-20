@@ -285,6 +285,8 @@ compile_commands.json
 /.TagStudio/
 TagStudio.ini
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 # Leftovers from tests
 tests/**/.TagStudio/backups/
 tests/**/.TagStudio/.ts_ignore
