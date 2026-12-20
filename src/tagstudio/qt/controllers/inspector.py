@@ -211,7 +211,7 @@ class Inspector(QWidget):
         selected = self._driver.selection.selected
         if len(selected) == 1:
             if self._driver.app_settings.edit_field_on_add:
-                entry = self._lib.get_entry_full(selected[0])
+                entry = self._lib.get_entry(selected[0], with_fields=True)
                 if entry is not None:
                     entry_field = None
                     if isinstance(template, TextFieldTemplate):
@@ -279,7 +279,6 @@ class Inspector(QWidget):
 
             # Multiple Selected Items
             elif len(selected) > 1:
-                # items: list[Entry] = [self.lib.get_entry_full(x) for x in self.driver.selected]
                 self.layout().preview_thumb.hide_preview()  # TODO: Render mixed selection
                 self._current_stats = None
                 self.layout().file_attrs.update_multi_selection(len(selected))

@@ -84,9 +84,9 @@ def test_library_add_file(library: Library):
         fields=[TextField(name="Title", value="I'm a Test Title")],
     )
 
-    assert library.get_entry_id_from_path(entry.path) == -1
+    assert library.get_entry_id_from_path(entry.path) is None
     assert library.add_entries([entry])
-    assert library.get_entry_id_from_path(entry.path)
+    assert library.get_entry_id_from_path(entry.path) is not None
 
 
 def test_path_cache_untouched_when_not_yet_built(library: Library):
@@ -262,7 +262,7 @@ def test_tag_search_without_query_includes_all_tags(library: Library):
 
 
 def test_get_entry(library: Library, entry_min: Entry):
-    result = unwrap(library.get_entry_full(unwrap(entry_min.id)))
+    result = unwrap(library.get_entry(unwrap(entry_min.id), with_tags=True))
     assert len(result.tags) == 1
 
 
@@ -459,9 +459,9 @@ def test_mirror_entry_fields(library: Library):
     entry_a_id, entry_b_id, entry_c_id = library.add_entries([entry_a, entry_b, entry_c])
 
     # Retrieve from library
-    entry_a_ = unwrap(library.get_entry_full(entry_a_id))
-    entry_b_ = unwrap(library.get_entry_full(entry_b_id))
-    entry_c_ = unwrap(library.get_entry_full(entry_c_id))
+    entry_a_ = unwrap(library.get_entry(entry_a_id, with_fields=True))
+    entry_b_ = unwrap(library.get_entry(entry_b_id, with_fields=True))
+    entry_c_ = unwrap(library.get_entry(entry_c_id, with_fields=True))
 
     # Sanity check for initial fields
     assert entry_a_.fields[0].name == "Title"
@@ -476,9 +476,9 @@ def test_mirror_entry_fields(library: Library):
     library.mirror_entry_fields([entry_b_, entry_a_, entry_c_])
 
     # Retrieve from library, again
-    entry_a_mirrored = unwrap(library.get_entry_full(entry_a_id))
-    entry_b_mirrored = unwrap(library.get_entry_full(entry_b_id))
-    entry_c_mirrored = unwrap(library.get_entry_full(entry_c_id))
+    entry_a_mirrored = unwrap(library.get_entry(entry_a_id, with_fields=True))
+    entry_b_mirrored = unwrap(library.get_entry(entry_b_id, with_fields=True))
+    entry_c_mirrored = unwrap(library.get_entry(entry_c_id, with_fields=True))
 
     for entry in [entry_a_mirrored, entry_b_mirrored, entry_c_mirrored]:
         logger.info(
@@ -519,14 +519,14 @@ def test_merge_entries(library: Library):
     library.add_tags_to_entries(entry_a_id, [tag_0.id, tag_2.id])
     library.add_tags_to_entries(entry_b_id, [tag_1.id])
 
-    entry_a_: Entry = unwrap(library.get_entry_full(entry_a_id))
-    entry_b_: Entry = unwrap(library.get_entry_full(entry_b_id))
+    entry_a_: Entry = unwrap(library.get_entry(entry_a_id, with_fields=True, with_tags=True))
+    entry_b_: Entry = unwrap(library.get_entry(entry_b_id, with_fields=True))
 
     assert library.merge_entries(entry_a_, entry_b_)
-    assert library.get_entry_id_from_path(Path("a")) == -1
-    assert library.get_entry_id_from_path(Path("b"))
+    assert library.get_entry_id_from_path(Path("a")) is None
+    assert library.get_entry_id_from_path(Path("b")) is not None
 
-    entry_b_merged = unwrap(library.get_entry_full(entry_b_id))
+    entry_b_merged = unwrap(library.get_entry(entry_b_id, with_fields=True, with_tags=True))
 
     fields = [field.value for field in entry_b_merged.fields]
     assert "Author McAuthorson" in fields
@@ -567,8 +567,6 @@ def test_library_enforces_foreign_keys(library: Library):
     ["query_name", "has_result"],
     [
         (1, 1),
-        ("1", 1),
-        ("xxx", 0),
         (222, 0),
     ],
 )

@@ -16,7 +16,7 @@ from itertools import batched
 from os import makedirs
 from pathlib import Path
 from threading import Lock
-from typing import TYPE_CHECKING, NamedTuple
+from typing import NamedTuple
 
 import structlog
 from humanfriendly import format_timespan  # pyright: ignore[reportUnknownVariableType]
@@ -102,10 +102,6 @@ from tagstudio.core.utils.filesystem import is_fs_case_sensitive, is_network_fs
 from tagstudio.core.utils.normalization import norm_str
 from tagstudio.core.utils.stat import get_date_created, get_date_modified, get_file_size
 from tagstudio.core.utils.types import unwrap
-
-if TYPE_CHECKING:
-    from sqlalchemy import Select
-
 
 logger = structlog.get_logger(__name__)
 
@@ -227,7 +223,7 @@ class FileEntryTuple(NamedTuple):
 
 
 class Library:
-    """Class for the Library object, and all CRUD operations made upon it."""
+    """Class for the library object, and all CRUD operations made upon it."""
 
     library_dir: Path | None = None
     engine: Engine | None = None
@@ -283,7 +279,7 @@ class Library:
 
     def migrate_json_to_sqlite(self, json_lib: JsonLibrary):
         """Migrate JSON library data to the SQLite database."""
-        logger.info("Starting Library Conversion...")
+        logger.info("Starting library conversion...")
         start_time = time.time()
         self._tag_cache = TagCache(self.engine)
 
@@ -513,7 +509,7 @@ class Library:
         self.engine = self._get_engine(library_dir, in_memory, sql_filename)
 
         logger.info(
-            "[Library] Opening SQLite Library",
+            "[Library] Opening SQLite library",
             library_dir=library_dir,
         )
 
@@ -623,7 +619,7 @@ class Library:
     def open_sqlite_library(
         self, library_dir: Path, in_memory: bool, sql_filename: str = SQL_FILENAME
     ) -> OpenLibraryResult:
-        logger.info("[Library] Opening SQLite Library", library_dir=library_dir)
+        logger.info("[Library] Opening SQLite library", library_dir=library_dir)
 
         if not in_memory:
             Library._use_wal_if_supported(library_dir / TS_FOLDER_NAME / sql_filename)
@@ -651,74 +647,27 @@ class Library:
             datetime_templates = list(session.scalars(select(DatetimeFieldTemplate)))
             return text_templates + datetime_templates
 
-    def get_entry(self, entry_id: int) -> Entry | None:
-        """Load entry without joins."""
-        with Session(self.engine) as session:
-            entry = session.scalar(select(Entry).where(Entry.id == entry_id))
-            if not entry:
-                return None
-            session.expunge(entry)
-            make_transient(entry)
-            return entry
-
-    def get_entry_full(
-        self, entry_id: int, with_fields: bool = True, with_tags: bool = True
+    def get_entry(
+        self, entry_id: int, with_fields: bool = False, with_tags: bool = False
     ) -> Entry | None:
-        """Load entry and join with all joins and all tags."""
-        # NOTE: TODO: Currently this method makes multiple separate queries to the db and combines
-        # those into a final Entry object (if using "with" args). This was done due to it being
-        # much more efficient than the existing join query, however there likely exists a single
-        # query that can accomplish the same task without exhibiting the same slowdown.
-        with Session(self.engine) as session:
-            tags: set[Tag] | None = None
-            tag_stmt: Select[tuple[Tag]]
-            entry_stmt = select(Entry).where(Entry.id == entry_id).limit(1)
-            if with_fields:
-                entry_stmt = (
-                    entry_stmt.outerjoin(Entry.text_fields)
-                    .outerjoin(Entry.datetime_fields)
-                    .options(
-                        selectinload(Entry.text_fields),
-                        selectinload(Entry.datetime_fields),
-                    )
-                )
-            # if with_tags:
-            #     entry_stmt = entry_stmt.outerjoin(Entry.tags).options(selectinload(Entry.tags))
-            if with_tags:
-                tag_stmt = select(Tag).where(
-                    and_(
-                        TagEntry.tag_id == Tag.id,
-                        TagEntry.entry_id == entry_id,
-                    )
-                )
+        """Get an entry from the library."""
+        entries = self.get_entries([entry_id], with_fields=with_fields, with_tags=with_tags)
+        return entries[0] if entries else None
 
-            start_time = time.time()
-            entry = session.scalar(entry_stmt)
-            if with_tags:
-                tags = set(session.scalars(tag_stmt))  # pyright: ignore[reportPossiblyUnboundVariable]
-            end_time = time.time()
-            logger.info(
-                f"[Library] Time it took to get entry: "
-                f"{format_timespan(end_time - start_time, max_units=5)}",
-                with_fields=with_fields,
-                with_tags=with_tags,
-            )
-            if not entry:
-                return None
-            session.expunge(entry)
-            make_transient(entry)
-
-            # Recombine the separately queried tags with the base entry object.
-            if with_tags and tags:
-                entry.tags = tags
-            return entry
-
-    def get_entries(self, entry_ids: Iterable[int]) -> list[Entry]:
+    def get_entries(
+        self, entry_ids: Iterable[int], with_fields: bool = False, with_tags: bool = False
+    ) -> list[Entry]:
         entry_ids = list(entry_ids)
         entries: dict[int, Entry] = {}
         for batch in batched(entry_ids, MAX_SQL_VARIABLES, strict=False):
             with Session(self.engine) as session:
                 statement = select(Entry).where(Entry.id.in_(batch))
+                if with_fields:
+                    statement = statement.options(
+                        selectinload(Entry.text_fields), selectinload(Entry.datetime_fields)
+                    )
+                if with_tags:
+                    statement = statement.options(selectinload(Entry.tags))
                 entries.update((e.id, e) for e in session.scalars(statement))
         return [entries[id] for id in entry_ids if id in entries]
 
@@ -731,32 +680,6 @@ class Library:
             for batch in batched(entry_ids, MAX_SQL_VARIABLES, strict=False):
                 existing.update(session.scalars(select(Entry.id).where(Entry.id.in_(batch))))
         return set(entry_ids) - existing
-
-    def get_entry_full_by_path(self, path: Path) -> Entry | None:
-        """Get the entry with the corresponding path."""
-        with Session(self.engine) as session:
-            stmt = select(Entry).where(Entry.path == path)
-            stmt = (
-                stmt.outerjoin(Entry.text_fields)
-                .outerjoin(Entry.datetime_fields)
-                .options(selectinload(Entry.text_fields), selectinload(Entry.datetime_fields))
-            )
-            stmt = (
-                stmt.outerjoin(Entry.tags)
-                .outerjoin(TagAlias)
-                .options(
-                    selectinload(Entry.tags).options(
-                        joinedload(Tag.aliases),
-                        joinedload(Tag.parent_tags),
-                    )
-                )
-            )
-            entry = session.scalar(stmt)
-            if not entry:
-                return None
-            session.expunge(entry)
-            make_transient(entry)
-            return entry
 
     def refresh_entries_stats(self, entries: list[tuple[int, str]]) -> int:
         """Check and update os.stat() metadata for multiple file entries in bulk.
@@ -844,11 +767,11 @@ class Library:
             return unwrap(session.scalar(select(func.count(Entry.id))))
 
     def all_entries(self, with_joins: bool = False) -> Iterator[Entry]:
-        """Load entries without joins."""
+        """Get all library entries."""
         with Session(self.engine) as session:
             stmt = select(Entry)
             if with_joins:
-                # load Entry with all joins and all tags
+                # Load entries with all joins and all tags
                 stmt = (
                     stmt.outerjoin(Entry.text_fields)
                     .outerjoin(Entry.datetime_fields)
@@ -983,13 +906,13 @@ class Library:
             session.commit()
         self._remove_from_path_cache(removed_paths)
 
-    def get_entry_id_from_path(self, path: Path) -> int:
-        """Attempt to return an Entry ID given a filepath, else return -1."""
+    def get_entry_id_from_path(self, path: Path) -> int | None:
+        """Get an entry ID given its associated filepath."""
         with Session(self.engine) as session:
-            return session.scalar(select(Entry.id).where(Entry.path == path).limit(1)) or -1
+            return session.scalar(select(Entry.id).where(Entry.path == path).limit(1))
 
     def get_file_entry_tuples(self, entry_ids: list[int]) -> Iterator[FileEntryTuple]:
-        """Yield the ID, path, and file stats of each Entry in `entry_ids`."""
+        """Yield the ID, path, and file stats of each entry in `entry_ids`."""
         for batch in batched(entry_ids, MAX_SQL_VARIABLES, strict=False):
             with Session(self.engine) as session:
                 rows = session.execute(
@@ -1175,7 +1098,7 @@ class Library:
         return tag_ids
 
     def get_cached_tag(self, tag_id: int) -> CachedTag | None:
-        """Return the cached tag with this ID, or `None` if it's missing."""
+        """Return the cached tag with this ID."""
         return self._tag_cache.get(tag_id)
 
     def get_tag_ids_by_name(self, name: str) -> set[int]:
@@ -1344,7 +1267,7 @@ class Library:
 
         Returns True if the action succeeded and False if the path already exists.
         """
-        if self.get_entry_id_from_path(path) >= 0:
+        if self.get_entry_id_from_path(path) is not None:
             return False
         if isinstance(entry_id, Entry):
             entry_id = entry_id.id
@@ -1454,7 +1377,7 @@ class Library:
         value: str,
         is_multiline: bool,
     ):
-        """Update a TextField field on one or more Entries."""
+        """Update a TextField field on one or more entries."""
         if isinstance(entry_ids, int):
             entry_ids = [entry_ids]
 
@@ -1477,7 +1400,7 @@ class Library:
         name: str,
         value: datetime,
     ):
-        """Update a DatetimeField field on one or more Entries."""
+        """Update a DatetimeField field on one or more entries."""
         if isinstance(entry_ids, int):
             entry_ids = [entry_ids]
 
@@ -1494,7 +1417,7 @@ class Library:
             session.commit()
 
     def add_field_to_entries(self, entry_ids: list[int] | int, field: BaseField) -> bool:
-        """Add a field object to an Entry."""
+        """Add a field object to one or more entries."""
         if isinstance(entry_ids, int):
             entry_ids = [entry_ids]
 
@@ -1848,12 +1771,12 @@ class Library:
         aliases: Iterable[TagAlias] | None = None,
         exclusion_ids: list[int] | set[int] | None = None,
     ) -> None:
-        """Edit a Tag in the Library."""
+        """Edit a tag in the library."""
         self.add_tag(tag, parent_ids, aliases, exclusion_ids)
         self._on_tags_edited({tag.id})
 
     def update_color(self, old_color_group: TagColorGroup, new_color_group: TagColorGroup) -> None:
-        """Update a TagColorGroup in the Library. If it doesn't already exist, create it."""
+        """Update a TagColorGroup in the library. If it doesn't already exist, create it."""
         with Session(self.engine) as session:
             existing_color = session.scalar(
                 select(TagColorGroup).where(
@@ -1910,8 +1833,8 @@ class Library:
         self.add_color(new_color_group)
 
     def update_aliases(self, tag: Tag, aliases: Iterable[TagAlias], session: Session) -> None:
-        """Update TagAliases for a given Tag."""
-        # Remove aliases that are no longer on the Tag
+        """Update aliases for the given tag."""
+        # Remove aliases that are no longer on the tag
         old_aliases = session.scalars(select(TagAlias).where(TagAlias.tag_id == tag.id)).all()
         unique_alias_names = set([x.name for x in old_aliases])
         old_alias_ids: list[int] = [a.id for a in old_aliases]
@@ -1994,7 +1917,7 @@ class Library:
             return version.value
 
     def mirror_entry_fields(self, entries: list[Entry]) -> None:
-        """Mirror fields among multiple Entry items."""
+        """Mirror fields among multiple entries."""
         all_fields: set[BaseField] = set()
         logger.info("[Library][mirror_fields]", all_fields=all_fields)
 
@@ -2064,7 +1987,7 @@ class Library:
 
     @property
     def namespaces(self) -> list[Namespace]:
-        """Return every Namespace in the library."""
+        """Return every namespace in the library."""
         with Session(self.engine) as session:
             namespaces = session.scalars(select(Namespace).order_by(asc(Namespace.name)))
             return list(namespaces)

@@ -228,8 +228,8 @@ class LibrarySyncEngine:
         existing_id = cache.get(new_key)
         if existing_id is not None and existing_id != entry.id:
             # Merge both entries into one with the single path
-            target = unwrap(self.library.get_entry_full(existing_id))
-            source = unwrap(self.library.get_entry_full(entry.id))
+            target = unwrap(self.library.get_entry(existing_id, with_fields=True))
+            source = unwrap(self.library.get_entry(entry.id, with_fields=True, with_tags=True))
             return self.library.merge_entries(source, target)
         return self.library.update_entry_path(entry.id, Path(new_path))
 

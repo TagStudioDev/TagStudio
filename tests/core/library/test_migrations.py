@@ -110,7 +110,7 @@ def test_migration_with_existing_field_template_tables(tmp_path: Path):
         assert [t.name for t in library.field_templates] == expected
 
         assert library.entries_count == 2
-        entry = library.get_entry_full(entry_id=2)
+        entry = library.get_entry(entry_id=2, with_fields=True)
         assert entry
         assert {f.name: f.value for f in entry.text_fields} == {
             "Title": "Mario",

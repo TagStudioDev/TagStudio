@@ -390,18 +390,14 @@ class ItemThumb(QWidget):
         if not library_dir:
             return
 
-        for entry_id in selected_ids:
-            entry = self._lib.get_entry(entry_id)
-            if not entry:
-                continue
-
+        for entry in self._lib.get_entries(selected_ids):
             url = QUrl.fromLocalFile(path_on_disk(library_dir / entry.path))
             paths.append(url)
 
         mimedata.setUrls(paths)
         drag.setMimeData(mimedata)
         drag.exec(Qt.DropAction.CopyAction)
-        logger.info("[ItemThumb] Dragging Files:", entry_ids=selected_ids)
+        logger.info("[ItemThumb] Dragging Files:", entry_count=len(selected_ids))
 
     @override
     def paintEvent(self, event: QPaintEvent) -> None:

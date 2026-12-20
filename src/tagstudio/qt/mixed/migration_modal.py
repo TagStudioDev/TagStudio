@@ -541,7 +541,9 @@ class JsonMigrationModal(QObject):
             sql_fields: list[tuple] = []
             json_fields: list[tuple] = []
 
-            sql_entry: Entry | None = self.sql_lib.get_entry_full(json_entry.id + 1)
+            sql_entry: Entry | None = self.sql_lib.get_entry(
+                json_entry.id + 1, with_fields=True, with_tags=True
+            )
             if not sql_entry:
                 logger.info(
                     "[Field Comparison]",

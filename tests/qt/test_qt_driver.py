@@ -27,20 +27,20 @@ def test_browsing_state_update(qt_driver: QtDriver):
     state = BrowsingState.from_tag_name("foo")
     qt_driver.navigator.update_browsing_state(state)
     assert len(qt_driver.navigator.frame_content) == 1
-    entry = unwrap(qt_driver.lib.get_entry_full(qt_driver.navigator.frame_content[0]))
+    entry = unwrap(qt_driver.lib.get_entry(qt_driver.navigator.frame_content[0], with_tags=True))
     assert list(entry.tags)[0].name == "foo"
 
     # When state is not changed, previous one is still applied
     qt_driver.navigator.update_browsing_state()
     assert len(qt_driver.navigator.frame_content) == 1
-    entry = unwrap(qt_driver.lib.get_entry_full(qt_driver.navigator.frame_content[0]))
+    entry = unwrap(qt_driver.lib.get_entry(qt_driver.navigator.frame_content[0], with_tags=True))
     assert list(entry.tags)[0].name == "foo"
 
     # When state property is changed, previous one is overwritten
     state = BrowsingState.from_path("*bar.md")
     qt_driver.navigator.update_browsing_state(state)
     assert len(qt_driver.navigator.frame_content) == 1
-    entry = unwrap(qt_driver.lib.get_entry_full(qt_driver.navigator.frame_content[0]))
+    entry = unwrap(qt_driver.lib.get_entry(qt_driver.navigator.frame_content[0], with_tags=True))
     assert list(entry.tags)[0].name == "bar"
 
 
@@ -54,7 +54,7 @@ def test_newer_search_replaces_older_one(qt_driver: QtDriver, mock_thread_pool: 
         search()
 
     assert len(qt_driver.navigator.frame_content) == 1
-    entry = unwrap(qt_driver.lib.get_entry_full(qt_driver.navigator.frame_content[0]))
+    entry = unwrap(qt_driver.lib.get_entry(qt_driver.navigator.frame_content[0], with_tags=True))
     assert list(entry.tags)[0].name == "bar"
 
 

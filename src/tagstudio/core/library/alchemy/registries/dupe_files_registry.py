@@ -56,9 +56,12 @@ class DupeFilesRegistry:
                         # The file is not in the library directory
                         continue
 
-                    entry = self.library.get_entry_full_by_path(path_relative)
-                    if entry is None:
+                    entry_id = self.library.get_entry_id_from_path(path_relative)
+                    if entry_id is None:
                         # file not in library
+                        continue
+                    entry = self.library.get_entry(entry_id, with_fields=True)
+                    if entry is None:
                         continue
 
                     files.append(entry)

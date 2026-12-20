@@ -147,7 +147,7 @@ class EntryTileList(TileList):
             if preview_session_id != self._preview_session_id:
                 return
             try:
-                entry = self.lib.get_entry_full(entry_id)
+                entry = self.lib.get_entry(entry_id, with_fields=True, with_tags=True)
             except Exception as e:
                 logger.error("[EntryTileList] Could not load entry", entry_id=entry_id, error=e)
                 entry = None

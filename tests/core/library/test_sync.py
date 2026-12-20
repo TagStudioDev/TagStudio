@@ -51,8 +51,9 @@ def test_sync_saves_new_files_oldest_modified_first(library: Library):
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     list(engine.save_new_entries())
 
-    ids = [library.get_entry_id_from_path(Path(name)) for name in ("b.txt", "c.txt", "a.txt")]
-    assert -1 not in ids
+    ids = [
+        unwrap(library.get_entry_id_from_path(Path(name))) for name in ("b.txt", "c.txt", "a.txt")
+    ]
     assert ids == sorted(ids)
 
 
@@ -72,8 +73,8 @@ def test_sync_new_file_failing_stat_is_skipped(library: Library, monkeypatch: py
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     list(engine.save_new_entries())
 
-    assert library.get_entry_id_from_path(Path("kept.txt")) != -1
-    assert library.get_entry_id_from_path(Path("missing.txt")) == -1
+    assert library.get_entry_id_from_path(Path("kept.txt")) is not None
+    assert library.get_entry_id_from_path(Path("missing.txt")) is None
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -260,7 +261,7 @@ def test_sync_auto_relink_merges_nfc_nfd_duplicate(library: Library):
     assert engine.relinked_entries[0].id == dupe_id
     assert dupe_id not in {e.id for e in engine.unlinked_entries}
     assert library.entries_count == entries_before - 1
-    assert unwrap(library.get_entry_full(kept_id)).id == kept_id
+    assert unwrap(library.get_entry(kept_id)).id == kept_id
 
 
 @pytest.mark.skipif(platform.system() == "Windows", reason="Windows is treated as case-insensitive")
@@ -301,7 +302,7 @@ def test_sync_auto_relink_respects_case_sensitivity_false(library: Library):
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     assert engine.relinked_entries_count == 1
     assert engine.relinked_entries[0].path == "Folder/Name.txt"
-    assert library.get_entry_id_from_path(Path("Other/name.txt")) >= 0
+    assert library.get_entry_id_from_path(Path("Other/name.txt")) is not None
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -444,7 +445,7 @@ def test_sync_auto_relink_moved_and_renamed_file(library: Library):
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     list(engine.save_new_entries())
     original_id = library.get_entry_id_from_path(Path("original_name.txt"))
-    assert original_id >= 0
+    assert original_id is not None
 
     (library_dir / "sub").mkdir()
     (library_dir / "original_name.txt").rename(library_dir / "sub" / "renamed.txt")
@@ -454,7 +455,7 @@ def test_sync_auto_relink_moved_and_renamed_file(library: Library):
     assert engine.relinked_entries_count == 1
     assert engine.relinked_entries[0].id == original_id
     assert library.get_entry_id_from_path(Path("sub/renamed.txt")) == original_id
-    assert library.get_entry_id_from_path(Path("original_name.txt")) == -1
+    assert library.get_entry_id_from_path(Path("original_name.txt")) is None
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -526,7 +527,7 @@ def test_sync_auto_relink_moved_file_modified(library: Library):
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     list(engine.save_new_entries())
     original_id = library.get_entry_id_from_path(Path("notmoved.txt"))
-    assert original_id >= 0
+    assert original_id is not None
 
     (library_dir / "notmoved.txt").unlink()
     (library_dir / "sub").mkdir()
@@ -538,7 +539,7 @@ def test_sync_auto_relink_moved_file_modified(library: Library):
     assert engine.relinked_entries[0].id == original_id
     assert library.get_entry_id_from_path(Path("sub/notmoved.txt")) == original_id
     # The original path should no longer be associated with an entry
-    assert library.get_entry_id_from_path(Path("notmoved.txt")) == -1
+    assert library.get_entry_id_from_path(Path("notmoved.txt")) is None
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -551,7 +552,7 @@ def test_sync_auto_relink_moved_file(library: Library):
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     list(engine.save_new_entries())
     original_id = library.get_entry_id_from_path(Path("moveme.txt"))
-    assert original_id >= 0
+    assert original_id is not None
 
     (library_dir / "sub").mkdir()
     (library_dir / "moveme.txt").rename(library_dir / "sub" / "moveme.txt")
@@ -563,7 +564,7 @@ def test_sync_auto_relink_moved_file(library: Library):
     assert "sub/moveme.txt" not in {e.path for e in engine.unlinked_entries}
     assert library.get_entry_id_from_path(Path("sub/moveme.txt")) == original_id
     # The original path should no longer be associated with an entry
-    assert library.get_entry_id_from_path(Path("moveme.txt")) == -1
+    assert library.get_entry_id_from_path(Path("moveme.txt")) is None
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -576,7 +577,7 @@ def test_sync_auto_relink_moved_files_same_names(library: Library):
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     list(engine.save_new_entries())
     original_id = library.get_entry_id_from_path(Path("photo.jpg"))
-    assert original_id >= 0
+    assert original_id is not None
     original_stat = (library_dir / "photo.jpg").stat()
 
     (library_dir / "a").mkdir()
@@ -607,7 +608,7 @@ def test_sync_auto_relink_single_entry_multiple_moved_files(library: Library):
     (library_dir / "photo.jpg").touch()
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     list(engine.save_new_entries())
-    assert library.get_entry_id_from_path(Path("photo.jpg")) >= 0
+    assert library.get_entry_id_from_path(Path("photo.jpg")) is not None
     original_stat = (library_dir / "photo.jpg").stat()
 
     (library_dir / "a").mkdir()
@@ -682,7 +683,7 @@ def test_sync_auto_relink_renamed_file(library: Library):
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     list(engine.save_new_entries())
     original_id = library.get_entry_id_from_path(Path("original_name.txt"))
-    assert original_id >= 0
+    assert original_id is not None
 
     (library_dir / "original_name.txt").rename(library_dir / "renamed.txt")
 
@@ -693,7 +694,7 @@ def test_sync_auto_relink_renamed_file(library: Library):
     assert "renamed.txt" not in {e.path for e in engine.unlinked_entries}
     assert library.get_entry_id_from_path(Path("renamed.txt")) == original_id
     # The original path should no longer be associated with an entry
-    assert library.get_entry_id_from_path(Path("original_name.txt")) == -1
+    assert library.get_entry_id_from_path(Path("original_name.txt")) is None
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -759,8 +760,8 @@ def test_sync_auto_relink_separate_moved_and_renamed_files(library: Library):
     list(engine.save_new_entries())
     moved_id = library.get_entry_id_from_path(Path("moveme.txt"))
     renamed_id = library.get_entry_id_from_path(Path("rename_orig.txt"))
-    assert moved_id >= 0
-    assert renamed_id >= 0
+    assert moved_id is not None
+    assert renamed_id is not None
 
     (library_dir / "sub").mkdir()
     (library_dir / "moveme.txt").rename(library_dir / "sub" / "moveme.txt")
@@ -781,7 +782,7 @@ def test_sync_auto_relink_matches_entry_without_stored_stats_by_filename(library
     engine = LibrarySyncEngine(library=library)
     library.add_entries([Entry(path=Path("legacy.txt"), fields=[])])
     original_id = library.get_entry_id_from_path(Path("legacy.txt"))
-    assert original_id >= 0
+    assert original_id is not None
 
     (library_dir / "sub").mkdir()
     (library_dir / "sub" / "legacy.txt").touch()
@@ -793,7 +794,7 @@ def test_sync_auto_relink_matches_entry_without_stored_stats_by_filename(library
     assert "legacy.txt" not in {e.path for e in engine.unlinked_entries}
     assert library.get_entry_id_from_path(Path("sub/legacy.txt")) == original_id
     # The original path should no longer be associated with an entry
-    assert library.get_entry_id_from_path(Path("legacy.txt")) == -1
+    assert library.get_entry_id_from_path(Path("legacy.txt")) is None
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -877,6 +878,8 @@ def test_sync_cancel_skips_remaining_relink_passes(library: Library):
     list(engine.save_new_entries())
     moved_id = library.get_entry_id_from_path(Path("moveme.txt"))
     renamed_id = library.get_entry_id_from_path(Path("original_name.txt"))
+    assert moved_id is not None
+    assert renamed_id is not None
 
     (library_dir / "sub").mkdir()
     (library_dir / "moveme.txt").rename(library_dir / "sub" / "moveme.txt")  # Pass 1 match

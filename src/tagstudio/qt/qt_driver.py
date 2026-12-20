@@ -736,7 +736,6 @@ class QtDriver(BaseDriver, QObject):
                 May or may not be the file targeted, depending on the selection rules.
             origin_id(id): The entry ID associated with the widget making the call.
         """
-        entry: Entry | None = None
         pending: list[tuple[int | None, Path]] = []
 
         selected = self.selection.selected
@@ -749,12 +748,9 @@ class QtDriver(BaseDriver, QObject):
 
             pending.append((origin_id_, Path(origin_path)))
         else:
-            for item in selected:
-                entry = self.lib.get_entry(item)
-                if entry is None:
-                    continue
+            for entry in self.lib.get_entries(selected):
                 filepath: Path = entry.path
-                pending.append((item, filepath))
+                pending.append((entry.id, filepath))
 
         if pending and self.delete_file_confirmation(len(pending), pending[0][1]):
             for _, f in pending:
@@ -1138,7 +1134,7 @@ class QtDriver(BaseDriver, QObject):
 
     def copy_fields_action_callback(self):
         if len(self.selection.selected) > 0:
-            entry = self.lib.get_entry_full(self.selection.selected[0])
+            entry = self.lib.get_entry(self.selection.selected[0], with_fields=True, with_tags=True)
             if entry:
                 self.set_copy_buffer(
                     list(
@@ -1152,7 +1148,7 @@ class QtDriver(BaseDriver, QObject):
     def paste_fields_action_callback(self):
         if self.copy_buffer["fields"]:
             for id in self.selection.selected:
-                entry = self.lib.get_entry_full(id, with_fields=True, with_tags=False)
+                entry = self.lib.get_entry(id, with_fields=True)
                 if not entry:
                     continue
                 existing_fields = entry.fields

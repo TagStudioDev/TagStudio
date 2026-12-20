@@ -130,7 +130,7 @@ class TagCache:
         return starting_with_query + [tag_id for tag_id in ranked if tag_id not in starting_ids]
 
     def get(self, tag_id: int) -> CachedTag | None:
-        """Return the tag with this ID, or `None` if it's missing."""
+        """Return the tag with this ID."""
         return self.load().tags.get(tag_id)
 
     def tag_ids_by_name(self, name: str) -> set[int]:
