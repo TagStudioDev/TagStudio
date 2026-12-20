@@ -383,16 +383,18 @@ class ItemThumb(QWidget):
 
     def _start_drag(self) -> None:
         drag = QDrag(self._driver)
-        paths: list[QUrl] = []
         mimedata = QMimeData()
         selected_ids = self._driver.selection.selected
         library_dir = self._lib.library_dir
         if not library_dir:
             return
 
-        for entry in self._lib.get_entries(selected_ids):
-            url = QUrl.fromLocalFile(path_on_disk(library_dir / entry.path))
-            paths.append(url)
+        urls: dict[int, QUrl] = {
+            entry.id: QUrl.fromLocalFile(path_on_disk(library_dir / entry.path))
+            for entry in self._lib.get_file_entry_tuples(selected_ids)
+        }
+        # Reorder the rows given from the library back into the selection order
+        paths: list[QUrl] = [urls[entry_id] for entry_id in selected_ids if entry_id in urls]
 
         mimedata.setUrls(paths)
         drag.setMimeData(mimedata)

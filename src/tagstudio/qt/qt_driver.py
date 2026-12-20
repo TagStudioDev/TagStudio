@@ -748,8 +748,8 @@ class QtDriver(BaseDriver, QObject):
 
             pending.append((origin_id_, Path(origin_path)))
         else:
-            for entry in self.lib.get_entries(selected):
-                filepath: Path = entry.path
+            for entry in self.lib.get_file_entry_tuples(selected):
+                filepath: Path = Path(entry.path)
                 pending.append((entry.id, filepath))
 
         if pending and self.delete_file_confirmation(len(pending), pending[0][1]):
