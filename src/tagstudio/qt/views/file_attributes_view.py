@@ -3,7 +3,7 @@
 
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QIcon, QTransform
+from PySide6.QtGui import QAction, QFont, QIcon, QTransform
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QGridLayout,
@@ -27,6 +27,7 @@ from tagstudio.qt.views.styles.stylesheets import (
     PAD,
     boxed_label_style,
     icon_button_style,
+    set_tabular_numbers,
 )
 
 _NAME_FONT_PIXEL_SIZE = 12
@@ -67,6 +68,7 @@ class FileAttributesView(QVBoxLayout):
 
         self.message_label = QLabel()
         self.message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        set_tabular_numbers(self.message_label)
         self.addWidget(self.message_label)
 
         self.header = QWidget()
@@ -81,7 +83,7 @@ class FileAttributesView(QVBoxLayout):
         self.ext_label.setStyleSheet(boxed_label_style())
         header_layout.addWidget(self.ext_label, alignment=Qt.AlignmentFlag.AlignVCenter)
         self.name_label = FileOpenerLabel()
-        self._set_pixel_size(self.name_label, _NAME_FONT_PIXEL_SIZE)
+        self._set_font(self.name_label, _NAME_FONT_PIXEL_SIZE)
         self._add_file_actions(self.name_label)
         header_layout.addWidget(self.name_label, stretch=1)
         self.toggle_button = QPushButton()
@@ -104,7 +106,7 @@ class FileAttributesView(QVBoxLayout):
         self.folder_label.setTextFormat(Qt.TextFormat.RichText)
         self.folder_label.setWordWrap(True)
         self.folder_label.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
-        self._set_pixel_size(self.folder_label, _DETAILS_FONT_PIXEL_SIZE)
+        self._set_font(self.folder_label, _DETAILS_FONT_PIXEL_SIZE)
         self.folder_label.setIndent(HALF_PAD)
         self.folder_label.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
         self.folder_label.addActions([self.open_folder_action, self.search_for_path_action])
@@ -140,9 +142,9 @@ class FileAttributesView(QVBoxLayout):
         opacity_effect = QGraphicsOpacityEffect(title_label)
         opacity_effect.setOpacity(0.5)
         title_label.setGraphicsEffect(opacity_effect)
-        self._set_pixel_size(title_label, _DETAILS_FONT_PIXEL_SIZE)
+        self._set_font(title_label, _DETAILS_FONT_PIXEL_SIZE)
         value_label = QLabel()
-        self._set_pixel_size(value_label, _DETAILS_FONT_PIXEL_SIZE)
+        self._set_font(value_label, _DETAILS_FONT_PIXEL_SIZE)
         value_label.setTextFormat(Qt.TextFormat.RichText)
         value_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         value_label.setWordWrap(True)
@@ -153,9 +155,10 @@ class FileAttributesView(QVBoxLayout):
         return value_label
 
     @staticmethod
-    def _set_pixel_size(label: QLabel, size: int) -> None:
+    def _set_font(label: QLabel, size: int) -> None:
         font = label.font()
         font.setPixelSize(size)
+        font.setFeature(QFont.Tag("tnum"), 1)
         label.setFont(font)
 
     @staticmethod

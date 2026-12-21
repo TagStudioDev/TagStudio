@@ -475,6 +475,13 @@ def header(string: str, level: int, color: str | None = None) -> str:
     return f"<h{level}{style_tag}>{string}</h{level}>"
 
 
+def set_tabular_numbers(widget: QWidget) -> None:
+    """Give a widget's numbers equal widths."""
+    font = widget.font()
+    font.setFeature(QFont.Tag("tnum"), 1)
+    widget.setFont(font)
+
+
 def tag_colors(
     color_group: TagColorGroup | TagColor | None,
 ) -> tuple[QColor, QColor, QColor, QColor]:

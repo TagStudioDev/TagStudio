@@ -199,7 +199,7 @@ class FileAttributes(QWidget):
 
     def update_multi_selection(self, count: int) -> None:
         """Show how many items are selected."""
-        self._show_message(Translations.format("preview.multiple_selection", count=count))
+        self._show_message(Translations.format("preview.multiple_selection", count=f"{count:,}"))
 
     def _show_message(self, text: str) -> None:
         view = self.layout()

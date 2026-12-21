@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QProgressDialog, QVBoxLayout, QWidget
 
 from tagstudio.qt.utils.custom_runnable import CustomRunnable
 from tagstudio.qt.utils.function_iterator import FunctionIterator
+from tagstudio.qt.views.styles.stylesheets import set_tabular_numbers
 
 
 # TODO: Split to use MVC guidelines.
@@ -32,6 +33,7 @@ class ProgressWidget(QWidget):
             minimum,
             maximum,
         )
+        set_tabular_numbers(self.pb)
         self.root.addWidget(self.pb)
         self.setFixedSize(432, 112)
         self.setWindowFlags(self.pb.windowFlags() & ~Qt.WindowType.WindowCloseButtonHint)

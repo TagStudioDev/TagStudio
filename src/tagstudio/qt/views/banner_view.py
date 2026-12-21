@@ -3,11 +3,11 @@
 
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.rounded_progress_bar import RoundedProgressBar
-from tagstudio.qt.controllers.stable_label import StableLabel
+from tagstudio.qt.views.styles.stylesheets import set_tabular_numbers
 from tagstudio.qt.views.styles.tagstudio_style import set_always_dark
 from tagstudio.qt.views.styles.widget_effects import DEBOSSED_OUTLINE_WIDTH
 
@@ -36,7 +36,8 @@ class BannerView(QVBoxLayout):
 
         content_row.addStretch(1)
 
-        self.label = StableLabel()
+        self.label = QLabel()
+        set_tabular_numbers(self.label)
         content_row.addWidget(self.label)
 
         self.action_button = QPushButton(Translations["entries.generic.refresh_alt"])

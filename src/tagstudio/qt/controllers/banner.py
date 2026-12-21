@@ -207,7 +207,7 @@ class Banner(QWidget):
         """A progress bar with text. A `maximum` of 0 is shown as indeterminate."""
         self._action_signal = None
         self._set_mode("progress")
-        self._enter_stage(stage)
+        self._stage = stage
         self.view.label.setText(text)
         self.view.progress_bar.set_range(0, maximum)
         self.view.progress_bar.set_value(value)
@@ -219,7 +219,7 @@ class Banner(QWidget):
         """A dismissible notice whose button emits `action`."""
         self._action_signal = action
         self._set_mode("notice")
-        self._enter_stage(stage)
+        self._stage = stage
         self.view.action_button.setText(action_text)
         self.view.label.setText(text)
         self._animate_to(self.HEIGHT)
@@ -228,16 +228,10 @@ class Banner(QWidget):
         """A non-interactable text notice that hides itself automatically after a few seconds."""
         self._action_signal = None
         self._set_mode("fleeting_notice")
-        self._enter_stage(stage)
+        self._stage = stage
         self.view.label.setText(text)
         self._animate_to(self.HEIGHT)
         self._animate_to(0)
-
-    def _enter_stage(self, stage: Enum) -> None:
-        if stage is self._stage:
-            return
-        self._stage = stage
-        self.view.label.reset_width()
 
     def _is_fully_open(self) -> bool:
         return (
@@ -322,7 +316,6 @@ class Banner(QWidget):
             return
 
         self._mode = mode
-        self.view.label.reset_width()
         self.view.close_button.setVisible(mode != "fleeting_notice")
         self.view.action_button.setVisible(mode == "notice")
         self.view.progress_bar.setVisible(mode == "progress")
