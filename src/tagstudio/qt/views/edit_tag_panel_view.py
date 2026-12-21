@@ -21,9 +21,12 @@ from PySide6.QtWidgets import (
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.info_button import InfoButton
+from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.info_popovers.categories_info_view import CategoriesInfoView
 from tagstudio.qt.views.info_popovers.info_popover_view import InfoPopoverView
 from tagstudio.qt.views.info_popovers.parent_tags_info_view import ParentTagsInfoView
+from tagstudio.qt.views.styles.color_overlay import set_svg_icon
+from tagstudio.qt.views.styles.palette import Palette
 from tagstudio.qt.views.styles.stylesheets import (
     CHECKBOX_SIZE,
     MED_HEIGHT,
@@ -34,12 +37,12 @@ from tagstudio.qt.views.styles.stylesheets import (
 
 
 class EditTagPanelView(QVBoxLayout):
+    _ICON_SIZE = QSize(18, 18)
+
     def __init__(self) -> None:
         super().__init__()
         self.setContentsMargins(0, 0, 0, 0)
         self.setSpacing(PAD * 2)
-
-        add_style = "font-size: 18px; font-weight: bold; padding-bottom: 2px;"
 
         # Tag Preview ----------------------------------------------------------
         self.preview_capsule = Capsule(is_tag=True)
@@ -79,6 +82,7 @@ class EditTagPanelView(QVBoxLayout):
         self.aliases_table.verticalHeader().setVisible(False)
         self.aliases_table.horizontalHeader().setStretchLastSection(True)
         self.aliases_table.setColumnWidth(0, MED_HEIGHT)
+        self.aliases_table.setShowGrid(False)
         self.aliases_table.setTabKeyNavigation(False)
         self.aliases_table.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         # Hide the focused row's highlight
@@ -86,8 +90,8 @@ class EditTagPanelView(QVBoxLayout):
         self.aliases_table.setStyleSheet("QTableWidget { background: transparent; }")
         self.aliases_table.setFrameShape(QFrame.Shape.NoFrame)
 
-        self.aliases_add_button = QPushButton("+")
-        self.aliases_add_button.setStyleSheet(add_style)
+        self.aliases_add_button = QPushButton()
+        self.aliases_add_button.setIconSize(self._ICON_SIZE)
         self.aliases_add_button.setProperty("radius", RADIUS)
         self.aliases_add_button.setFixedSize(QSize(MED_HEIGHT, MED_HEIGHT))
 
@@ -101,8 +105,8 @@ class EditTagPanelView(QVBoxLayout):
             self._title_row(Translations["tag.parent_tags"], ParentTagsInfoView())
         )
 
-        self.parent_tags_add_button = QPushButton("+")
-        self.parent_tags_add_button.setStyleSheet(add_style)
+        self.parent_tags_add_button = QPushButton()
+        self.parent_tags_add_button.setIconSize(self._ICON_SIZE)
         self.parent_tags_add_button.setProperty("radius", RADIUS)
         self.parent_tags_add_button.setFixedSize(QSize(MED_HEIGHT, MED_HEIGHT))
 
@@ -190,6 +194,25 @@ class EditTagPanelView(QVBoxLayout):
 
         self.addWidget(self.preview_capsule, alignment=Qt.AlignmentFlag.AlignHCenter)
         self.addLayout(columns_layout, stretch=1)
+
+        self.set_icons()
+
+    def set_icons(self) -> None:
+        """Color icons for the current theme."""
+        rm = ResourceManager()
+        set_svg_icon(self.aliases_add_button, rm.add_icon, Palette.contrast())
+        set_svg_icon(self.parent_tags_add_button, rm.add_icon, Palette.contrast())
+        for row in range(self.aliases_table.rowCount()):
+            remove_button = self.aliases_table.cellWidget(row, 0)
+            assert isinstance(remove_button, QPushButton)
+            set_svg_icon(remove_button, rm.remove_icon, Palette.contrast())
+
+    def create_alias_remove_button(self) -> QPushButton:
+        remove_button = QPushButton()
+        remove_button.setIconSize(self._ICON_SIZE)
+        set_svg_icon(remove_button, ResourceManager().remove_icon, Palette.contrast())
+        remove_button.setProperty("radius", RADIUS)
+        return remove_button
 
     def _scroll_area(self, contents: QWidget) -> QScrollArea:
         scroll_area = QScrollArea()

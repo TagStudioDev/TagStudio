@@ -162,43 +162,31 @@ def capsule_text_style(
     """
 
 
-def capsule_remove_button_style(
+def capsule_button_style(
     primary_color: QColor,
     text_color: QColor,
     border_color: QColor,
     highlight_color: QColor,
     radius: int | None = None,
 ) -> str:
-    """Style used for "Remove" buttons on Capsules [-]."""
+    """Style used for icon buttons on Capsules, like (-) and (+)."""
     rest_radius = 5 if radius is None else radius
     hover_radius = RADIUS if radius is None else radius
     return f"""
     QPushButton{{
-        color: rgba{primary_color.toTuple()};
         background: rgba{text_color.toTuple()};
-        font-weight: 800;
         border-radius: {rest_radius}px;
         border-width: 4;
         border-color: rgba(0,0,0,0);
-        padding-bottom: 4px;
-        padding-left: 0px;
-        padding-right: 0px;
-        font-size: 14px
     }}
     QPushButton::hover{{
         background: rgba{primary_color.toTuple()};
-        color: rgba{text_color.toTuple()};
         border-color: rgba{highlight_color.toTuple()};
         border-width: 2;
         border-radius: {hover_radius}px;
     }}
     QPushButton::pressed{{
         background: rgba{border_color.toTuple()};
-        color: rgba{highlight_color.toTuple()};
-    }}
-    QPushButton::focus{{
-        background: rgba{border_color.toTuple()};
-        outline: none;
     }}
     """
 

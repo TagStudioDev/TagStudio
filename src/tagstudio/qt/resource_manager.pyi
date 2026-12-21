@@ -19,6 +19,7 @@ class ResourceManager:
 
     # Resources IDs from "resources.json"
     aurora_bg: QPixmap
+    add_icon: bytes
     adobe_illustrator: Image.Image
     adobe_photoshop: Image.Image
     affinity_photo: Image.Image
@@ -86,6 +87,7 @@ class ResourceManager:
     preview_icon_solid: bytes
     program: Image.Image
     recent_tags_icon_solid: bytes
+    remove_icon: bytes
     right_arrow: bytes
     right_side_panel_collapse_icon: bytes
     right_side_panel_show_icon: bytes

@@ -4,12 +4,13 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
 
+from tagstudio.qt.controllers.capsule_button import CapsuleButton
+from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.elided_button import ElidedButton
 from tagstudio.qt.views.styles.stylesheets import (
     CAPSULE_HEIGHT,
-    capsule_remove_button_style,
     capsule_text_style,
     get_tag_border_color,
 )
@@ -34,11 +35,8 @@ class CapsuleView(QVBoxLayout):
         inner_layout.setContentsMargins(1, 1, 1, 1)  # Shadow inset
         inner_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
-        self.remove_button = QPushButton("–")
-        self.remove_button.setFlat(True)
-        self.remove_button.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Only shown on hover
-        self.remove_button.setFixedSize(height - 2, height - 2)
-        self.remove_button.setHidden(True)
+        self.remove_button = CapsuleButton(ResourceManager().remove_icon, height - 2)
+        self.remove_button.setFixedWidth(height - 2)
         inner_layout.addWidget(self.remove_button)
 
         self.addWidget(self.button)
@@ -60,12 +58,10 @@ class CapsuleView(QVBoxLayout):
         self.button.setStyleSheet(
             capsule_text_style(text_color, primary_color, is_pill, left_padding, right_padding)
         )
-        self.remove_button.setStyleSheet(
-            capsule_remove_button_style(
-                primary_color,
-                text_color,
-                border_color or get_tag_border_color(primary_color),
-                highlight_color,
-                radius=self.remove_button.width() // 2 if is_pill else None,
-            )
+        self.remove_button.set_colors(
+            primary_color,
+            text_color,
+            border_color or get_tag_border_color(primary_color),
+            highlight_color,
+            is_pill,
         )

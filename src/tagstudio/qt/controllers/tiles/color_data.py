@@ -7,8 +7,7 @@ from collections.abc import Iterable
 from typing import override
 
 import structlog
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QEvent, QSize, Qt, Signal
 from PySide6.QtWidgets import QPushButton
 
 from tagstudio.core.constants import RESERVED_NAMESPACE_PREFIX
@@ -19,7 +18,11 @@ from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.tiles.tile_data import TileData
 from tagstudio.qt.helpers.confirm import confirm
 from tagstudio.qt.mixed.build_color import BuildColorPanel
+from tagstudio.qt.resource_manager import ResourceManager
+from tagstudio.qt.views.styles.color_overlay import set_svg_icon
+from tagstudio.qt.views.styles.palette import Palette
 from tagstudio.qt.views.styles.stylesheets import CAPSULE_HEIGHT
+from tagstudio.qt.views.styles.tag_icons import ICON_SIZE
 from tagstudio.qt.views.styles.tagstudio_style import set_color_group
 from tagstudio.qt.views.tiles.color_data_view import ColorDataView
 
@@ -43,6 +46,7 @@ class ColorData(TileData):
         self.namespace = group
         self.colors: list[TagColorGroup] = colors
         self.lib: Library = library
+        self._add_button: QPushButton | None = None
 
         super().__init__(ColorDataView())
         self.setObjectName("color_data")
@@ -53,6 +57,12 @@ class ColorData(TileData):
     def layout(self) -> ColorDataView:
         return super().layout()  # pyright: ignore[reportReturnType]
 
+    @override
+    def changeEvent(self, event: QEvent) -> None:
+        if event.type() == QEvent.Type.ThemeChange and self._add_button is not None:
+            set_svg_icon(self._add_button, ResourceManager().add_icon, Palette.contrast())
+        super().changeEvent(event)
+
     def set_colors(self, colors: Iterable[TagColorGroup]):
         colors_ = sorted(
             list(colors), key=lambda color: self.lib.get_namespace_name(color.namespace)
@@ -61,6 +71,7 @@ class ColorData(TileData):
         max_width = 60
         capsules: list[Capsule] = []
 
+        self._add_button = None
         layout = self.layout()
         while item := layout.takeAt(0):
             if widget := item.widget():
@@ -91,12 +102,9 @@ class ColorData(TileData):
 
         if is_mutable:
             add_button = QPushButton()
-            add_button.setText("+")
             add_button.setFixedSize(CAPSULE_HEIGHT, CAPSULE_HEIGHT)
-            font = add_button.font()
-            font.setWeight(QFont.Weight.DemiBold)
-            font.setPixelSize(15)
-            add_button.setFont(font)
+            add_button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
+            set_svg_icon(add_button, ResourceManager().add_icon, Palette.contrast())
             set_color_group(add_button, None)
             add_button.clicked.connect(
                 lambda: self.edit_color(
@@ -110,6 +118,7 @@ class ColorData(TileData):
                 )
             )
             self.layout().addWidget(add_button)
+            self._add_button = add_button
 
     def edit_color(self, color_group: TagColorGroup):
         build_color_panel = BuildColorPanel(self.lib, color_group)

@@ -1,4 +1,8 @@
 {
+    "add_icon": {
+        "mode": "rb",
+        "path": "qt/images/capsule/add-18.svg"
+    },
     "adobe_illustrator": {
         "mode": "pil",
         "path": "qt/images/file_icons/adobe_illustrator.png"
@@ -21,7 +25,7 @@
     },
     "archived_icon": {
         "mode": "rb",
-        "path": "qt/images/archived.svg"
+        "path": "qt/images/capsule/archived.svg"
     },
     "arrow_right": {
         "mode": "rb",
@@ -65,11 +69,11 @@
     },
     "disambiguation_off": {
         "mode": "rb",
-        "path": "qt/images/disambiguation-off.svg"
+        "path": "qt/images/capsule/disambiguation-off.svg"
     },
     "disambiguation_on": {
         "mode": "rb",
-        "path": "qt/images/disambiguation-on.svg"
+        "path": "qt/images/capsule/disambiguation-on.svg"
     },
     "document": {
         "mode": "pil",
@@ -97,15 +101,15 @@
     },
     "eye": {
         "mode": "rb",
-        "path": "qt/images/eye.svg"
+        "path": "qt/images/capsule/eye.svg"
     },
     "eye_closed": {
         "mode": "rb",
-        "path": "qt/images/eye-off-outline.svg"
+        "path": "qt/images/capsule/eye-off-outline.svg"
     },
     "favorite_icon": {
         "mode": "rb",
-        "path": "qt/images/favorite.svg"
+        "path": "qt/images/capsule/favorite.svg"
     },
     "file_generic": {
         "mode": "pil",
@@ -270,6 +274,10 @@
     "recent_tags_icon_solid": {
         "mode": "rb",
         "path": "qt/images/panels/clock.svg"
+    },
+    "remove_icon": {
+        "mode": "rb",
+        "path": "qt/images/capsule/remove-18.svg"
     },
     "right_arrow": {
         "mode": "rb",

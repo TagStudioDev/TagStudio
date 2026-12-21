@@ -7,7 +7,7 @@ from functools import partial
 from typing import override
 
 import structlog
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QHideEvent, QKeyEvent, QShowEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -33,7 +33,6 @@ from tagstudio.qt.mixed.tag_color_selection import TagColorSelection
 from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.edit_tag_panel_view import EditTagPanelView
 from tagstudio.qt.views.search_panel_view import SearchPanelView
-from tagstudio.qt.views.styles.stylesheets import RADIUS
 from tagstudio.qt.views.styles.tag_icons import tag_icon
 from tagstudio.qt.views.styles.tagstudio_style import set_invalid
 
@@ -119,6 +118,12 @@ class EditTagPanel(ModalContent):
         if self._tags_edited.emit not in self._lib.tag_edit_callbacks:
             self._lib.tag_edit_callbacks.append(self._tags_edited.emit)
         super().showEvent(event)
+
+    @override
+    def changeEvent(self, event: QEvent) -> None:
+        if event.type() == QEvent.Type.ThemeChange:
+            self.layout().set_icons()
+        super().changeEvent(event)
 
     @override
     def hideEvent(self, event: QHideEvent) -> None:
@@ -396,9 +401,7 @@ class EditTagPanel(ModalContent):
     def _add_alias_row(self, alias: TagAlias, last: QWidget | None) -> QWidget:
         """Add a row for the alias after the last tab stop, and return the row's last tab stop."""
         aliases_table = self.layout().aliases_table
-        remove_button = QPushButton("–")
-        remove_button.setStyleSheet("font-size: 18px; font-weight: 800; padding-bottom: 2px;")
-        remove_button.setProperty("radius", RADIUS)
+        remove_button = self.layout().create_alias_remove_button()
         remove_button.clicked.connect(partial(self._remove_alias_callback, alias))
 
         row = aliases_table.rowCount()

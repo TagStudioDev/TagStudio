@@ -58,7 +58,7 @@ SPDX-License-Identifier = "MIT"
 
 [[annotations]]
 path = [
-    "src/tagstudio/resources/qt/images/eye.svg",
+    "src/tagstudio/resources/qt/images/capsule/eye.svg",
     "src/tagstudio/resources/qt/images/panels/pin-outline.svg",
     "src/tagstudio/resources/qt/images/panels/pin.svg",
     "src/tagstudio/resources/qt/images/search/folder.svg",
@@ -83,8 +83,8 @@ SPDX-License-Identifier = "Apache-2.0"
 [[annotations]]
 path = [
     "src/tagstudio/resources/qt/images/arrow-right-bottom-bold.svg",
+    "src/tagstudio/resources/qt/images/capsule/eye-off-outline.svg",
     "src/tagstudio/resources/qt/images/dupe_file_stat.png",
-    "src/tagstudio/resources/qt/images/eye-off-outline.svg",
     "src/tagstudio/resources/qt/images/information-slab-circle-outline.svg",
     "src/tagstudio/resources/qt/images/information-slab-circle.svg",
     "src/tagstudio/resources/qt/images/panels/clock.svg",
