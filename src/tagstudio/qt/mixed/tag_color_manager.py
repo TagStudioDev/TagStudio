@@ -79,16 +79,12 @@ class TagColorManager(ModalContent):
 
     def setup_color_groups(self):
         if self.driver.lib.engine:
-            tiles = self.driver.main_window.inspector.containers
             for group, colors in self.driver.lib.tag_color_groups.items():
                 color_data = ColorData(group, colors, self.driver.lib)
                 color_data.updated.connect(
                     lambda: (
                         self.reset(),
                         self.setup_color_groups(),
-                        ()
-                        if len(self.driver.selection.selected) < 1
-                        else tiles.update_from_entry(self.driver.selection.selected[0]),
                     )
                 )
                 tile = Tile(self.driver.lib.get_namespace_name(group))
@@ -140,10 +136,6 @@ class TagColorManager(ModalContent):
         self.lib.delete_namespace(namespace)
         self.reset()
         self.setup_color_groups()
-        if len(self.driver.selection.selected) > 0:
-            self.driver.main_window.inspector.containers.update_from_entry(
-                self.driver.selection.selected[0]
-            )
 
     @override
     def showEvent(self, event: QtGui.QShowEvent) -> None:

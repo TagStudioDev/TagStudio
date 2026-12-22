@@ -3,7 +3,7 @@
 
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QFont, QIcon, QTransform
+from PySide6.QtGui import QAction, QIcon, QTransform
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QGridLayout,
@@ -158,7 +158,7 @@ class FileAttributesView(QVBoxLayout):
     def _set_font(label: QLabel, size: int) -> None:
         font = label.font()
         font.setPixelSize(size)
-        font.setFeature(QFont.Tag("tnum"), 1)
+        set_tabular_numbers(font)
         label.setFont(font)
 
     @staticmethod

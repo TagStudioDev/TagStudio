@@ -15,7 +15,6 @@ from tagstudio.i18n.translations import Translations, tag_and_field_counts
 from tagstudio.qt.controllers.capsule import Capsule
 from tagstudio.qt.controllers.inset_frame import InsetFrame
 from tagstudio.qt.controllers.tiles.tag_data import TagData
-from tagstudio.qt.controllers.tiles.text_data import TextData
 from tagstudio.qt.controllers.tiles.tile import Tile
 from tagstudio.qt.helpers.capsule_key_navigation import CapsuleKeyNavigation
 from tagstudio.qt.helpers.confirm import confirm
@@ -241,14 +240,20 @@ class TileList(InsetFrame):
             if len(category_tags) > 0
         ]
 
-    def write_tag_tile(self, index: int, tag_group: TagGroup, is_mixed: bool = False) -> None:
+    def write_tag_tile(
+        self,
+        index: int,
+        tag_group: TagGroup,
+        tag_counts: dict[int, int] | None = None,
+        total: int = 0,
+    ) -> None:
         """Update/Create tag data for a tag Tile.
 
         Args:
             index(int): The container index.
             tag_group(TagGroup): The title, tags, and category tag for this container.
-            is_mixed(bool): Relevant when multiple items are selected.
-                If True, field is not present in all selected items.
+            tag_counts(dict[int, int] | None): The counts shown beside tags, by tag ID.
+            total(int): What the counts are out of.
         """
         logger.info("[TileList][write_tag_tile]", index=index)
         container = self._tile(index)
@@ -256,42 +261,32 @@ class TileList(InsetFrame):
         container.set_title(tag_group.title)
         container.set_content_inset(TagShape.content_inset(HALF_PAD))
 
-        if not is_mixed:
-            inner_widget = container.get_inner_widget()
+        inner_widget = container.get_inner_widget()
 
-            if not isinstance(inner_widget, TagData):
-                inner_widget = self._create_tag_data()
-                container.set_inner_widget(inner_widget)
-            inner_widget.set_tags(tag_group.tags, tag_group.category)
-            tag_ids = inner_widget.tag_ids
-            items = tag_and_field_counts(len(tag_ids), 0)
-            if self._tiles_have_copy:
-                container.set_copy_callback(
-                    lambda: self.copy_tags_requested.emit(tag_ids),
-                    Translations.format("edit.copy_items", items=items),
-                )
-            else:
-                container.set_copy_callback()
-            if self._tiles_have_pin:
-                container.set_pin_callback(
-                    lambda: self._tag_lists_state.set_pinned(tag_ids, is_pinned=True),
-                    Translations.format("tag.pin_items", items=items),
-                )
-            else:
-                container.set_pin_callback()
-            if self._tiles_have_unpin:
-                unpin_label = Translations.format("tag.unpin_items", items=items)
-                container.set_unpin_callback(
-                    lambda: self._on_unpin(tag_ids, unpin_label), unpin_label
-                )
-            else:
-                container.set_unpin_callback()
-        else:
-            text = f"<i>{Translations['field.mixed_data']}</i>"
-            inner_widget = TextData(text)
+        if not isinstance(inner_widget, TagData):
+            inner_widget = self._create_tag_data()
             container.set_inner_widget(inner_widget)
+        inner_widget.set_tags(tag_group.tags, tag_group.category, tag_counts, total)
+        tag_ids = inner_widget.tag_ids
+        items = tag_and_field_counts(len(tag_ids), 0)
+        if self._tiles_have_copy:
+            container.set_copy_callback(
+                lambda: self.copy_tags_requested.emit(tag_ids),
+                Translations.format("edit.copy_items", items=items),
+            )
+        else:
             container.set_copy_callback()
+        if self._tiles_have_pin:
+            container.set_pin_callback(
+                lambda: self._tag_lists_state.set_pinned(tag_ids, is_pinned=True),
+                Translations.format("tag.pin_items", items=items),
+            )
+        else:
             container.set_pin_callback()
+        if self._tiles_have_unpin:
+            unpin_label = Translations.format("tag.unpin_items", items=items)
+            container.set_unpin_callback(lambda: self._on_unpin(tag_ids, unpin_label), unpin_label)
+        else:
             container.set_unpin_callback()
 
         container.set_edit_callback()
@@ -322,7 +317,7 @@ class TileList(InsetFrame):
             label,
             Translations.format(
                 "tag.confirm_unpin.singular" if count == 1 else "tag.confirm_unpin.plural",
-                count=count,
+                count=f"{count:,}",
             ),
             label,
         ):

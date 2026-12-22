@@ -126,21 +126,29 @@ def form_content_style(background: QColor) -> str:
     """
 
 
-def capsule_text_style(
-    text_color: QColor,
-    pressed_text_color: QColor,
-    is_pill: bool,
-    left_padding: int | None = None,
-    right_padding: int | None = None,
-) -> str:
-    """Style used for Capsule text."""
-    side_padding = 4 + (3 if is_pill else 0)
+def capsule_side_padding(is_pill: bool) -> int:
+    """Padding beside Capsule text."""
+    return HALF_PAD + (HALF_PAD - 1 if is_pill else 0)
+
+
+def capsule_bottom_padding() -> int:
+    """Padding under Capsule text."""
     # Set the font baseline depending on the metrics instead of a constant value
     font = QFont()
     font.setPixelSize(CAPSULE_FONT_SIZE)
     font.setWeight(CAPSULE_FONT_WEIGHT)
     metrics = QFontMetricsF(font)
-    bottom_padding = math.floor(metrics.ascent() - metrics.descent() - metrics.capHeight())
+    return math.floor(metrics.ascent() - metrics.descent() - metrics.capHeight())
+
+
+def capsule_text_style(
+    text_color: QColor,
+    pressed_text_color: QColor,
+    left_padding: int,
+    right_padding: int,
+    bottom_padding: int,
+) -> str:
+    """Style used for Capsule text."""
     return f"""
     QPushButton{{
         background: transparent;
@@ -149,8 +157,8 @@ def capsule_text_style(
         border: 2px solid transparent;
         border-radius: {RADIUS}px;
         font-size: {CAPSULE_FONT_SIZE}px;
-        padding-right: {side_padding if right_padding is None else right_padding}px;
-        padding-left: {side_padding if left_padding is None else left_padding}px;
+        padding-right: {right_padding}px;
+        padding-left: {left_padding}px;
         padding-bottom: {bottom_padding}px;
     }}
     QPushButton::pressed{{
@@ -475,11 +483,12 @@ def header(string: str, level: int, color: str | None = None) -> str:
     return f"<h{level}{style_tag}>{string}</h{level}>"
 
 
-def set_tabular_numbers(widget: QWidget) -> None:
-    """Give a widget's numbers equal widths."""
-    font = widget.font()
+def set_tabular_numbers(target: QWidget | QFont) -> None:
+    """Set numbers to use equal widths for a font or a widget's fonts."""
+    font = target.font() if isinstance(target, QWidget) else target
     font.setFeature(QFont.Tag("tnum"), 1)
-    widget.setFont(font)
+    if isinstance(target, QWidget):
+        target.setFont(font)
 
 
 def tag_colors(

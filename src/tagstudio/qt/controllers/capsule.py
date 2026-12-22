@@ -9,6 +9,8 @@ from PySide6.QtGui import (
     QAction,
     QColor,
     QEnterEvent,
+    QFont,
+    QFontMetrics,
     QIcon,
     QKeyEvent,
     QMouseEvent,
@@ -25,17 +27,21 @@ from tagstudio.qt.resource_manager import ResourceManager
 from tagstudio.qt.views.capsule_view import CapsuleView
 from tagstudio.qt.views.styles.color_overlay import menu_icon
 from tagstudio.qt.views.styles.stylesheets import (
+    CAPSULE_FONT_SIZE,
     EDIT_ICON,
     FADED_OPACITY,
     RADIUS,
     TagShape,
     capsule_colors,
     pin_menu_icon,
+    set_tabular_numbers,
 )
 from tagstudio.qt.views.styles.tag_icons import icon_shrink, paint_icon
 from tagstudio.qt.views.styles.widget_effects import WidgetEffects
 
-_DASHED_LINE_REST_OPACITY = 0.4
+_DASHED_LINE_OPACITY = 0.4
+_COUNT_OPACITY = 0.75
+_SEPARATOR_OPACITY = 0.4
 
 
 class Capsule(QWidget):
@@ -68,6 +74,10 @@ class Capsule(QWidget):
         super().__init__()
         self._color_group: TagColorGroup | TagColor | None = None
         self._colors = capsule_colors(None)
+        self._count_text: str | None = None
+        self._count_font = QFont()
+        self._count_font.setPixelSize(CAPSULE_FONT_SIZE)
+        set_tabular_numbers(self._count_font)
         self._effect = WidgetEffects()
         self._icon: bytes | None = None
         self._is_clickable = True
@@ -218,6 +228,17 @@ class Capsule(QWidget):
     def set_text(self, text: str) -> None:
         self.layout().button.setText(escape_text(text))
 
+    def set_count(self, count: int | None, total: int) -> None:
+        """Show a count out of a total to the right of the capsule text, or no count if `None`."""
+        count_text = None
+        if count is not None:
+            count_text = Translations.format(
+                "generic.count_of_total", count=f"{count:,}", total=f"{total:,}"
+            )
+        if count_text != self._count_text:
+            self._count_text = count_text
+            self.restyle()
+
     def set_color_group(self, color_group: TagColorGroup | TagColor | None) -> None:
         """Set the colors from a tag color group, or the default tag colors if `None`."""
         self._color_group = color_group
@@ -236,11 +257,15 @@ class Capsule(QWidget):
         shrink = None
         if self._icon is not None:
             shrink = icon_shrink(self._icon, CapsuleView.HEIGHT, self._radius())
-        self.layout().set_colors(
+        count_width = None
+        if self._count_text is not None:
+            count_width = QFontMetrics(self._count_font).horizontalAdvance(self._count_text)
+        self.layout().set_style(
             *self._colors,
             is_pill=self._is_pill_shaped(),
             icon_shrink=shrink,
             is_stretched=self._is_stretched,
+            count_width=count_width,
         )
         self.update()
 
@@ -266,7 +291,7 @@ class Capsule(QWidget):
         if self._is_dashed:
             fill = highlight if is_down else primary if is_hovered else None
             line = QColor(text)
-            line.setAlphaF(1.0 if is_down or is_hovered else _DASHED_LINE_REST_OPACITY)
+            line.setAlphaF(1.0 if is_down or is_hovered else _DASHED_LINE_OPACITY)
             self._effect.paint_dashed_capsule(painter, rect, radius, fill, line)
         else:
             self._effect.paint_capsule(
@@ -285,6 +310,27 @@ class Capsule(QWidget):
             icon_slot = QRect(rect.topLeft(), QSize(view.HEIGHT, view.HEIGHT))
             icon_color = primary if is_down else text
             paint_icon(painter, icon_slot, radius, self._icon, icon_color)
+        count_rect = view.count_rect()
+        if count_rect is not None and self._count_text is not None:
+            count_rect.translate(rect.topLeft())
+            count_color = QColor(primary if is_down else text)
+            separator_color = QColor(count_color)
+            count_color.setAlphaF(_COUNT_OPACITY)
+            painter.setPen(count_color)
+            painter.setFont(self._count_font)
+            painter.drawText(
+                count_rect,
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+                self._count_text,
+            )
+            separator_color.setAlphaF(_SEPARATOR_OPACITY)
+            separator = QRect(
+                count_rect.left() - view.SEPARATOR_MARGIN_H - view.SEPARATOR_WIDTH,
+                rect.top() + view.SEPARATOR_MARGIN_V,
+                view.SEPARATOR_WIDTH,
+                rect.height() - view.SEPARATOR_MARGIN_V * 2,
+            )
+            painter.fillRect(separator, separator_color)
         if self._is_highlighted or (
             button.hasFocus()
             and self.window().testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange)

@@ -37,17 +37,15 @@ def test_update_selection_single(qt_driver: QtDriver, entry_full: Entry):
 
 
 def test_update_selection_multiple(qt_driver: QtDriver):
-    # TODO: Implement mixed field editing. Currently these containers will be hidden,
-    # same as the empty selection behavior.
     panel = Inspector(qt_driver)
 
     # Select the multiple entries
     qt_driver.selection.toggle_item_selection(1, append=False, bridge=False)
     qt_driver.selection.toggle_item_selection(2, append=True, bridge=False)
 
-    # TileList should show mixed field editing
-    for container in panel.containers._tiles:
-        assert container.isHidden()
+    # TileList should show the entries' tag tile and hide the first entry's field tile
+    assert [tile.isHidden() for tile in panel.containers._tiles] == [False, True]
+    assert panel.containers.tag_counts == {1000: 1, 2000: 1}
 
 
 def test_add_tag_to_selection_single(qt_driver: QtDriver, entry_full: Entry):
@@ -101,11 +99,7 @@ def test_add_tag_to_selection_multiple(qt_driver: QtDriver):
 
     # Select the multiple entries
     for i, e in enumerate(qt_driver.lib.all_entries(with_joins=True), start=0):
-        qt_driver.selection.toggle_item_selection(
-            e.id,
-            append=(True if i == 0 else False),  # noqa: SIM210
-            bridge=False,
-        )
+        qt_driver.selection.toggle_item_selection(e.id, append=i > 0, bridge=False)
 
     # Add new tag
     panel.containers.add_tags_to_selected(1000)

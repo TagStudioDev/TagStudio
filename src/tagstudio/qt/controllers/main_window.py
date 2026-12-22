@@ -228,6 +228,7 @@ class MainWindow(QMainWindow):
         self.menu_bar.decrease_thumbnail_size_action.triggered.connect(controls.decrease_thumb_size)
         self.menu_bar.tagging_panel_action.triggered.connect(self._toggle_tagging_panel)
         view.mode_rail.connect_menu_actions(self.menu_bar)
+        self.inspector.containers.tag_counts_changed.connect(self.menu_bar.update_clipboard_actions)
         view.inspector_toggles.toggled.connect(self._on_inspector_toggled)
         view.side_panel_button.clicked.connect(self._toggle_side_panel)
         unwrap(self.centralWidget()).installEventFilter(self)

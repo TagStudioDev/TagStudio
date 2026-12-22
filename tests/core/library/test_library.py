@@ -192,6 +192,21 @@ def test_get_tag_entries_across_batches(library: Library, monkeypatch: pytest.Mo
     assert tag_entries[2000] == {entry_b_id, entry_c_id}
 
 
+def test_get_tag_counts_per_batch(library: Library, monkeypatch: pytest.MonkeyPatch):
+    """`get_tag_counts()` must yield each batch's tag counts."""
+    monkeypatch.setattr("tagstudio.core.library.alchemy.library.MAX_SQL_VARIABLES", 2)
+    entry_a = Entry(path=Path("a.txt"), fields=[])
+    entry_b = Entry(path=Path("b.txt"), fields=[])
+    entry_c = Entry(path=Path("c.txt"), fields=[])
+    entry_a_id, entry_b_id, entry_c_id = library.add_entries([entry_a, entry_b, entry_c])
+
+    library.add_tags_to_entries([entry_a_id, entry_b_id, entry_c_id], 1500)
+    library.add_tags_to_entries(entry_c_id, 2000)
+
+    batches = list(library.get_tag_counts([entry_a_id, entry_b_id, entry_c_id]))
+    assert batches == [{1500: 2}, {1500: 1, 2000: 1}]
+
+
 def test_create_tag(library: Library, generate_tag: Callable[..., Tag]):
     # tag already exists
     assert library.add_tag(generate_tag("foo", id=1000)) is None

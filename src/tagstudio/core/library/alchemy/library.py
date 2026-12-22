@@ -8,7 +8,7 @@ import sqlite3
 import sys
 import time
 import unicodedata
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from contextlib import closing
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -247,6 +247,11 @@ class Library:
         if tag_ids:
             for callback in list(self.tag_edit_callbacks):
                 callback(tag_ids)
+
+    @staticmethod
+    def _placeholders(values: Collection[object]) -> str:
+        """Format a SQL placeholder string given the values needed to fill it."""
+        return ", ".join(["?"] * len(values))
 
     @staticmethod
     def _tag_ids_with_colors(session: Session, colors: Iterable[TagColorGroup]) -> set[int]:
@@ -760,6 +765,23 @@ class Library:
                     for tag_entry in session.scalars(statement).fetchall():
                         tag_entries[tag_entry.tag_id].add(tag_entry.entry_id)
         return tag_entries
+
+    def get_tag_counts(self, entry_ids: Iterable[int]) -> Iterator[dict[int, int]]:
+        """Yield how many of these entries have each tag, one batch of entries at a time."""
+        # NOTE: This raw SQLite code should transfer well when we obliterate SQLAlchemy.
+        for batch in batched(entry_ids, MAX_SQL_VARIABLES, strict=False):
+            placeholders = self._placeholders(batch)
+            with closing(unwrap(self.engine).raw_connection()) as connection:
+                rows = (
+                    connection.cursor()
+                    .execute(
+                        "SELECT tag_id, COUNT(*) FROM tag_entries "
+                        f"WHERE entry_id IN ({placeholders}) GROUP BY tag_id",
+                        batch,
+                    )
+                    .fetchall()
+                )
+            yield {tag_id: count for tag_id, count in rows}
 
     @property
     def entries_count(self) -> int:

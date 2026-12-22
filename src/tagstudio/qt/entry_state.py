@@ -37,7 +37,8 @@ class EntryState(QObject):
             tag_id: set() for tag_id in self._badge_tag_ids
         }
         self._badges_loaded: set[int] = set()
-        self._cached_entry_tag_ids: dict[int, set[int]] = {}
+        self._counted_entry_ids: frozenset[int] = frozenset()
+        self._tag_counts: dict[int, int] = {}  # {Tag ID: Entry Count}
         # [(Entry IDs, Added Tag IDs, Removed Tag IDs)]
         self._pending_writes: list[tuple[set[int], set[int], set[int]]] = []
         self._write_pool = write_pool
@@ -48,13 +49,6 @@ class EntryState(QObject):
     def badge_tag_ids(self) -> tuple[int, ...]:
         return self._badge_tag_ids
 
-    def load_badges(self, entry_ids: Iterable[int]) -> None:
-        """Read which entries have tags used for badges."""
-        entry_ids = set(entry_ids)
-        if entry_ids:
-            tag_entries = self._lib.get_tag_entries(self._badge_tag_ids, list(entry_ids))
-            self.cache_badges(entry_ids, tag_entries)
-
     def cache_badges(self, entry_ids: Iterable[int], tag_entries: dict[int, set[int]]) -> None:
         """Cache which entries have tags used for badges, as given by `tag_entries`."""
         entry_ids = set(entry_ids)
@@ -63,7 +57,7 @@ class EntryState(QObject):
             entries.update(entry_ids.intersection(tag_entries[tag_id]))
         self._badges_loaded.update(entry_ids)
 
-    def unload_badges(self) -> None:
+    def clear_badges(self) -> None:
         for entries in self._entries_with_badge.values():
             entries.clear()
         self._badges_loaded.clear()
@@ -73,17 +67,16 @@ class EntryState(QObject):
             logger.warning("[EntryState] Tag is not used for badges", tag_id=tag_id)
             return False
         if entry_id not in self._badges_loaded:
-            self.load_badges([entry_id])
-        cached_tag_ids: set[int] = (
-            {tag_id} if entry_id in self._entries_with_badge[tag_id] else set()
-        )
-        return tag_id in self.tag_ids_with_pending_writes(entry_id, cached_tag_ids)
-
-    def set_tag(self, entry_ids: int | Iterable[int], tag_id: int, value: bool) -> None:
-        if value:
-            self.add_tags(entry_ids, tag_id)
-        else:
-            self.remove_tags(entry_ids, tag_id)
+            tag_entries = self._lib.get_tag_entries(self._badge_tag_ids, [entry_id])
+            self.cache_badges([entry_id], tag_entries)
+        has_tag = entry_id in self._entries_with_badge[tag_id]
+        for entry_ids, added_tag_ids, removed_tag_ids in self._pending_writes:
+            if entry_id in entry_ids:
+                if tag_id in added_tag_ids:
+                    has_tag = True
+                elif tag_id in removed_tag_ids:
+                    has_tag = False
+        return has_tag
 
     def add_tags(self, entry_ids: int | Iterable[int], tag_ids: int | Iterable[int]) -> None:
         """Add tags to one or more entries."""
@@ -102,23 +95,17 @@ class EntryState(QObject):
         self._write_pool.waitForDone()
         QCoreApplication.sendPostedEvents(self, QEvent.Type.MetaCall)
 
-    def cache_entry_tags(self, entry_tag_ids: dict[int, set[int]]) -> None:
-        """Cache the tag IDs of these entries."""
-        self._cached_entry_tag_ids = entry_tag_ids
+    def cache_tag_counts(self, entry_ids: frozenset[int], tag_counts: dict[int, int]) -> None:
+        """Cache how many of these entries have each tag."""
+        self._counted_entry_ids = entry_ids
+        self._tag_counts = tag_counts
 
-    def entry_tag_ids(self, entry_id: int) -> set[int]:
-        """Return a cached entry's tag IDs with its pending tag writes applied."""
-        cached_tag_ids = self._cached_entry_tag_ids.get(entry_id, set())
-        return self.tag_ids_with_pending_writes(entry_id, cached_tag_ids)
-
-    def tag_ids_with_pending_writes(self, entry_id: int, tag_ids: set[int]) -> set[int]:
-        """Apply an entry's pending tag writes to its cached tag IDs."""
-        tag_ids = set(tag_ids)
+    def tag_counts(self) -> dict[int, int]:
+        """Return the cached tag counts with any pending tag writes applied."""
+        tag_counts = dict(self._tag_counts)
         for entry_ids, added_tag_ids, removed_tag_ids in self._pending_writes:
-            if entry_id in entry_ids:
-                tag_ids.update(added_tag_ids)
-                tag_ids.difference_update(removed_tag_ids)
-        return tag_ids
+            self._update_tag_counts(tag_counts, entry_ids, added_tag_ids, removed_tag_ids)
+        return tag_counts
 
     def _update_entry_tags(
         self, entry_ids: set[int], added_tag_ids: set[int], removed_tag_ids: set[int]
@@ -152,21 +139,23 @@ class EntryState(QObject):
     ) -> None:
         self._pending_writes.remove((entry_ids, added_tag_ids, removed_tag_ids))
         if success:
-            self._update_badges(entry_ids, added_tag_ids, removed_tag_ids)
-            self._update_cached_entry_tags(entry_ids, added_tag_ids, removed_tag_ids)
+            for tag_id in added_tag_ids.intersection(self._badge_tag_ids):
+                self._entries_with_badge[tag_id].update(entry_ids)
+            for tag_id in removed_tag_ids.intersection(self._badge_tag_ids):
+                self._entries_with_badge[tag_id].difference_update(entry_ids)
+            self._update_tag_counts(self._tag_counts, entry_ids, added_tag_ids, removed_tag_ids)
         self.entry_tags_changed.emit(entry_ids)
 
-    def _update_badges(
-        self, entry_ids: set[int], added_tag_ids: set[int], removed_tag_ids: set[int]
+    def _update_tag_counts(
+        self,
+        tag_counts: dict[int, int],
+        entry_ids: set[int],
+        added_tag_ids: set[int],
+        removed_tag_ids: set[int],
     ) -> None:
-        for tag_id in added_tag_ids.intersection(self._badge_tag_ids):
-            self._entries_with_badge[tag_id].update(entry_ids)
-        for tag_id in removed_tag_ids.intersection(self._badge_tag_ids):
-            self._entries_with_badge[tag_id].difference_update(entry_ids)
-
-    def _update_cached_entry_tags(
-        self, entry_ids: set[int], added_tag_ids: set[int], removed_tag_ids: set[int]
-    ) -> None:
-        for entry_id in entry_ids.intersection(self._cached_entry_tag_ids):
-            self._cached_entry_tag_ids[entry_id].update(added_tag_ids)
-            self._cached_entry_tag_ids[entry_id].difference_update(removed_tag_ids)
+        """Update these tag counts if tags were added to or removed from the selected entries."""
+        if entry_ids.issuperset(self._counted_entry_ids):
+            for tag_id in added_tag_ids:
+                tag_counts[tag_id] = len(self._counted_entry_ids)
+            for tag_id in removed_tag_ids:
+                tag_counts.pop(tag_id, None)

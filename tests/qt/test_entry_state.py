@@ -41,28 +41,49 @@ def test_non_badge_tags_emit(entry_state: EntryState):
     assert changed == [{1}, {1}]  # Queued and written
 
 
-def test_unload_badges_rereads_from_library(entry_state: EntryState, library: Library):
+def test_clear_badges_rereads_from_library(entry_state: EntryState, library: Library):
+    assert not entry_state.has_badge(1, TAG_ARCHIVED)
     library.add_tags_to_entries(1, TAG_ARCHIVED)
-    entry_state.unload_badges()
+    entry_state.clear_badges()
     assert entry_state.has_badge(1, TAG_ARCHIVED)
 
 
-def test_entry_tag_ids_include_pending_tag_writes(library: Library):
-    entry_state = EntryState(library, Mock())  # Never runs the writes
-    entry_state.cache_entry_tags({1: {1000}})
+def test_tag_counts_include_pending_tag_writes(library: Library):
+    entry_state = EntryState(library, Mock())
+    entry_state.cache_tag_counts(frozenset({1, 2}), {1000: 1, 2000: 2})
 
-    entry_state.add_tags(1, 2000)
-    entry_state.remove_tags(1, 1000)
+    entry_state.add_tags([1, 2], 1000)
+    entry_state.remove_tags([1, 2], 2000)
 
-    assert entry_state.entry_tag_ids(1) == {2000}
+    assert entry_state.tag_counts() == {1000: 2}
 
 
-def test_entry_tag_ids_include_finished_tag_writes(entry_state: EntryState):
-    entry_state.cache_entry_tags({1: {1000}})
+def test_tag_counts_skip_pending_tag_writes_to_unselected_entries(library: Library):
+    entry_state = EntryState(library, Mock())
+    entry_state.cache_tag_counts(frozenset({1, 2}), {1000: 1})
 
-    entry_state.add_tags(1, 2000)
+    entry_state.add_tags(3, 2000)
 
-    assert entry_state.entry_tag_ids(1) == {1000, 2000}
+    assert entry_state.tag_counts() == {1000: 1}
+
+
+def test_tag_counts_include_finished_tag_writes(entry_state: EntryState):
+    entry_state.cache_tag_counts(frozenset({1, 2}), {1000: 1})
+
+    entry_state.add_tags([1, 2], 2000)
+
+    assert entry_state.tag_counts() == {1000: 1, 2000: 2}
+
+
+def test_badges_include_pending_tag_writes(library: Library):
+    entry_state = EntryState(library, Mock())
+
+    entry_state.add_tags(1, TAG_FAVORITE)
+    assert entry_state.has_badge(1, TAG_FAVORITE)
+    assert not entry_state.has_badge(2, TAG_FAVORITE)
+
+    entry_state.remove_tags(1, TAG_FAVORITE)
+    assert not entry_state.has_badge(1, TAG_FAVORITE)
 
 
 def test_badge_click_updates_whole_selection(qt_driver: QtDriver, qtbot: QtBot):

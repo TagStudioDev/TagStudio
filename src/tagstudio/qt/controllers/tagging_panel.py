@@ -130,7 +130,7 @@ class TaggingPanel(QWidget):
         pin_copied_action.setText(
             Translations.format(
                 "tag.pin_copied_count.singular" if count == 1 else "tag.pin_copied_count.plural",
-                count=count,
+                count=f"{count:,}",
             )
             if count
             else Translations["tag.pin_copied"]

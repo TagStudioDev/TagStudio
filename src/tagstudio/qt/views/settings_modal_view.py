@@ -105,7 +105,7 @@ class SettingsModalView(QVBoxLayout):
             self._build_inspector_settings(), Translations["settings.inspector"]
         )
         self.app_tab_widget.addTab(
-            self._build_search_box_settings(), Translations["settings.suggest_boxes"]
+            self._build_suggest_box_settings(), Translations["settings.suggest_boxes"]
         )
 
         self.library_tab_widget = QTabWidget()
@@ -199,7 +199,7 @@ class SettingsModalView(QVBoxLayout):
 
         return page
 
-    def _build_search_box_settings(self) -> QWidget:
+    def _build_suggest_box_settings(self) -> QWidget:
         page = QWidget()
         form_layout = _create_form_layout(page)
 

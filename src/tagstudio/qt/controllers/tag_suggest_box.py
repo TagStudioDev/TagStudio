@@ -45,6 +45,8 @@ class TagSuggestBox(SuggestBox[CachedTag]):
     ) -> None:
         super().__init__(library, app_settings, placeholder_text)
         self._tag_lists_state = tag_lists_state
+        self.partial_tag_counts: dict[int, int] = {}  # {Tag ID: Entry Count}
+        self.entry_count = 0
         entry_state.tags_edited.connect(self._on_tags_edited)
 
         # Context Menu Actions
@@ -173,6 +175,7 @@ class TagSuggestBox(SuggestBox[CachedTag]):
             return
 
         capsule.set_text(self._lib.tag_display_name(item))
+        capsule.set_count(self.partial_tag_counts.get(item.id), self.entry_count)
         capsule.set_color_group(item.color)
         capsule.set_icon(tag_icon(item.id))
         capsule.set_delete_enabled(item.id not in range(RESERVED_TAG_START, RESERVED_TAG_END))

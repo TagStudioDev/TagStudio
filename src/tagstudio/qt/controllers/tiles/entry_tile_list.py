@@ -9,7 +9,7 @@ from functools import partial
 from typing import override
 
 import structlog
-from PySide6.QtCore import QEvent, QObject, QThreadPool, Signal
+from PySide6.QtCore import QEvent, QObject, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QAction, QIcon
 
 from tagstudio.core.library.alchemy.enums import BrowsingState
@@ -29,6 +29,7 @@ from tagstudio.qt.controllers.edit_tag_panel import EditTagPanel
 from tagstudio.qt.controllers.edit_text import EditText
 from tagstudio.qt.controllers.modal import Modal
 from tagstudio.qt.controllers.modal_content import ModalContent
+from tagstudio.qt.controllers.tiles.tag_data import TagData
 from tagstudio.qt.controllers.tiles.text_data import TextData
 from tagstudio.qt.controllers.tiles.tile import Tile
 from tagstudio.qt.controllers.tiles.tile_list import TagGroup, TileList
@@ -45,7 +46,11 @@ logger = structlog.get_logger(__name__)
 class EntryTileList(TileList):
     """Tiles for the selected entries' tags and fields."""
 
-    _entry_loaded = Signal(int, object)  # (Preview Session ID, Entry or None)
+    _HIDE_TILES_DELAY_MS = 100  # The delay before hiding old tiles if new ones haven't loaded
+
+    tag_counts_changed = Signal()
+    # (Preview Session ID, Entry or None, Tag counts or None)
+    _entries_loaded = Signal(int, object, object)
 
     def __init__(self, library: Library, driver: QtDriver) -> None:
         super().__init__(
@@ -58,25 +63,29 @@ class EntryTileList(TileList):
 
         self.driver: QtDriver = driver
 
-        self._loading_entry_id: int | None = None
+        self._selected_entry_ids: frozenset[int] = frozenset()
         self._on_loaded: list[Callable[[], None]] = []
         self._preview_session_id = 0  # Used to invalidate stale selection data
-        self._shown_contents: tuple[object, ...] | None = None
-        self._shown_tag_ids: list[int] = []
-        self.cached_entries: list[Entry] = []
+        self._tile_contents: tuple[object, ...] | None = None
+        self._tile_entry_ids: frozenset[int] = frozenset()
+        self._tile_tag_counts: dict[int, int] = {}
+        self.cached_entry: Entry | None = None
+
+        self._hide_tiles_timer = QTimer(self)
+        self._hide_tiles_timer.setInterval(self._HIDE_TILES_DELAY_MS)
+        self._hide_tiles_timer.setSingleShot(True)
+        self._hide_tiles_timer.timeout.connect(self._clear_tiles)
 
         self._load_pool = QThreadPool(self)
         self._load_pool.setMaxThreadCount(1)
-        self._entry_loaded.connect(self._on_entry_loaded)
-
-        # TODO: Reimplement mixed entry editing
+        self._entries_loaded.connect(self._on_entries_loaded)
 
         view = self.layout()
-        view.copy_action.triggered.connect(self.driver.copy_fields_action_callback)
+        view.copy_action.triggered.connect(self.driver.copy_tags_and_fields_callback)
         self._paste_action = QAction(self)
         self._paste_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditPaste))
         self._paste_action.setIconVisibleInMenu(True)
-        self._paste_action.triggered.connect(self.driver.paste_fields_action_callback)
+        self._paste_action.triggered.connect(self.driver.paste_tags_and_fields_callback)
         self.add_background_actions([self._paste_action])
         view.scroll_container.installEventFilter(self)
 
@@ -98,18 +107,15 @@ class EntryTileList(TileList):
     def _update_background_actions(self) -> None:
         """Update the background's context menu actions."""
         view = self.layout()
-        selected = self.driver.selection.selected
-        entry = self.cached_entries[0] if self.cached_entries else None
-        tag_count, field_count = 0, 0
-        if len(selected) == 1 and entry is not None and entry.id == selected[0]:
-            tag_count, field_count = len(self._shown_tag_ids), len(entry.fields)
-        has_copy = bool(tag_count or field_count)
-        view.copy_action.setEnabled(has_copy)
+        can_copy = self.can_copy
+        tag_count = len(self._tile_tag_counts)
+        field_count = len(self.cached_entry.fields) if self.cached_entry is not None else 0
+        view.copy_action.setEnabled(can_copy)
         view.copy_action.setText(
             Translations.format(
                 "edit.copy_all_items", items=tag_and_field_counts(tag_count, field_count)
             )
-            if has_copy
+            if can_copy
             else Translations["edit.copy_all_tags_and_fields"]
         )
 
@@ -125,104 +131,127 @@ class EntryTileList(TileList):
             else Translations["edit.paste_tags_and_fields"]
         )
 
-        self._set_pin_action_tag_ids(self._shown_tag_ids if tag_count else [])
+        self._set_pin_action_tag_ids(list(self._tile_tag_counts) if can_copy else [])
 
-    @property
-    def top_entry_id(self) -> int:
-        """Get the topmost entry ID in the (cached) selected entries."""
-        return self.cached_entries[0].id
+    def update_from_entries(
+        self, entry_ids: list[int], on_loaded: Callable[[], None] | None = None
+    ) -> None:
+        """Update tags from these entries. Fields only update for single entry selections.
 
-    def update_from_entry(self, entry_id: int, on_loaded: Callable[[], None] | None = None) -> None:
-        """Update tags and fields from a single Entry source."""
-        logger.warning("[EntryTileList] Updating Selection", entry_id=entry_id)
-        if entry_id != self._loading_entry_id:
+        TODO: Re-implement mixed-selection field editing.
+        """
+        logger.info("[EntryTileList] Updating Selection", entry_count=len(entry_ids))
+        entry_id_set = frozenset(entry_ids)
+        if entry_id_set != self._selected_entry_ids:
             self._on_loaded.clear()
-        self._loading_entry_id = entry_id
+        if entry_id_set != self._tile_entry_ids and not self._hide_tiles_timer.isActive():
+            self._hide_tiles_timer.start()
+        self._selected_entry_ids = entry_id_set
         if on_loaded is not None:
             self._on_loaded.append(on_loaded)
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Refresh the tags and fields from the selected entries."""
+        if not self._selected_entry_ids:
+            return
         self._preview_session_id += 1
         preview_session_id = self._preview_session_id
+        entry_ids = self._selected_entry_ids
 
         def load() -> None:
             if preview_session_id != self._preview_session_id:
                 return
+            entry: Entry | None = None
+            tag_counts: dict[int, int] | None = {}
             try:
-                entry = self.lib.get_entry(entry_id, with_fields=True, with_tags=True)
+                if len(entry_ids) == 1:
+                    entry = self.lib.get_entry(next(iter(entry_ids)), with_fields=True)
+                for batch_tag_counts in self.lib.get_tag_counts(entry_ids):
+                    if preview_session_id != self._preview_session_id:
+                        return
+                    for tag_id, count in batch_tag_counts.items():
+                        tag_counts[tag_id] = tag_counts.get(tag_id, 0) + count
             except Exception as e:
-                logger.error("[EntryTileList] Could not load entry", entry_id=entry_id, error=e)
-                entry = None
-            self._entry_loaded.emit(preview_session_id, entry)
+                logger.error(
+                    "[EntryTileList] Could not load entries", entry_count=len(entry_ids), error=e
+                )
+                tag_counts = None
+            self._entries_loaded.emit(preview_session_id, entry, tag_counts)
 
         self._load_pool.clear()
         self._load_pool.start(load)
 
-    def _on_entry_loaded(self, preview_session_id: int, entry: Entry | None) -> None:
+    def _on_entries_loaded(
+        self, preview_session_id: int, entry: Entry | None, tag_counts: dict[int, int] | None
+    ) -> None:
         if preview_session_id != self._preview_session_id:
             return
         on_loaded = self._on_loaded
         self._on_loaded = []
-        if entry is None:
-            self.cached_entries = []
+        if tag_counts is None or (len(self._selected_entry_ids) == 1 and entry is None):
             self.hide_containers()
         else:
-            self.cached_entries = [entry]
-            self.driver.entry_state.cache_entry_tags({entry.id: {tag.id for tag in entry.tags}})
-            self._show_entry(entry)
+            entry_state = self.driver.entry_state
+            entry_state.cache_tag_counts(self._selected_entry_ids, tag_counts)
+            self.cached_entry = entry
+            self._tile_entry_ids = self._selected_entry_ids
+            self._show_tiles(entry_state.tag_counts())
+        self._hide_tiles_timer.stop()
         for callback in on_loaded:
             callback()
 
-    def show_current_tags(self, entry_id: int, redraw: bool = False) -> None:
-        """Show the entry's current tags from EntryState."""
-        if self.cached_entries and self.cached_entries[0].id == entry_id:
-            self._show_entry(self.cached_entries[0], redraw=redraw)
+    def update_tags(self, entry_ids: set[int], redraw: bool = False) -> None:
+        """Show the tag changes of these entries if they're selected."""
+        if redraw:
+            self._tile_contents = None
+        if entry_ids.isdisjoint(self._tile_entry_ids):
+            return
+        self._show_tiles(self.driver.entry_state.tag_counts())
 
-    def _show_entry(self, entry: Entry, redraw: bool = False) -> None:
-        """Show the entry's tags and fields."""
+    def _show_tiles(self, tag_counts: dict[int, int]) -> None:
+        """Show the selected entries' tags, and the cached entry's fields."""
         tags: list[CachedTag] = []
-        for tag_id in sorted(self.driver.entry_state.entry_tag_ids(entry.id)):
+        for tag_id in sorted(tag_counts):
             tag = self.lib.get_cached_tag(tag_id)
             if tag is not None:
                 tags.append(tag)
+        fields = self.cached_entry.fields if self.cached_entry is not None else []
 
-        contents = (entry.id, *tags, *((field.id, field) for field in entry.fields))
-        if not redraw and contents == self._shown_contents:
+        contents = (self._tile_entry_ids, tags, tag_counts, fields)
+        if contents == self._tile_contents:
             return
-        self._shown_contents = contents
-        self._shown_tag_ids = [tag.id for tag in tags]
-        self.update_granular(self.get_tag_categories(tags), entry.fields)
+        self._tile_contents = contents
+        self._tile_tag_counts = {tag.id: tag_counts[tag.id] for tag in tags}
 
-    def update_granular(
-        self,
-        entry_tag_categories: list[TagGroup],
-        entry_fields: list[BaseField],
-    ) -> None:
-        """Individually update elements of the Inspector."""
-        container_len: int = len(entry_fields)
-        container_index = 0
-        # Write tag container(s)
-        for tag_group in entry_tag_categories:
-            self.write_tag_tile(container_index, tag_group, is_mixed=False)
-            container_index += 1
-            container_len += 1
-
-        # Write field container(s)
-        for index, field in enumerate(entry_fields, start=container_index):
+        partial_tag_counts = self.partial_tag_counts
+        tag_groups = self.get_tag_categories(tags)
+        for index, tag_group in enumerate(tag_groups):
+            self.write_tag_tile(index, tag_group, partial_tag_counts, self.entry_count)
+        for index, field in enumerate(fields, start=len(tag_groups)):
             self.write_field_tile(index, field, is_mixed=False)
-
-        # Hide leftover container(s)
-        self._hide_tiles_from(container_len)
-
+        self._hide_tiles_from(len(tag_groups) + len(fields))
         self._lay_out_now()
         self._update_key_navigation()
+        self.tag_counts_changed.emit()
 
     def hide_containers(self) -> None:
         """Hide all field and tag containers."""
         self._preview_session_id += 1
+        self._selected_entry_ids = frozenset()
         self._on_loaded.clear()
-        self._shown_tag_ids = []
-        self._shown_contents = None
+        self._hide_tiles_timer.stop()
+        self._clear_tiles()
+
+    def _clear_tiles(self) -> None:
+        """Hide the tiles and clear their entries."""
+        self._tile_contents = None
+        self._tile_entry_ids = frozenset()
+        self._tile_tag_counts = {}
+        self.cached_entry = None
         self._hide_tiles_from(0)
         self._update_key_navigation()
+        self.tag_counts_changed.emit()
 
     def add_field_to_selected(
         self, field_templates: BaseFieldTemplate | list[BaseFieldTemplate]
@@ -271,40 +300,57 @@ class EntryTileList(TileList):
         self, field: TextField, entry_id: int, content: dict[str, str | bool]
     ) -> None:
         """Callback called when a text field has updated data."""
-        entry_ids = [e.id for e in self.cached_entries]
-        assert entry_ids, "No entries selected"
-
         self.lib.update_text_field(
-            entry_ids,
+            [entry_id],
             field,
             str(content["name"]),
             str(content["value"]),
             bool(content["is_multiline"]),
         )
-        self.update_from_entry(entry_id)
+        self.refresh()
 
     def update_datetime_field_callback(
         self, field: DatetimeField, entry_id: int, content: dict[str, str]
     ) -> None:
         """Callback called when a datetime field has updated data."""
-        entry_ids = [e.id for e in self.cached_entries]
-        assert entry_ids, "No entries selected"
-
         self.lib.update_datetime_field(
-            entry_ids, field, str(content["name"]), dt.fromisoformat(str(content["value"]))
+            [entry_id], field, str(content["name"]), dt.fromisoformat(str(content["value"]))
         )
-        self.update_from_entry(entry_id)
+        self.refresh()
 
     @override
-    def write_tag_tile(self, index: int, tag_group: TagGroup, is_mixed: bool = False) -> None:
-        super().write_tag_tile(index, tag_group, is_mixed)
+    def write_tag_tile(
+        self,
+        index: int,
+        tag_group: TagGroup,
+        tag_counts: dict[int, int] | None = None,
+        total: int = 0,
+    ) -> None:
+        super().write_tag_tile(index, tag_group, tag_counts, total)
+        tag_counts = tag_counts or {}
         tag_ids = [tag.id for tag in tag_group.tags]
-        label = Translations.format(
-            "tag.remove_items_from_entry", items=tag_and_field_counts(len(tag_ids), 0)
-        )
-        self._tile(index).set_remove_callback(
-            lambda: self._confirm_remove_tags(tag_ids, label), label
-        )
+        items = tag_and_field_counts(len(tag_ids), 0)
+        tile = self._tile(index)
+
+        if self.entry_count == 1:
+            label = Translations.format("tag.remove_items_from_entry", items=items)
+        else:
+            label = Translations.format(
+                "tag.remove_items_from_entries", items=items, entry_count=f"{self.entry_count:,}"
+            )
+        tile.set_remove_callback(lambda: self._confirm_remove_tags(tag_ids, label), label)
+
+        tag_data = tile.get_inner_widget()
+        assert isinstance(tag_data, TagData)
+        for tag_id, capsule in zip(tag_data.tag_ids, tag_data.capsules, strict=True):
+            if tag_id in tag_counts:
+                capsule.setToolTip(
+                    Translations.format(
+                        "tag.on_selected_entries",
+                        count=f"{tag_counts[tag_id]:,}",
+                        total=f"{total:,}",
+                    )
+                )
 
     def write_field_tile(self, index: int, field: BaseField, is_mixed: bool = False) -> None:
         """Update/Create data for a field Tile.
@@ -420,7 +466,7 @@ class EntryTileList(TileList):
             is_savable=True,
             inline_title=False,
         )
-        modal.saved_data.connect(partial(saved_callback, field, self.top_entry_id))
+        modal.saved_data.connect(partial(saved_callback, field, unwrap(self.cached_entry).id))
         modal.show()
 
     def _on_tag_click(self, tag_id: int) -> None:
@@ -451,20 +497,29 @@ class EntryTileList(TileList):
                 )
 
     def _remove_tags(self, tag_ids: int | list[int]) -> None:
-        entry_ids = [e.id for e in self.cached_entries]
-        logger.info("[EntryTileList] Removing Tags", selected=entry_ids)
+        entry_ids = self._tile_entry_ids
+        logger.info("[EntryTileList] Removing Tags", entry_count=len(entry_ids))
 
         self.driver.entry_state.remove_tags(entry_ids, tag_ids)
 
     def _confirm_remove_tags(self, tag_ids: list[int], label: str) -> None:
         count = len(tag_ids)
+        if self.entry_count == 1:
+            message_key = (
+                "tag.confirm_remove_from_entry.singular"
+                if count == 1
+                else "tag.confirm_remove_from_entry.plural"
+            )
+        else:
+            message_key = (
+                "tag.confirm_remove_from_entries.singular"
+                if count == 1
+                else "tag.confirm_remove_from_entries.plural"
+            )
         if not confirm(
             label,
             Translations.format(
-                "tag.confirm_remove_from_entry.singular"
-                if count == 1
-                else "tag.confirm_remove_from_entry.plural",
-                count=count,
+                message_key, count=f"{count:,}", entry_count=f"{self.entry_count:,}"
             ),
             Translations["generic.remove_alt"],
         ):
@@ -476,22 +531,41 @@ class EntryTileList(TileList):
             modal.show()
 
     def _remove_field(self, field: BaseField) -> None:
-        """Remove a field from all selected Entries."""
+        """Remove a field from the selected entry."""
         if not confirm(
             Translations["field.remove"],
             Translations.format("field.confirm_remove", name=field.name),
             Translations["generic.remove_alt"],
         ):
             return
-        logger.info(
-            "[EntryTileList] Removing Field",
-            field=field,
-            selected=[x.path for x in self.cached_entries],
-        )
-        entry_ids = [e.id for e in self.cached_entries]
-        self.lib.remove_entry_field(field, entry_ids)
-        self.update_from_entry(self.top_entry_id)
+        entry = unwrap(self.cached_entry)
+        logger.info("[EntryTileList] Removing Field", field=field, path=entry.path)
+        self.lib.remove_entry_field(field, [entry.id])
+        self.refresh()
 
     @property
-    def tags(self) -> list[int]:
-        return list(self._shown_tag_ids)
+    def can_copy(self) -> bool:
+        """Whether the selected entries have loaded and have any tags or fields to copy."""
+        has_fields = self.cached_entry is not None and bool(self.cached_entry.fields)
+        if not self._tile_tag_counts and not has_fields:
+            return False
+        return self._tile_entry_ids == frozenset(self.driver.selection.selected)
+
+    @property
+    def tag_counts(self) -> dict[int, int]:
+        """How many of the selected entries have each tag."""
+        return dict(self._tile_tag_counts)
+
+    @property
+    def partial_tag_counts(self) -> dict[int, int]:
+        """How many of the selected entries have each tag that isn't on all of them."""
+        return {
+            tag_id: count
+            for tag_id, count in self._tile_tag_counts.items()
+            if count < self.entry_count
+        }
+
+    @property
+    def entry_count(self) -> int:
+        """How many entries are selected."""
+        return len(self._tile_entry_ids)

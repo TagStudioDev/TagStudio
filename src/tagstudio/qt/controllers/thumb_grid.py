@@ -225,7 +225,7 @@ class ThumbGrid(QWidget):
         self._entry_paths.clear()
         self._fetching.clear()
         self._changed_while_fetching.clear()
-        self._driver.entry_state.unload_badges()
+        self._driver.entry_state.clear_badges()
         self._previous_renders.clear()
         self._reset_renders()
         if self._fetch_pool is not None:

@@ -122,10 +122,11 @@ def tag_and_field_counts(tag_count: int, field_count: int) -> str:
     English examples: "5 Tags and 3 Fields", "1 Tag", "2 Fields".
     """
     tags = Translations.format(
-        "tag.count.singular" if tag_count == 1 else "tag.count.plural", count=tag_count
+        "tag.count.singular" if tag_count == 1 else "tag.count.plural", count=f"{tag_count:,}"
     )
     fields = Translations.format(
-        "field.count.singular" if field_count == 1 else "field.count.plural", count=field_count
+        "field.count.singular" if field_count == 1 else "field.count.plural",
+        count=f"{field_count:,}",
     )
     if tag_count and field_count:
         return Translations.format("edit.tags_and_fields", tags=tags, fields=fields)

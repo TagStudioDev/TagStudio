@@ -65,8 +65,15 @@ class TagData(TileData):
     def tag_ids(self) -> list[int]:
         return self._tag_ids
 
-    def set_tags(self, tags: list[CachedTag], category: CachedTag | None = None) -> None:
-        logger.info("[TagData] Tags:", tags=tags)
+    def set_tags(
+        self,
+        tags: list[CachedTag],
+        category: CachedTag | None,
+        tag_counts: dict[int, int] | None,
+        total: int,
+    ) -> None:
+        logger.info("[TagData] Tags:", count=len(tags))
+        tag_counts = tag_counts or {}
 
         layout = self.layout()
         focus_widget = QApplication.focusWidget()
@@ -101,6 +108,7 @@ class TagData(TileData):
             capsule.set_color_group(tag.color)
             capsule.set_icon(tag_icon(tag.id))
             capsule.set_delete_enabled(tag.id not in range(RESERVED_TAG_START, RESERVED_TAG_END))
+            capsule.set_count(tag_counts.get(tag.id), total)
             capsule.on_click.connect(lambda t=tag: self.tag_chosen.emit(t.id))
             capsule.on_context_menu.connect(
                 lambda capsule=capsule, t=tag: capsule.set_pinned(

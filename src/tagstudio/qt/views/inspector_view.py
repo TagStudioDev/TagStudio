@@ -29,10 +29,10 @@ class InspectorView(QVBoxLayout):
         self.setContentsMargins(0, 0, 0, WIN_PAD)
         self.setSpacing(PAD)
 
-        self.field_search_box = FieldSuggestBox(
+        self.field_suggest_box = FieldSuggestBox(
             driver.lib, driver.app_settings, Translations["home.search_or_create_fields"]
         )
-        self.tag_search_box = TagSuggestBox(
+        self.tag_suggest_box = TagSuggestBox(
             driver.lib,
             driver.app_settings,
             driver.entry_state,
@@ -80,8 +80,8 @@ class InspectorView(QVBoxLayout):
 
         add_buttons_layout.addWidget(self.add_tag_button)
         add_buttons_layout.addWidget(self.add_field_button)
-        add_buttons_layout.addWidget(self.tag_search_box)
-        add_buttons_layout.addWidget(self.field_search_box)
+        add_buttons_layout.addWidget(self.tag_suggest_box)
+        add_buttons_layout.addWidget(self.field_suggest_box)
 
         # Finalize Layout
         preview_layout.addWidget(self.preview_thumb)

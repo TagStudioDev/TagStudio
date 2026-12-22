@@ -3,8 +3,6 @@
 
 # pyright: reportPrivateUsage=false
 
-from unittest.mock import Mock
-
 from tagstudio.core.constants import TAG_FAVORITE
 from tagstudio.core.library.alchemy.models import Entry, Tag
 from tagstudio.core.utils.types import unwrap
@@ -70,11 +68,11 @@ def test_tag_changes_refresh_shown_tags(qt_driver: QtDriver, entry_full: Entry):
     containers = panel.containers
 
     def shown_tag_ids() -> set[int]:
-        return {tag.id for tag in containers.cached_entries[0].tags}
+        return set(containers.tag_counts)
 
-    panel.layout().tag_search_box.item_chosen.emit(2000)
+    panel.layout().tag_suggest_box.item_chosen.emit(2000)
     assert shown_tag_ids() == {1000, 2000}
-    assert set(panel.layout().tag_search_box.added) == {1000, 2000}
+    assert panel.layout().tag_suggest_box.added == {1000, 2000}
 
     tag_data = containers._tiles[0].get_inner_widget()
     assert isinstance(tag_data, TagData)
@@ -88,21 +86,22 @@ def test_tag_changes_refresh_shown_tags(qt_driver: QtDriver, entry_full: Entry):
 def test_reloading_an_unchanged_entry_does_not_redraw(qt_driver: QtDriver, entry_full: Entry):
     panel = Inspector(qt_driver)
     qt_driver.selection.toggle_item_selection(entry_full.id, append=False, bridge=False)
-    shown_contents = panel.containers._shown_contents
+    tile_contents = panel.containers._tile_contents
 
-    panel.containers.update_from_entry(entry_full.id)
+    panel.containers.refresh()
 
-    assert panel.containers._shown_contents is shown_contents
+    assert panel.containers._tile_contents is tile_contents
 
 
-def test_finished_tag_writes_show_before_the_entry_reloads(qt_driver: QtDriver, entry_full: Entry):
+def test_suggest_box_separates_added_and_partial_tags(qt_driver: QtDriver):
+    qt_driver.lib.add_tags_to_entries(2, 1000)
     panel = Inspector(qt_driver)
-    qt_driver.selection.toggle_item_selection(entry_full.id, append=False, bridge=False)
-    panel.containers._load_pool = Mock()  # Never runs the reloads
 
-    panel.layout().tag_search_box.item_chosen.emit(2000)
+    qt_driver.selection.toggle_item_selection(1, append=False, bridge=False)
+    qt_driver.selection.toggle_item_selection(2, append=True, bridge=False)
 
-    assert set(panel.containers.tags) == {1000, 2000}
+    assert panel.layout().tag_suggest_box.added == {1000}
+    assert panel.layout().tag_suggest_box.partial_tag_counts == {2000: 1}
 
 
 def test_tags_show_under_category_ancestors(qt_driver: QtDriver):

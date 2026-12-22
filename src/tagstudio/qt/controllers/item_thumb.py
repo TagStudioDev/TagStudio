@@ -376,10 +376,11 @@ class ItemThumb(QWidget):
     def _on_badge_check(self, tag_id: int):
         selected = self._driver.selection.selected
         entry_ids = selected if self.item_id in selected else [self.item_id]
-        is_checked = self.layout().badges[tag_id].isChecked()
-        self._driver.entry_state.set_tag(entry_ids, tag_id, is_checked)
-        if is_checked:
+        if self.layout().badges[tag_id].isChecked():
+            self._driver.entry_state.add_tags(entry_ids, tag_id)
             self._driver.tag_lists_state.add_recent_tags([tag_id])
+        else:
+            self._driver.entry_state.remove_tags(entry_ids, tag_id)
 
     def _start_drag(self) -> None:
         drag = QDrag(self._driver)

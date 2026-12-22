@@ -52,7 +52,7 @@ class SuggestBox[T](QWidget):
         self._is_shift_held = False
         self._search_results: list[T] = []
         self._selection_index = 0
-        self.added: list[int] = []
+        self.added: set[int] = set()
         self._effect = WidgetEffects()
         self._search_id = 0  # Generation of the search, used to invalidate stale searches
         self._shown_search_id = 0
@@ -269,7 +269,7 @@ class SuggestBox[T](QWidget):
 
     def _update_items(self, query: str | None = None) -> None:
         """Update the item list given a search query."""
-        logger.info("[SearchPanel] Updating items...", limit=self._limit)
+        logger.info("[SuggestBox] Updating items...", limit=self._limit)
         self._submits_when_found = False
         self._search_id += 1
         search_id = self._search_id
@@ -280,7 +280,7 @@ class SuggestBox[T](QWidget):
             try:
                 items = self._search_items(query)
             except Exception as e:
-                logger.error("[SearchPanel] Error searching items", query=query, error=e)
+                logger.error("[SuggestBox] Error searching items", query=query, error=e)
                 return
             self._items_found.emit(search_id, items)
 
@@ -300,7 +300,7 @@ class SuggestBox[T](QWidget):
             )
 
         self._search_results = items
-        logger.info("[SearchPanel] Search results", results=self._search_results)
+        logger.info("[SuggestBox] Search results", results=self._search_results)
 
         for i in range(0, self._limit):
             item: T | None = items[i] if i < len(items) else None
@@ -373,8 +373,9 @@ class SuggestBox[T](QWidget):
 
     @override
     def keyPressEvent(self, event: QtGui.QKeyEvent) -> None:
-        # When Escape is pressed, focus back on the search box.
+        # Enter follows the "Keep Open After Adding" setting
         if event.key() in {QtCore.Qt.Key.Key_Enter, QtCore.Qt.Key.Key_Return}:
             self.done.emit("*")
+        # Escape always closes the box
         elif event.key() == QtCore.Qt.Key.Key_Escape:
             self.done.emit("")

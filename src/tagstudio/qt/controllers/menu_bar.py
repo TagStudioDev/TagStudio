@@ -306,8 +306,8 @@ class MenuBar(QMenuBar):
         self.close_library_action.triggered.connect(driver.close_library)
 
         self.new_tag_action.triggered.connect(driver.open_new_tag_modal)
-        self.copy_tags_and_fields_action.triggered.connect(driver.copy_fields_action_callback)
-        self.paste_tag_and_fields_action.triggered.connect(driver.paste_fields_action_callback)
+        self.copy_tags_and_fields_action.triggered.connect(driver.copy_tags_and_fields_callback)
+        self.paste_tag_and_fields_action.triggered.connect(driver.paste_tags_and_fields_callback)
         self.delete_file_action.triggered.connect(lambda: driver.delete_files_callback(""))
         self.ignore_files_action.triggered.connect(lambda: unwrap(driver.ignore_files_modal).show())
         self.tag_manager_action.triggered.connect(lambda: unwrap(driver.tag_manager).show())
@@ -353,8 +353,8 @@ class MenuBar(QMenuBar):
 
     def update_clipboard_actions(self) -> None:
         """Enable/disable library clipboard actions."""
-        selected = self._driver.selection.selected
-        self.copy_tags_and_fields_action.setEnabled(len(selected) == 1)
+        containers = self._driver.main_window.inspector.containers
+        self.copy_tags_and_fields_action.setEnabled(containers.can_copy)
         self.paste_tag_and_fields_action.setEnabled(self._driver.can_paste())
 
     def update_select_actions(self) -> None:

@@ -1132,20 +1132,13 @@ class QtDriver(BaseDriver, QObject):
             current.with_page_index(0) if current.page_index else None
         )
 
-    def copy_fields_action_callback(self):
-        if len(self.selection.selected) > 0:
-            entry = self.lib.get_entry(self.selection.selected[0], with_fields=True, with_tags=True)
-            if entry:
-                self.set_copy_buffer(
-                    list(
-                        self.entry_state.tag_ids_with_pending_writes(
-                            entry.id, {tag.id for tag in entry.tags}
-                        )
-                    ),
-                    entry.fields,
-                )
+    def copy_tags_and_fields_callback(self):
+        containers = self.main_window.inspector.containers
+        entry = containers.cached_entry
+        fields = entry.fields if entry is not None else []
+        self.set_copy_buffer(list(containers.tag_counts), fields)
 
-    def paste_fields_action_callback(self):
+    def paste_tags_and_fields_callback(self):
         if self.copy_buffer["fields"]:
             for id in self.selection.selected:
                 entry = self.lib.get_entry(id, with_fields=True)
@@ -1159,10 +1152,9 @@ class QtDriver(BaseDriver, QObject):
                             exists = True
                     if not exists:
                         self.lib.add_field_to_entries(id, field=field)
+            self.main_window.inspector.containers.refresh()
         if self.copy_buffer["tags"]:
             self.entry_state.add_tags(self.selection.selected, self.copy_buffer["tags"])
-        elif len(self.selection.selected) == 1:
-            self.main_window.inspector.containers.update_from_entry(self.selection.selected[0])
 
     def update_recent_lib_menu(self):
         """Update the recent library menu."""

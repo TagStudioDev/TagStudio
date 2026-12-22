@@ -90,38 +90,37 @@ class Inspector(QWidget):
         # Tag Search
         self.layout().add_tag_button.clicked.connect(lambda: self._set_item_mode(_ItemMode.TAG))
         self._open_tag_search_action.activated.connect(self._open_tag_search_callback)
-        self.layout().tag_search_box.done.connect(partial(self._tag_added_callback))
-        self.layout().tag_search_box.search_for_tag.connect(self._driver.search_for_tag_callback)
-        self.layout().tag_search_box.copy_tag_requested.connect(self._driver.copy_tag_callback)
-        self.layout().tag_search_box.delete_tag_requested.connect(self._driver.delete_tag_callback)
+        self.layout().tag_suggest_box.done.connect(partial(self._tag_added_callback))
+        self.layout().tag_suggest_box.search_for_tag.connect(self._driver.search_for_tag_callback)
+        self.layout().tag_suggest_box.copy_tag_requested.connect(self._driver.copy_tag_callback)
+        self.layout().tag_suggest_box.delete_tag_requested.connect(self._driver.delete_tag_callback)
+        self.layout().containers.tag_counts_changed.connect(self._update_tag_suggest_box)
 
         # Field Search
         self.layout().add_field_button.clicked.connect(lambda: self._set_item_mode(_ItemMode.FIELD))
         self._open_field_search_action.activated.connect(self._open_field_search_callback)
-        self.layout().field_search_box.done.connect(partial(self._field_added_callback))
+        self.layout().field_suggest_box.done.connect(partial(self._field_added_callback))
 
         # Previews
         self.layout().preview_thumb.stats_updated.connect(self._thumb_stats_updated_callback)
         self.layout().preview_thumb.aspect_ratio_changed.connect(self._fit_preview_height)
         self.layout().preview_splitter.splitterMoved.connect(self._on_preview_splitter_moved)
 
-        self._driver.entry_state.entry_tags_changed.connect(self._on_tags_changed)
+        self._driver.entry_state.entry_tags_changed.connect(self.layout().containers.update_tags)
         self._driver.entry_state.tags_edited.connect(self._on_tags_edited)
         self._driver.selection.changed.connect(self.update_from_selection)
 
-    def _on_tags_changed(self, entry_ids: set[int], redraw: bool = False) -> None:
-        selected = self._driver.selection.selected
-        if len(selected) == 1 and selected[0] in entry_ids:
-            containers = self.layout().containers
-            containers.show_current_tags(selected[0], redraw=redraw)
-            self._update_added_tags()
-            containers.update_from_entry(selected[0], on_loaded=self._update_added_tags)
+    def _update_tag_suggest_box(self) -> None:
+        containers = self.layout().containers
+        partial_tag_counts = containers.partial_tag_counts
+        tag_suggest_box = self.layout().tag_suggest_box
 
-    def _update_added_tags(self) -> None:
-        self.layout().tag_search_box.added = self.layout().containers.tags
+        tag_suggest_box.added = set(containers.tag_counts).difference(partial_tag_counts)
+        tag_suggest_box.partial_tag_counts = partial_tag_counts
+        tag_suggest_box.entry_count = containers.entry_count
 
     def _on_tags_edited(self, tag_ids: set[int]) -> None:  # pyright: ignore[reportUnusedParameter]
-        self._on_tags_changed(set(self._driver.selection.selected), redraw=True)
+        self.layout().containers.update_tags(set(self._driver.selection.selected), redraw=True)
 
     def _set_item_mode(self, mode: _ItemMode | None):
         def hide_and_disable_buttons():
@@ -138,17 +137,16 @@ class Inspector(QWidget):
             self.layout().add_field_button.setEnabled(has_selection)
 
         if mode == _ItemMode.TAG:
-            self._update_added_tags()
-            self.layout().field_search_box.hide_and_reset()
-            self.layout().tag_search_box.setHidden(False)
+            self.layout().field_suggest_box.hide_and_reset()
+            self.layout().tag_suggest_box.setHidden(False)
             hide_and_disable_buttons()
         elif mode == _ItemMode.FIELD:
-            self.layout().tag_search_box.hide_and_reset()
-            self.layout().field_search_box.setHidden(False)
+            self.layout().tag_suggest_box.hide_and_reset()
+            self.layout().field_suggest_box.setHidden(False)
             hide_and_disable_buttons()
         else:
-            self.layout().tag_search_box.hide_and_reset()
-            self.layout().field_search_box.hide_and_reset()
+            self.layout().tag_suggest_box.hide_and_reset()
+            self.layout().field_suggest_box.hide_and_reset()
             restore_buttons()
 
     def _open_tag_search_callback(self) -> None:
@@ -164,14 +162,14 @@ class Inspector(QWidget):
             self._set_item_mode(None)
             self.layout().add_tag_button.setFocus()
         else:
-            self.layout().tag_search_box.layout().search_field.setFocus()
+            self.layout().tag_suggest_box.layout().search_field.setFocus()
 
     def _field_added_callback(self, query: str):
         if not query or not self._app_settings.keep_suggest_boxes_open:
             self._set_item_mode(None)
             self.layout().add_field_button.setFocus()
         else:
-            self.layout().field_search_box.layout().search_field.setFocus()
+            self.layout().field_suggest_box.layout().search_field.setFocus()
 
     def _thumb_stats_updated_callback(self, filepath: Path, stats: FileAttributeData) -> None:
         selected = self._driver.selection.selected
@@ -191,19 +189,19 @@ class Inspector(QWidget):
         if stats.duration is not None:
             self._current_stats.duration = stats.duration
 
-        entries = self.layout().containers.cached_entries
-        if not entries or entries[0].id != selected[0]:
+        entry = self.layout().containers.cached_entry
+        if entry is None or entry.id != selected[0]:
             return
-        self.layout().file_attrs.update_stats(filepath, self._current_stats, entries[0])
+        self.layout().file_attrs.update_stats(filepath, self._current_stats, entry)
         self._lay_out_info_now()
 
     def _set_selection_callback(self) -> None:
         with catch_warnings(record=True):
-            self.layout().field_search_box.item_chosen.disconnect()
-            self.layout().tag_search_box.item_chosen.disconnect()
+            self.layout().field_suggest_box.item_chosen.disconnect()
+            self.layout().tag_suggest_box.item_chosen.disconnect()
 
-        self.layout().field_search_box.item_chosen.connect(self._add_field_to_selected)
-        self.layout().tag_search_box.item_chosen.connect(self._add_tag_to_selected)
+        self.layout().field_suggest_box.item_chosen.connect(self._add_field_to_selected)
+        self.layout().tag_suggest_box.item_chosen.connect(self._add_tag_to_selected)
 
     def _add_field_to_selected(self, template: BaseFieldTemplate) -> None:
         self.layout().containers.add_field_to_selected(template)
@@ -221,7 +219,7 @@ class Inspector(QWidget):
                     if entry_field is not None:
                         self._edit_field(entry.id, entry_field)
 
-            self.layout().containers.update_from_entry(selected[0])
+            self.layout().containers.refresh()
 
     def _edit_field(self, entry_id: int, field: BaseField) -> None:
         # TODO: A lot of this code is similar to or straight up shared with EntryTileList.
@@ -272,8 +270,8 @@ class Inspector(QWidget):
 
             # One Item Selected
             elif len(selected) == 1:
-                self.layout().containers.update_from_entry(
-                    selected[0], on_loaded=partial(self._show_entry_file, update_preview)
+                self.layout().containers.update_from_entries(
+                    selected, on_loaded=partial(self._show_entry_file, update_preview)
                 )
                 self._set_selection_callback()
 
@@ -283,7 +281,7 @@ class Inspector(QWidget):
                 self._current_stats = None
                 self.layout().file_attrs.update_multi_selection(len(selected))
                 self.layout().file_attrs.update_dates()
-                self.layout().containers.hide_containers()  # TODO: Allow for mixed editing
+                self.layout().containers.update_from_entries(selected)
                 self.window().setWindowFilePath("")
                 self._set_selection_callback()
 
@@ -294,12 +292,11 @@ class Inspector(QWidget):
         self._emit_can_add_tags()
 
     def _show_entry_file(self, update_preview: bool) -> None:
-        """Show the preview and details of the shown entry's file."""
-        entries = self.layout().containers.cached_entries
-        if not entries:
+        """Show the preview and details of the selected entry's file."""
+        entry = self.layout().containers.cached_entry
+        if entry is None:
             self._hide_entry_file()
         else:
-            entry = entries[0]
             filepath: Path = unwrap(self._lib.library_dir) / entry.path
             # NOTE: Enables integration with Hookmark (see #448)
             self.window().setWindowFilePath(str(filepath))
@@ -319,12 +316,11 @@ class Inspector(QWidget):
                     filepath, self._current_stats, entry, reserve_stat_space=True
                 )
             self.layout().file_attrs.update_dates(entry)
-        self._update_added_tags()
         self._lay_out_info_now()
         self._fit_preview_height()
 
     def _hide_entry_file(self) -> None:
-        """Hide the preview and details of the shown entry's file."""
+        """Hide the preview and details of the selected entry's file."""
         self.layout().preview_thumb.hide_preview()
         self._current_stats = None
         self.layout().file_attrs.update_stats()
