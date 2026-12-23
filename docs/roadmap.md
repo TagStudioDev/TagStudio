@@ -148,6 +148,7 @@ A detailed specification written for the TagStudio tag and/or library format. In
 - [ ] Custom Tag Badges :material-chevron-up:{ .priority-low title="Low Priority" }
     - Would serve as an addition/alternative to the Favorite and Archived badges
     - [ ] Option to replace tag badges with tag presence indicators and/or tag count :material-chevron-double-up:{ .priority-med title="Medium Priority" }
+- [ ] Undo/Redo :material-chevron-triple-up:{ .priority-high title="High Priority" } **[v9.7.x]**
 
 ### :material-cog: Settings
 
