@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
+from typing import override
+
 from PySide6.QtCore import QRect, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout
@@ -22,6 +24,7 @@ from tagstudio.qt.views.styles.stylesheets import (
 class CapsuleView(QVBoxLayout):
     # TODO: Don't hardcode values for style, but still use default from constants
     HEIGHT = CAPSULE_HEIGHT
+    SHADOW_INSET = 1  # Width of the outer "shadow" color that some elements need to be inset from
     TEXT_BORDER = 2  # The text's transparent border from tag_style
     SEPARATOR_MARGIN_H = HALF_PAD  # Space left and right of the separator
     SEPARATOR_MARGIN_V = 4  # Space above and below the separator
@@ -32,18 +35,24 @@ class CapsuleView(QVBoxLayout):
         self.setContentsMargins(0, 0, 0, 0)
 
         height = self.HEIGHT
+        inset = self.SHADOW_INSET
         self.button = ElidedButton()
         self.button.setFlat(True)
         self.button.setMinimumSize(height * 2, height)
         self.button.setFixedHeight(height)
 
         inner_layout = QHBoxLayout(self.button)
-        inner_layout.setContentsMargins(1, 1, 1, 1)  # Shadow inset
+        inner_layout.setContentsMargins(inset, inset, inset, inset)
         inner_layout.setAlignment(Qt.AlignmentFlag.AlignLeft)
 
-        self.remove_button = CapsuleButton(ResourceManager().remove_icon, height - 2)
-        self.remove_button.setFixedWidth(height - 2)
+        self.remove_button = CapsuleButton(ResourceManager().remove_icon, height - inset * 2)
+        self.remove_button.setFixedWidth(height - inset * 2)
         inner_layout.addWidget(self.remove_button)
+
+        # NOTE: Placed over the count instead of in the inner layout like the remove button
+        self.add_to_others_button = CapsuleButton(
+            ResourceManager().add_icon, height - inset * 2, self.button
+        )
 
         self._count_width: int | None = None
         self._side_padding = 0
@@ -81,13 +90,11 @@ class CapsuleView(QVBoxLayout):
                 text_color, primary_color, left_padding, right_padding, self._bottom_padding
             )
         )
-        self.remove_button.set_colors(
-            primary_color,
-            text_color,
-            border_color or get_tag_border_color(primary_color),
-            highlight_color,
-            is_pill,
-        )
+        button_border_color = border_color or get_tag_border_color(primary_color)
+        for capsule_button in (self.remove_button, self.add_to_others_button):
+            capsule_button.set_colors(
+                primary_color, text_color, button_border_color, highlight_color, is_pill
+            )
 
     def count_rect(self) -> QRect | None:
         """Where the count text goes in the button, or `None` if there's no count."""
@@ -99,4 +106,28 @@ class CapsuleView(QVBoxLayout):
             self.TEXT_BORDER,
             self._count_width,
             self.button.height() - self.TEXT_BORDER * 2 - self._bottom_padding,
+        )
+
+    def separator_rect(self) -> QRect | None:
+        """Where the separator goes in the button, or `None` if there's no count."""
+        count_rect = self.count_rect()
+        if count_rect is None:
+            return None
+        return QRect(
+            count_rect.left() - self.SEPARATOR_MARGIN_H - self.SEPARATOR_WIDTH,
+            self.SEPARATOR_MARGIN_V,
+            self.SEPARATOR_WIDTH,
+            self.button.height() - self.SEPARATOR_MARGIN_V * 2,
+        )
+
+    @override
+    def setGeometry(self, arg__1: QRect) -> None:
+        super().setGeometry(arg__1)
+        separator_rect = self.separator_rect()
+        if separator_rect is None:
+            return
+        left = separator_rect.left()
+        right = self.button.width() - self.SHADOW_INSET
+        self.add_to_others_button.setGeometry(
+            left, self.SHADOW_INSET, right - left, self.add_to_others_button.height()
         )

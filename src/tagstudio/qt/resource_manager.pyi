@@ -82,6 +82,7 @@ class ResourceManager:
     pin_off_icon_solid: bytes
     pinned_tags_icon_solid: bytes
     plaintext: Image.Image
+    plus_box_multiple_icon_solid: bytes
     presentation: Image.Image
     preview_icon: bytes
     preview_icon_solid: bytes

@@ -41,6 +41,7 @@ class TileList(InsetFrame):
     copy_tags_requested = Signal(list)
     delete_tag_requested = Signal(int)
     search_for_tag = Signal(int)
+    add_tag_to_others_requested = Signal(int)
     remove_tag_requested = Signal(int)
     exclude_tag_requested = Signal(int, int)  # (Tag ID, Category Tag ID)
 
@@ -54,6 +55,7 @@ class TileList(InsetFrame):
         tiles_have_pin: bool = True,
         tiles_have_unpin: bool = False,
         tags_have_exclude: bool = False,
+        tags_have_add_to_others_button: bool = False,
         tags_have_remove_button: bool = False,
         tags_remove_label: str | None = None,
         background_has_pin: bool = True,
@@ -69,6 +71,7 @@ class TileList(InsetFrame):
         self._tiles_have_pin = tiles_have_pin
         self._tiles_have_unpin = tiles_have_unpin
         self._tags_have_exclude = tags_have_exclude
+        self._tags_have_add_to_others_button = tags_have_add_to_others_button
         self._tags_have_remove_button = tags_have_remove_button
         self._tags_remove_label = tags_remove_label
         self._tiles: list[Tile] = []
@@ -329,6 +332,7 @@ class TileList(InsetFrame):
             self.lib,
             self._tag_lists_state,
             tags_have_exclude=self._tags_have_exclude,
+            tags_have_add_to_others_button=self._tags_have_add_to_others_button,
             tags_have_remove_button=self._tags_have_remove_button,
             tags_remove_label=self._tags_remove_label,
         )
@@ -337,6 +341,7 @@ class TileList(InsetFrame):
         tag_data.copy_tag_requested.connect(self.copy_tag_requested.emit)
         tag_data.delete_tag_requested.connect(self.delete_tag_requested.emit)
         tag_data.search_for_tag.connect(self.search_for_tag.emit)
+        tag_data.add_tag_to_others_requested.connect(self.add_tag_to_others_requested.emit)
         tag_data.remove_tag_requested.connect(self.remove_tag_requested.emit)
         tag_data.exclude_tag_requested.connect(self.exclude_tag_requested.emit)
         return tag_data

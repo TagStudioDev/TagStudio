@@ -47,6 +47,7 @@ _SEPARATOR_OPACITY = 0.4
 class Capsule(QWidget):
     """A generic tag-like widget used for tags, colors, field templates, etc."""
 
+    on_add_to_others = Signal()
     on_click = Signal()
     on_context_menu = Signal()
     on_copy = Signal()
@@ -59,6 +60,7 @@ class Capsule(QWidget):
 
     def __init__(
         self,
+        has_add_to_others_button: bool = False,
         has_remove_button: bool = False,
         has_pin: bool = False,
         has_delete: bool = False,
@@ -79,6 +81,7 @@ class Capsule(QWidget):
         self._count_font.setPixelSize(CAPSULE_FONT_SIZE)
         set_tabular_numbers(self._count_font)
         self._effect = WidgetEffects()
+        self._has_add_to_others_button = has_add_to_others_button
         self._icon: bytes | None = None
         self._is_clickable = True
         self._is_highlighted = False
@@ -149,6 +152,7 @@ class Capsule(QWidget):
         view = self.layout()
         view.button.clicked.connect(self._on_button_clicked)
         view.button.installEventFilter(self)
+        view.add_to_others_button.clicked.connect(self.on_add_to_others.emit)
         view.remove_button.clicked.connect(self.on_remove.emit)
 
     def _add_action(self, text: str, signal: SignalInstance) -> QAction:
@@ -311,8 +315,15 @@ class Capsule(QWidget):
             icon_color = primary if is_down else text
             paint_icon(painter, icon_slot, radius, self._icon, icon_color)
         count_rect = view.count_rect()
-        if count_rect is not None and self._count_text is not None:
+        separator_rect = view.separator_rect()
+        if (
+            count_rect is not None
+            and separator_rect is not None
+            and self._count_text is not None
+            and view.add_to_others_button.isHidden()
+        ):
             count_rect.translate(rect.topLeft())
+            separator_rect.translate(rect.topLeft())
             count_color = QColor(primary if is_down else text)
             separator_color = QColor(count_color)
             count_color.setAlphaF(_COUNT_OPACITY)
@@ -324,13 +335,7 @@ class Capsule(QWidget):
                 self._count_text,
             )
             separator_color.setAlphaF(_SEPARATOR_OPACITY)
-            separator = QRect(
-                count_rect.left() - view.SEPARATOR_MARGIN_H - view.SEPARATOR_WIDTH,
-                rect.top() + view.SEPARATOR_MARGIN_V,
-                view.SEPARATOR_WIDTH,
-                rect.height() - view.SEPARATOR_MARGIN_V * 2,
-            )
-            painter.fillRect(separator, separator_color)
+            painter.fillRect(separator_rect, separator_color)
         if self._is_highlighted or (
             button.hasFocus()
             and self.window().testAttribute(Qt.WidgetAttribute.WA_KeyboardFocusChange)
@@ -350,6 +355,8 @@ class Capsule(QWidget):
 
     @override
     def enterEvent(self, event: QEnterEvent) -> None:
+        if self._has_add_to_others_button and self._count_text is not None:
+            self.layout().add_to_others_button.setHidden(False)
         if self.has_remove_button:
             self.layout().remove_button.setHidden(False)
         self.update()
@@ -357,6 +364,8 @@ class Capsule(QWidget):
 
     @override
     def leaveEvent(self, event: QEvent) -> None:
+        if self._has_add_to_others_button:
+            self.layout().add_to_others_button.setHidden(True)
         if self.has_remove_button:
             self.layout().remove_button.setHidden(True)
         self.update()

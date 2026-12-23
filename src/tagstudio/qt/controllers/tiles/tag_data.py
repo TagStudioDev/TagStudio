@@ -30,6 +30,7 @@ class TagData(TileData):
     copy_tag_requested = Signal(int)
     delete_tag_requested = Signal(int)
     search_for_tag = Signal(int)
+    add_tag_to_others_requested = Signal(int)
     remove_tag_requested = Signal(int)
     exclude_tag_requested = Signal(int, int)  # (Tag ID, Category Tag ID)
 
@@ -38,12 +39,14 @@ class TagData(TileData):
         library: Library,
         tag_lists_state: TagListsState,
         tags_have_exclude: bool = False,
+        tags_have_add_to_others_button: bool = False,
         tags_have_remove_button: bool = False,
         tags_remove_label: str | None = None,
     ):
         self._lib = library
         self._tag_lists_state = tag_lists_state
         self._tags_have_exclude = tags_have_exclude
+        self._tags_have_add_to_others_button = tags_have_add_to_others_button
         self._tags_have_remove_button = tags_have_remove_button
         self._tags_remove_label = tags_remove_label
         self._capsules: list[Capsule] = []
@@ -89,6 +92,7 @@ class TagData(TileData):
         for tag in tags:
             capsule = Capsule(
                 edit_label=Translations["tag.edit"],
+                has_add_to_others_button=self._tags_have_add_to_others_button,
                 has_remove_button=self._tags_have_remove_button,
                 has_pin=True,
                 has_delete=True,
@@ -124,6 +128,9 @@ class TagData(TileData):
                 capsule.on_exclude.connect(
                     lambda t=tag, c=category: self.exclude_tag_requested.emit(t.id, c.id)
                 )
+            capsule.on_add_to_others.connect(
+                lambda t=tag: self.add_tag_to_others_requested.emit(t.id)
+            )
             capsule.on_remove.connect(lambda t=tag: self.remove_tag_requested.emit(t.id))
             capsule.on_edit.connect(lambda t=tag: self.edit_tag_requested.emit(t.id))
             capsule.on_search.connect(lambda t=tag: self.search_for_tag.emit(t.id))

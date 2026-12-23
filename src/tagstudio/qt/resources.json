@@ -255,6 +255,10 @@
         "mode": "pil",
         "path": "qt/images/file_icons/text.png"
     },
+    "plus_box_multiple_icon_solid": {
+        "mode": "rb",
+        "path": "qt/images/panels/plus-box-multiple.svg"
+    },
     "presentation": {
         "mode": "pil",
         "path": "qt/images/file_icons/presentation.png"

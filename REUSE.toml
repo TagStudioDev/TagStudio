@@ -61,6 +61,7 @@ path = [
     "src/tagstudio/resources/qt/images/capsule/eye.svg",
     "src/tagstudio/resources/qt/images/panels/pin-outline.svg",
     "src/tagstudio/resources/qt/images/panels/pin.svg",
+    "src/tagstudio/resources/qt/images/panels/plus-box-multiple.svg",
     "src/tagstudio/resources/qt/images/search/folder.svg",
     "src/tagstudio/resources/qt/images/search/tag.svg",
     "src/tagstudio/resources/qt/images/search/text-box.svg",

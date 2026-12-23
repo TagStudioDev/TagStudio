@@ -57,6 +57,7 @@ class EntryTileList(TileList):
             library,
             driver.tag_lists_state,
             tags_have_exclude=True,
+            tags_have_add_to_others_button=True,
             tags_have_remove_button=True,
             tags_remove_label=Translations["tag.remove_from_entry"],
         )
@@ -95,6 +96,7 @@ class EntryTileList(TileList):
         self.copy_tags_requested.connect(lambda tag_ids: self.driver.set_copy_buffer(tag_ids, []))
         self.delete_tag_requested.connect(self.driver.delete_tag_callback)
         self.search_for_tag.connect(self.driver.search_for_tag_callback)
+        self.add_tag_to_others_requested.connect(self.add_tags_to_selected)
         self.remove_tag_requested.connect(self._remove_tags)
         self.exclude_tag_requested.connect(self.driver.exclude_tag_callback)
 
@@ -291,7 +293,7 @@ class EntryTileList(TileList):
             tag_ids = [tag_ids]
         logger.info(
             "[EntryTileList][add_tags_to_selected]",
-            selected=self.driver.selection.selected,
+            entry_count=len(self.driver.selection.selected),
             tag_ids=tag_ids,
         )
         self.driver.add_tags_to_selected_callback(tag_ids)
@@ -333,12 +335,26 @@ class EntryTileList(TileList):
         tile = self._tile(index)
 
         if self.entry_count == 1:
-            label = Translations.format("tag.remove_items_from_entry", items=items)
+            remove_label = Translations.format("tag.remove_items_from_entry", items=items)
         else:
-            label = Translations.format(
+            remove_label = Translations.format(
                 "tag.remove_items_from_entries", items=items, entry_count=f"{self.entry_count:,}"
             )
-        tile.set_remove_callback(lambda: self._confirm_remove_tags(tag_ids, label), label)
+        tile.set_remove_callback(
+            lambda: self._confirm_remove_tags(tag_ids, remove_label), remove_label
+        )
+        partial_tag_ids = [tag_id for tag_id in tag_ids if tag_id in tag_counts]
+        if partial_tag_ids:
+            add_label = Translations.format(
+                "tag.add_items_to_all_entries",
+                items=tag_and_field_counts(len(partial_tag_ids), 0),
+                entry_count=f"{self.entry_count:,}",
+            )
+            tile.set_add_to_others_callback(
+                lambda: self._confirm_add_tags(partial_tag_ids, add_label), add_label
+            )
+        else:
+            tile.set_add_to_others_callback()
 
         tag_data = tile.get_inner_widget()
         assert isinstance(tag_data, TagData)
@@ -440,6 +456,7 @@ class EntryTileList(TileList):
         )
 
         container = self._tile(index)
+        container.set_add_to_others_callback()
         container.set_copy_callback()
         container.set_edit_callback()
         container.set_remove_callback()
@@ -495,6 +512,22 @@ class EntryTileList(TileList):
                         f"{current.query} {suffix}" if current.query else suffix
                     )
                 )
+
+    def _confirm_add_tags(self, tag_ids: list[int], label: str) -> None:
+        count = len(tag_ids)
+        if not confirm(
+            label,
+            Translations.format(
+                "tag.confirm_add_to_all_entries.singular"
+                if count == 1
+                else "tag.confirm_add_to_all_entries.plural",
+                count=f"{count:,}",
+                entry_count=f"{self.entry_count:,}",
+            ),
+            Translations["generic.add_alt"],
+        ):
+            return
+        self.add_tags_to_selected(tag_ids)
 
     def _remove_tags(self, tag_ids: int | list[int]) -> None:
         entry_ids = self._tile_entry_ids

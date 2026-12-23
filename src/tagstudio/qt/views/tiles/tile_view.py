@@ -45,17 +45,11 @@ class TileView(QVBoxLayout):
         self.title_layout.addWidget(self.title_widget, stretch=1)
         self.title_layout.addStretch()
 
-        self.copy_button = FlatButton(
-            self._rm.copy_icon_solid, self._rm.copy_icon_solid, _ICON_SIZE, _BUTTON_SIZE
-        )
-        self.title_layout.addWidget(self.copy_button)
-        self.copy_button.setHidden(True)
-
-        self.unpin_button = FlatButton(
-            self._rm.pin_off_icon_solid, self._rm.pin_off_icon_solid, _ICON_SIZE, _BUTTON_SIZE
-        )
-        self.title_layout.addWidget(self.unpin_button)
-        self.unpin_button.setHidden(True)
+        self.add_to_others_button = self._add_button(self._rm.plus_box_multiple_icon_solid)
+        self.copy_button = self._add_button(self._rm.copy_icon_solid)
+        self.unpin_button = self._add_button(self._rm.pin_off_icon_solid)
+        self.edit_button = self._add_button(self._rm.edit_icon_solid)
+        self.remove_button = self._add_button(self._rm.trash_icon_solid)
 
         self.edit_action = QAction(self)
         self.edit_action.setIcon(QIcon.fromTheme(EDIT_ICON))
@@ -77,6 +71,11 @@ class TileView(QVBoxLayout):
         self.unpin_action.setIconVisibleInMenu(True)
         self.unpin_action.setVisible(False)
 
+        self.add_to_others_action = QAction(self)
+        self.add_to_others_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListAdd))
+        self.add_to_others_action.setIconVisibleInMenu(True)
+        self.add_to_others_action.setVisible(False)
+
         self.remove_separator = QAction(self)
         self.remove_separator.setSeparator(True)
         self.remove_action = QAction(self)
@@ -84,20 +83,15 @@ class TileView(QVBoxLayout):
         self.remove_action.setIconVisibleInMenu(True)
         self.remove_action.setVisible(False)
 
-        self.edit_button = FlatButton(
-            self._rm.edit_icon_solid, self._rm.edit_icon_solid, _ICON_SIZE, _BUTTON_SIZE
-        )
-        self.title_layout.addWidget(self.edit_button)
-        self.edit_button.setHidden(True)
-
-        self.remove_button = FlatButton(
-            self._rm.trash_icon_solid, self._rm.trash_icon_solid, _ICON_SIZE, _BUTTON_SIZE
-        )
-        self.title_layout.addWidget(self.remove_button)
-        self.remove_button.setHidden(True)
-
         self.data = QWidget()
         self.data_layout = QHBoxLayout()
         self.data_layout.setContentsMargins(0, 0, 0, 0)
         self.data.setLayout(self.data_layout)
         self.inner_layout.addWidget(self.data)
+
+    def _add_button(self, svg: bytes) -> FlatButton:
+        """Add a button to the title row."""
+        button = FlatButton(svg, svg, _ICON_SIZE, _BUTTON_SIZE)
+        self.title_layout.addWidget(button)
+        button.setHidden(True)
+        return button
