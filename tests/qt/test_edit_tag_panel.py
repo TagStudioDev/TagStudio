@@ -608,8 +608,7 @@ def _find_category_capsule(panel: EditTagPanel, index: int = 0) -> Capsule | Non
 
 
 def _get_edit_action(capsule: Capsule) -> QAction:
-    capsule._create_actions()
-    actions = capsule.layout().button.actions()
+    actions = capsule._create_menu().actions()
     return next(action for action in actions if action.text() == Translations["tag.edit"])
 
 

@@ -8,6 +8,7 @@ from PySide6.QtCore import QEvent, QObject, QRect, QSize, Qt, Signal, SignalInst
 from PySide6.QtGui import (
     QAction,
     QColor,
+    QContextMenuEvent,
     QEnterEvent,
     QFont,
     QFontMetrics,
@@ -17,7 +18,7 @@ from PySide6.QtGui import (
     QPainter,
     QPaintEvent,
 )
-from PySide6.QtWidgets import QGraphicsOpacityEffect, QSizePolicy, QWidget
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QMenu, QSizePolicy, QWidget
 
 from tagstudio.core.library.alchemy.models import TagColorGroup
 from tagstudio.core.library.tag_cache import TagColor
@@ -111,7 +112,6 @@ class Capsule(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         self.setLayout(CapsuleView())
-        self.layout().button.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
 
         self._connect_callbacks()
         self.set_color_group(None)
@@ -121,67 +121,59 @@ class Capsule(QWidget):
         view.button.clicked.connect(self._on_button_clicked)
         view.button.installEventFilter(self)
 
-    def _create_actions(self) -> None:
-        """Create the context menu's actions."""
-        button = self.layout().button
-        for action in button.actions():
-            button.removeAction(action)
-            action.deleteLater()
+    def _create_menu(self) -> QMenu:
+        """Create the context menu."""
+        # NOTE: The regular context menu will crash with a MALLOC if it's deleted early,
+        # so this is why a custom menu with WA_DeleteOnClose is being used.
+        menu = QMenu(self.layout().button)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
 
         # TODO: Determine if the QIcon icons are acceptable on all platforms, or if we should use
         # our own custom icons. Or custom icons with fallbacks for people who really want that.
         if self._edit_label:
-            edit_action = self._add_action(self._edit_label, self.on_edit)
+            edit_action = self._add_action(menu, self._edit_label, self.on_edit)
             edit_action.setIcon(QIcon.fromTheme(EDIT_ICON))
             edit_action.setIconVisibleInMenu(True)
             edit_action.setEnabled(self._is_edit_enabled)
         if self._search_label:
-            search_action = self._add_action(self._search_label, self.on_search)
+            search_action = self._add_action(menu, self._search_label, self.on_search)
             search_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.SystemSearch))
             search_action.setIconVisibleInMenu(True)
         if self._copy_label or self._has_pin:
-            self._add_separator()
+            menu.addSeparator()
         if self._copy_label:
-            copy_action = self._add_action(self._copy_label, self.on_copy)
+            copy_action = self._add_action(menu, self._copy_label, self.on_copy)
             copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
             copy_action.setIconVisibleInMenu(True)
         if self._has_pin:
-            pin_action = QAction(Translations["tag.unpin" if self._is_pinned else "tag.pin"], self)
+            pin_action = menu.addAction(Translations["tag.unpin" if self._is_pinned else "tag.pin"])
             pin_action.triggered.connect(lambda: self.on_pin.emit(not self._is_pinned))
             pin_action.setIcon(pin_menu_icon(self._is_pinned, self))
             pin_action.setIconVisibleInMenu(True)
-            button.addAction(pin_action)
         if self._exclude_label or self._remove_label:
-            self._add_separator()
+            menu.addSeparator()
         if self._exclude_label:
-            exclude_action = self._add_action(self._exclude_label, self.on_exclude)
+            exclude_action = self._add_action(menu, self._exclude_label, self.on_exclude)
             exclude_action.setIcon(menu_icon(ResourceManager().eye_closed, self))
             exclude_action.setIconVisibleInMenu(True)
         if self._remove_label:
-            remove_action = self._add_action(self._remove_label, self.on_remove)
+            remove_action = self._add_action(menu, self._remove_label, self.on_remove)
             remove_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
             remove_action.setIconVisibleInMenu(True)
         if self._has_delete:
-            self._add_separator()
+            menu.addSeparator()
             delete_action = self._add_action(
-                Translations["generic.delete_from_library"], self.on_delete
+                menu, Translations["generic.delete_from_library"], self.on_delete
             )
             delete_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditDelete))
             delete_action.setIconVisibleInMenu(True)
             delete_action.setEnabled(self._is_delete_enabled)
+        return menu
 
-    def _add_action(self, text: str, signal: SignalInstance) -> QAction:
-        action = QAction(text, self)
+    def _add_action(self, menu: QMenu, text: str, signal: SignalInstance) -> QAction:
+        action = menu.addAction(text)
         action.triggered.connect(signal.emit)
-        self.layout().button.addAction(action)
         return action
-
-    def _add_separator(self) -> None:
-        button = self.layout().button
-        if button.actions():
-            separator = QAction(self)
-            separator.setSeparator(True)
-            button.addAction(separator)
 
     def _on_button_clicked(self) -> None:
         if self._is_clickable:
@@ -189,9 +181,13 @@ class Capsule(QWidget):
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.ContextMenu:
+        if isinstance(event, QContextMenuEvent):
             self.on_context_menu.emit()
-            self._create_actions()
+            menu = self._create_menu()
+            if not menu.isEmpty():
+                menu.popup(event.globalPos())
+                return True
+            menu.deleteLater()
         if (
             isinstance(event, QKeyEvent)
             and event.type() == QEvent.Type.KeyPress
