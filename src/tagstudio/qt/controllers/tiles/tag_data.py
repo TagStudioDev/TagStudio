@@ -109,6 +109,7 @@ class TagData(TileData):
                 ),
                 remove_label=self._tags_remove_label,
                 is_tag=True,
+                parent=self,
             )
             capsule.set_text(self._lib.tag_display_name(tag))
             capsule.set_color_group(tag.color)

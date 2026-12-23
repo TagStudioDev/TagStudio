@@ -6,6 +6,7 @@
 
 from collections.abc import Callable
 
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QCheckBox, QVBoxLayout
 from pytestqt.qtbot import QtBot
 
@@ -366,12 +367,12 @@ def test_edit_tag_panel_show_self_category(
     capsule = _find_category_capsule(panel)
     assert capsule is not None
     assert capsule.layout().button.text() == tag.name
-    assert not unwrap(capsule._edit_action).isEnabled()  # This tag is not editable
+    assert not _get_edit_action(capsule).isEnabled()  # This tag is not editable
 
     capsule = _find_category_capsule(panel, 1)
     assert capsule is not None
     assert capsule.layout().button.text() == parent.name
-    assert unwrap(capsule._edit_action).isEnabled()  # Other parent tags are editable
+    assert _get_edit_action(capsule).isEnabled()  # Other parent tags are editable
 
 
 def test_edit_tag_panel_exclude_self_from_category(
@@ -604,6 +605,12 @@ def _find_category_capsule(panel: EditTagPanel, index: int = 0) -> Capsule | Non
     if row is None:
         return None
     return row.widget().findChild(Capsule)
+
+
+def _get_edit_action(capsule: Capsule) -> QAction:
+    capsule._create_actions()
+    actions = capsule.layout().button.actions()
+    return next(action for action in actions if action.text() == Translations["tag.edit"])
 
 
 def _capsule_texts(scroll_layout: QVBoxLayout) -> list[str]:

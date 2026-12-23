@@ -72,78 +72,46 @@ class Capsule(QWidget):
         is_tag: bool = False,
         is_stretched: bool = False,
         is_dashed: bool = False,
+        parent: QWidget | None = None,
     ) -> None:
-        super().__init__()
+        super().__init__(parent)
         self._color_group: TagColorGroup | TagColor | None = None
         self._colors = capsule_colors(None)
+        self._effect = WidgetEffects()
+        self._fade: QGraphicsOpacityEffect | None = None
+        self._icon: bytes | None = None
+
         self._count_text: str | None = None
         self._count_font = QFont()
         self._count_font.setPixelSize(CAPSULE_FONT_SIZE)
         set_tabular_numbers(self._count_font)
-        self._effect = WidgetEffects()
+
+        self._copy_label = copy_label
+        self._edit_label = edit_label
+        self._exclude_label = exclude_label
+        self._remove_label = remove_label
+        self._search_label = search_label
+
         self._has_add_to_others_button = has_add_to_others_button
-        self._icon: bytes | None = None
+        self._has_delete = has_delete
+        self._has_pin = has_pin
+        self.has_remove_button = has_remove_button
+
         self._is_clickable = True
-        self._is_highlighted = False
         self._is_colorless = True
         self._is_dashed = is_dashed
+        self._is_delete_enabled = True
+        self._is_edit_enabled = True
+        self._is_highlighted = False
         self._is_pill: bool | None = None
         self._is_pinned = False
         self._is_stretched = is_stretched
         self._is_tag = is_tag
-        self.has_remove_button = has_remove_button
 
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Minimum)
         self.setLayout(CapsuleView())
-
-        self._fade = QGraphicsOpacityEffect(self)
-        self._fade.setOpacity(FADED_OPACITY)
-        self._fade.setEnabled(False)
-        self.setGraphicsEffect(self._fade)
-
         self.layout().button.setContextMenuPolicy(Qt.ContextMenuPolicy.ActionsContextMenu)
-        self._edit_action: QAction | None = None
-        # TODO: Determine if the QIcon icons are acceptable on all platforms, or if we should use
-        # our own custom icons. Or custom icons with fallbacks for people who really want that.
-        if edit_label:
-            self._edit_action = self._add_action(edit_label, self.on_edit)
-            self._edit_action.setIcon(QIcon.fromTheme(EDIT_ICON))
-            self._edit_action.setIconVisibleInMenu(True)
-        if search_label:
-            search_action = self._add_action(search_label, self.on_search)
-            search_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.SystemSearch))
-            search_action.setIconVisibleInMenu(True)
-        if copy_label or has_pin:
-            self._add_separator()
-        if copy_label:
-            copy_action = self._add_action(copy_label, self.on_copy)
-            copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
-            copy_action.setIconVisibleInMenu(True)
-        self._pin_action: QAction | None = None
-        if has_pin:
-            self._pin_action = QAction(Translations["tag.pin"], self)
-            self._pin_action.triggered.connect(lambda: self.on_pin.emit(not self._is_pinned))
-            self._pin_action.setIconVisibleInMenu(True)
-            self.layout().button.addAction(self._pin_action)
-        if exclude_label or remove_label:
-            self._add_separator()
-        self._exclude_action: QAction | None = None
-        if exclude_label:
-            self._exclude_action = self._add_action(exclude_label, self.on_exclude)
-            self._exclude_action.setIconVisibleInMenu(True)
-        if remove_label:
-            remove_action = self._add_action(remove_label, self.on_remove)
-            remove_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
-            remove_action.setIconVisibleInMenu(True)
-        self._delete_action: QAction | None = None
-        if has_delete:
-            self._add_separator()
-            self._delete_action = self._add_action(
-                Translations["generic.delete_from_library"], self.on_delete
-            )
-            self._delete_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditDelete))
-            self._delete_action.setIconVisibleInMenu(True)
 
         self._connect_callbacks()
         self.set_color_group(None)
@@ -152,8 +120,55 @@ class Capsule(QWidget):
         view = self.layout()
         view.button.clicked.connect(self._on_button_clicked)
         view.button.installEventFilter(self)
-        view.add_to_others_button.clicked.connect(self.on_add_to_others.emit)
-        view.remove_button.clicked.connect(self.on_remove.emit)
+
+    def _create_actions(self) -> None:
+        """Create the context menu's actions."""
+        button = self.layout().button
+        for action in button.actions():
+            button.removeAction(action)
+            action.deleteLater()
+
+        # TODO: Determine if the QIcon icons are acceptable on all platforms, or if we should use
+        # our own custom icons. Or custom icons with fallbacks for people who really want that.
+        if self._edit_label:
+            edit_action = self._add_action(self._edit_label, self.on_edit)
+            edit_action.setIcon(QIcon.fromTheme(EDIT_ICON))
+            edit_action.setIconVisibleInMenu(True)
+            edit_action.setEnabled(self._is_edit_enabled)
+        if self._search_label:
+            search_action = self._add_action(self._search_label, self.on_search)
+            search_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.SystemSearch))
+            search_action.setIconVisibleInMenu(True)
+        if self._copy_label or self._has_pin:
+            self._add_separator()
+        if self._copy_label:
+            copy_action = self._add_action(self._copy_label, self.on_copy)
+            copy_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditCopy))
+            copy_action.setIconVisibleInMenu(True)
+        if self._has_pin:
+            pin_action = QAction(Translations["tag.unpin" if self._is_pinned else "tag.pin"], self)
+            pin_action.triggered.connect(lambda: self.on_pin.emit(not self._is_pinned))
+            pin_action.setIcon(pin_menu_icon(self._is_pinned, self))
+            pin_action.setIconVisibleInMenu(True)
+            button.addAction(pin_action)
+        if self._exclude_label or self._remove_label:
+            self._add_separator()
+        if self._exclude_label:
+            exclude_action = self._add_action(self._exclude_label, self.on_exclude)
+            exclude_action.setIcon(menu_icon(ResourceManager().eye_closed, self))
+            exclude_action.setIconVisibleInMenu(True)
+        if self._remove_label:
+            remove_action = self._add_action(self._remove_label, self.on_remove)
+            remove_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.ListRemove))
+            remove_action.setIconVisibleInMenu(True)
+        if self._has_delete:
+            self._add_separator()
+            delete_action = self._add_action(
+                Translations["generic.delete_from_library"], self.on_delete
+            )
+            delete_action.setIcon(QIcon.fromTheme(QIcon.ThemeIcon.EditDelete))
+            delete_action.setIconVisibleInMenu(True)
+            delete_action.setEnabled(self._is_delete_enabled)
 
     def _add_action(self, text: str, signal: SignalInstance) -> QAction:
         action = QAction(text, self)
@@ -175,11 +190,8 @@ class Capsule(QWidget):
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.ContextMenu:
-            if self._exclude_action is not None:
-                self._exclude_action.setIcon(menu_icon(ResourceManager().eye_closed, self))
             self.on_context_menu.emit()
-            if self._pin_action is not None:
-                self._pin_action.setIcon(pin_menu_icon(self._is_pinned, self))
+            self._create_actions()
         if (
             isinstance(event, QKeyEvent)
             and event.type() == QEvent.Type.KeyPress
@@ -197,7 +209,12 @@ class Capsule(QWidget):
 
     def set_clickable(self, clickable: bool) -> None:
         self._is_clickable = clickable
-        self._fade.setEnabled(not clickable)
+        if self._fade is None and not clickable:
+            self._fade = QGraphicsOpacityEffect(self)
+            self._fade.setOpacity(FADED_OPACITY)
+            self.setGraphicsEffect(self._fade)
+        if self._fade is not None:
+            self._fade.setEnabled(not clickable)
         self.setCursor(
             Qt.CursorShape.PointingHandCursor if clickable else Qt.CursorShape.ArrowCursor
         )
@@ -210,8 +227,6 @@ class Capsule(QWidget):
     def set_pinned(self, is_pinned: bool) -> None:
         """Show whether the capsule item is pinned in the Pin/Unpin action."""
         self._is_pinned = is_pinned
-        if self._pin_action is not None:
-            self._pin_action.setText(Translations["tag.unpin" if is_pinned else "tag.pin"])
 
     def set_is_tag(self, is_tag: bool) -> None:
         self._is_tag = is_tag
@@ -222,12 +237,10 @@ class Capsule(QWidget):
         self.restyle()
 
     def set_edit_enabled(self, enabled: bool) -> None:
-        if self._edit_action is not None:
-            self._edit_action.setEnabled(enabled)
+        self._is_edit_enabled = enabled
 
     def set_delete_enabled(self, enabled: bool) -> None:
-        if self._delete_action is not None:
-            self._delete_action.setEnabled(enabled)
+        self._is_delete_enabled = enabled
 
     def set_text(self, text: str) -> None:
         self.layout().button.setText(escape_text(text))
@@ -310,7 +323,7 @@ class Capsule(QWidget):
                 is_colorless=self._is_colorless,
             )
         view = self.layout()
-        if self._icon is not None and view.remove_button.isHidden():
+        if self._icon is not None and (view.remove_button is None or view.remove_button.isHidden()):
             icon_slot = QRect(rect.topLeft(), QSize(view.HEIGHT, view.HEIGHT))
             icon_color = primary if is_down else text
             paint_icon(painter, icon_slot, radius, self._icon, icon_color)
@@ -320,7 +333,7 @@ class Capsule(QWidget):
             count_rect is not None
             and separator_rect is not None
             and self._count_text is not None
-            and view.add_to_others_button.isHidden()
+            and (view.add_to_others_button is None or view.add_to_others_button.isHidden())
         ):
             count_rect.translate(rect.topLeft())
             separator_rect.translate(rect.topLeft())
@@ -345,7 +358,9 @@ class Capsule(QWidget):
 
     @override
     def layout(self) -> CapsuleView:
-        return super().layout()  # pyright: ignore[reportReturnType]
+        layout = super().layout()
+        assert isinstance(layout, CapsuleView)
+        return layout
 
     @override
     def changeEvent(self, event: QEvent) -> None:
@@ -355,18 +370,33 @@ class Capsule(QWidget):
 
     @override
     def enterEvent(self, event: QEnterEvent) -> None:
+        view = self.layout()
+        has_new_button = False
         if self._has_add_to_others_button and self._count_text is not None:
-            self.layout().add_to_others_button.setHidden(False)
+            add_to_others_button = view.add_to_others_button
+            if add_to_others_button is None:
+                add_to_others_button = view.create_add_to_others_button()
+                add_to_others_button.clicked.connect(self.on_add_to_others.emit)
+                has_new_button = True
+            add_to_others_button.setHidden(False)
         if self.has_remove_button:
-            self.layout().remove_button.setHidden(False)
+            remove_button = view.remove_button
+            if remove_button is None:
+                remove_button = view.create_remove_button()
+                remove_button.clicked.connect(self.on_remove.emit)
+                has_new_button = True
+            remove_button.setHidden(False)
+        if has_new_button:
+            self.restyle()
         self.update()
         return super().enterEvent(event)
 
     @override
     def leaveEvent(self, event: QEvent) -> None:
-        if self._has_add_to_others_button:
-            self.layout().add_to_others_button.setHidden(True)
-        if self.has_remove_button:
-            self.layout().remove_button.setHidden(True)
+        view = self.layout()
+        if view.add_to_others_button is not None:
+            view.add_to_others_button.setHidden(True)
+        if view.remove_button is not None:
+            view.remove_button.setHidden(True)
         self.update()
         return super().leaveEvent(event)
