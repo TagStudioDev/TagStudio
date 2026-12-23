@@ -33,6 +33,7 @@ from tagstudio.qt.controllers.tiles.tag_data import TagData
 from tagstudio.qt.controllers.tiles.text_data import TextData
 from tagstudio.qt.controllers.tiles.tile import Tile
 from tagstudio.qt.controllers.tiles.tile_list import TagGroup, TileList
+from tagstudio.qt.controllers.tiles.tile_placeholder import TilePlaceholder
 from tagstudio.qt.helpers.confirm import confirm
 from tagstudio.qt.mixed.datetime_picker import DatetimePicker
 from tagstudio.qt.views.styles.stylesheets import HALF_PAD
@@ -46,7 +47,7 @@ logger = structlog.get_logger(__name__)
 class EntryTileList(TileList):
     """Tiles for the selected entries' tags and fields."""
 
-    _HIDE_TILES_DELAY_MS = 100  # The delay before hiding old tiles if new ones haven't loaded
+    _PLACEHOLDER_DELAY_MS = 100  # The delay to show loading placeholders instead of finished tiles
     _TAG_LIMIT_STEP = 100
 
     tag_counts_changed = Signal()
@@ -74,10 +75,10 @@ class EntryTileList(TileList):
         self._tile_tag_counts: dict[int, int] = {}
         self.cached_entry: Entry | None = None
 
-        self._hide_tiles_timer = QTimer(self)
-        self._hide_tiles_timer.setInterval(self._HIDE_TILES_DELAY_MS)
-        self._hide_tiles_timer.setSingleShot(True)
-        self._hide_tiles_timer.timeout.connect(self._clear_tiles)
+        self._placeholder_timer = QTimer(self)
+        self._placeholder_timer.setInterval(self._PLACEHOLDER_DELAY_MS)
+        self._placeholder_timer.setSingleShot(True)
+        self._placeholder_timer.timeout.connect(self._show_placeholder)
 
         self._load_pool = QThreadPool(self)
         self._load_pool.setMaxThreadCount(1)
@@ -91,6 +92,9 @@ class EntryTileList(TileList):
         self._paste_action.triggered.connect(self.driver.paste_tags_and_fields_callback)
         self.add_background_actions([self._paste_action])
         view.scroll_container.installEventFilter(self)
+        self._placeholder = TilePlaceholder()
+        self._placeholder.hide()
+        view.scroll_layout.addWidget(self._placeholder)
 
         self.tag_chosen.connect(self._on_tag_click)
         self.edit_tag_requested.connect(self._on_edit_tag)
@@ -150,8 +154,8 @@ class EntryTileList(TileList):
         if entry_id_set != self._selected_entry_ids:
             self._on_loaded.clear()
             self._tag_limit = self._TAG_LIMIT_STEP
-        if entry_id_set != self._tile_entry_ids and not self._hide_tiles_timer.isActive():
-            self._hide_tiles_timer.start()
+        if entry_id_set != self._tile_entry_ids and not self._placeholder_timer.isActive():
+            self._placeholder_timer.start()
         self._selected_entry_ids = entry_id_set
         if on_loaded is not None:
             self._on_loaded.append(on_loaded)
@@ -198,12 +202,13 @@ class EntryTileList(TileList):
         if tag_counts is None or (len(self._selected_entry_ids) == 1 and entry is None):
             self.hide_containers()
         else:
+            self._placeholder_timer.stop()
+            self._placeholder.hide()
             entry_state = self.driver.entry_state
             entry_state.cache_tag_counts(self._selected_entry_ids, tag_counts)
             self.cached_entry = entry
             self._tile_entry_ids = self._selected_entry_ids
             self._show_tiles(entry_state.tag_counts())
-        self._hide_tiles_timer.stop()
         for callback in on_loaded:
             callback()
 
@@ -271,8 +276,14 @@ class EntryTileList(TileList):
         self._preview_session_id += 1
         self._selected_entry_ids = frozenset()
         self._on_loaded.clear()
-        self._hide_tiles_timer.stop()
+        self._placeholder_timer.stop()
+        self._placeholder.hide()
         self._clear_tiles()
+
+    def _show_placeholder(self) -> None:
+        """Replace the tiles with a loading placeholder."""
+        self._clear_tiles()
+        self._placeholder.show()
 
     def _clear_tiles(self) -> None:
         """Hide the tiles and clear their entries."""

@@ -84,6 +84,11 @@ class TagShape(metaclass=Singleton):
         return inset - TagShape.PILL_INSET_REDUCTION if TagShape.is_pill else inset
 
 
+def tile_hover_color() -> QColor:
+    """The hover color of Tile widgets."""
+    return QColor("#0FFFFFFF" if is_dark_theme() else "#22000000")
+
+
 def container_style(
     object_name: str = "tile",
     is_highlighted: bool = False,
@@ -91,7 +96,7 @@ def container_style(
     has_hover: bool = True,
 ) -> str:
     """Style used for Tile widgets (and the tagging tools section header right-click state)."""
-    hover_color = QColor("#0FFFFFFF" if is_dark_theme() else "#22000000")
+    hover_color = tile_hover_color()
     if is_copied:
         hover_color = Palette.accent_alt()
         hover_color.setAlpha(100)
