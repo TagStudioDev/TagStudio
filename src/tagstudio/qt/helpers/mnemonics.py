@@ -47,12 +47,12 @@ def sanitize_mnemonics(actions: list[QAction]) -> None:
             logger.warning("Found multiple wanted mnemonics, removing all", text=text)
             action.setText(remove_mnemonic_marker(text))
             continue
-        elif m[0] in previous:
+        elif m[0].lower() in previous:
             logger.warning("Removing conflicting mnemonic", text=text)
             action.setText(remove_mnemonic_marker(text))
             continue
 
-        previous.append(m[0])
+        previous.append(m[0].lower())
 
 
 # Additional weight for first character in string
