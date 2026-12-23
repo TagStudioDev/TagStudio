@@ -512,6 +512,7 @@
     "tag.search_for_tag": "Search for Tag",
     "tag.shorthand": "Shortened Name",
     "tag.shorthand_placeholder": "Abbreviation, Initials, Etc.",
+    "tag.show_more": "Show {count} More",
     "tag.tag_name_required": "Tag Name (Required)",
     "tag.unpin": "Unpin Tag",
     "tag.unpin_all": "Unpin All Tags",

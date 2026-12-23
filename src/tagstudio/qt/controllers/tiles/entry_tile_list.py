@@ -47,6 +47,7 @@ class EntryTileList(TileList):
     """Tiles for the selected entries' tags and fields."""
 
     _HIDE_TILES_DELAY_MS = 100  # The delay before hiding old tiles if new ones haven't loaded
+    _TAG_LIMIT_STEP = 100
 
     tag_counts_changed = Signal()
     # (Preview Session ID, Entry or None, Tag counts or None)
@@ -67,6 +68,7 @@ class EntryTileList(TileList):
         self._selected_entry_ids: frozenset[int] = frozenset()
         self._on_loaded: list[Callable[[], None]] = []
         self._preview_session_id = 0  # Used to invalidate stale selection data
+        self._tag_limit = self._TAG_LIMIT_STEP
         self._tile_contents: tuple[object, ...] | None = None
         self._tile_entry_ids: frozenset[int] = frozenset()
         self._tile_tag_counts: dict[int, int] = {}
@@ -99,6 +101,7 @@ class EntryTileList(TileList):
         self.add_tag_to_others_requested.connect(self.add_tags_to_selected)
         self.remove_tag_requested.connect(self._remove_tags)
         self.exclude_tag_requested.connect(self.driver.exclude_tag_callback)
+        self.more_tags_requested.connect(self._show_more_tags)
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -146,6 +149,7 @@ class EntryTileList(TileList):
         entry_id_set = frozenset(entry_ids)
         if entry_id_set != self._selected_entry_ids:
             self._on_loaded.clear()
+            self._tag_limit = self._TAG_LIMIT_STEP
         if entry_id_set != self._tile_entry_ids and not self._hide_tiles_timer.isActive():
             self._hide_tiles_timer.start()
         self._selected_entry_ids = entry_id_set
@@ -220,22 +224,47 @@ class EntryTileList(TileList):
                 tags.append(tag)
         fields = self.cached_entry.fields if self.cached_entry is not None else []
 
-        contents = (self._tile_entry_ids, tags, tag_counts, fields)
+        contents = (self._tile_entry_ids, tags, tag_counts, fields, self._tag_limit)
         if contents == self._tile_contents:
             return
         self._tile_contents = contents
         self._tile_tag_counts = {tag.id: tag_counts[tag.id] for tag in tags}
 
-        partial_tag_counts = self.partial_tag_counts
-        tag_groups = self.get_tag_categories(tags)
-        for index, tag_group in enumerate(tag_groups):
-            self.write_tag_tile(index, tag_group, partial_tag_counts, self.entry_count)
-        for index, field in enumerate(fields, start=len(tag_groups)):
+        tag_tile_count = self._write_tag_tiles(self.get_tag_categories(tags))
+        for index, field in enumerate(fields, start=tag_tile_count):
             self.write_field_tile(index, field, is_mixed=False)
-        self._hide_tiles_from(len(tag_groups) + len(fields))
+        self._hide_tiles_from(tag_tile_count + len(fields))
         self._lay_out_now()
         self._update_key_navigation()
         self.tag_counts_changed.emit()
+
+    def _write_tag_tiles(self, tag_groups: list[TagGroup]) -> int:
+        """Write tag tiles up to the tag limit, and return how many were written."""
+        partial_tag_counts = self.partial_tag_counts
+        tag_count = 0
+        tile_count = 0
+        for tag_group in tag_groups:
+            if tag_count < self._tag_limit:
+                self.write_tag_tile(
+                    tile_count,
+                    tag_group,
+                    partial_tag_counts,
+                    self.entry_count,
+                    self._tag_limit - tag_count,
+                )
+                tile_count += 1
+            tag_count += len(tag_group.tags)
+
+        hidden_count = tag_count - self._tag_limit
+        if hidden_count > 0:
+            tag_data = self._tile(tile_count - 1).get_inner_widget()
+            assert isinstance(tag_data, TagData)
+            tag_data.add_show_more_button(min(hidden_count, self._TAG_LIMIT_STEP))
+        return tile_count
+
+    def _show_more_tags(self) -> None:
+        self._tag_limit += self._TAG_LIMIT_STEP
+        self._show_tiles(self.driver.entry_state.tag_counts())
 
     def hide_containers(self) -> None:
         """Hide all field and tag containers."""
@@ -327,8 +356,9 @@ class EntryTileList(TileList):
         tag_group: TagGroup,
         tag_counts: dict[int, int] | None = None,
         total: int = 0,
+        tag_limit: int | None = None,
     ) -> None:
-        super().write_tag_tile(index, tag_group, tag_counts, total)
+        super().write_tag_tile(index, tag_group, tag_counts, total, tag_limit)
         tag_counts = tag_counts or {}
         tag_ids = [tag.id for tag in tag_group.tags]
         items = tag_and_field_counts(len(tag_ids), 0)

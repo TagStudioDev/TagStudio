@@ -5,7 +5,7 @@
 from typing import override
 
 import structlog
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QApplication
 
 from tagstudio.core.constants import RESERVED_TAG_END, RESERVED_TAG_START
@@ -33,6 +33,7 @@ class TagData(TileData):
     add_tag_to_others_requested = Signal(int)
     remove_tag_requested = Signal(int)
     exclude_tag_requested = Signal(int, int)  # (Tag ID, Category Tag ID)
+    more_tags_requested = Signal()
 
     def __init__(
         self,
@@ -89,6 +90,7 @@ class TagData(TileData):
 
         self._capsules = []
         self._tag_ids = [tag.id for tag in tags]
+        self.hide()
         for tag in tags:
             capsule = Capsule(
                 edit_label=Translations["tag.edit"],
@@ -135,5 +137,13 @@ class TagData(TileData):
             capsule.on_edit.connect(lambda t=tag: self.edit_tag_requested.emit(t.id))
             capsule.on_search.connect(lambda t=tag: self.search_for_tag.emit(t.id))
             layout.addWidget(capsule)
-            capsule.show()
             self._capsules.append(capsule)
+        self.show()
+
+    def add_show_more_button(self, count: int) -> None:
+        button = Capsule(is_tag=True, is_dashed=True)
+        button.set_text(Translations.format("tag.show_more", count=f"{count:,}"))
+        button.on_click.connect(self.more_tags_requested.emit)
+        button.layout().button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.layout().addWidget(button)
+        button.show()

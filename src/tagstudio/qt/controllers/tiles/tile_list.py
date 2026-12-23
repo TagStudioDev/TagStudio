@@ -44,6 +44,7 @@ class TileList(InsetFrame):
     add_tag_to_others_requested = Signal(int)
     remove_tag_requested = Signal(int)
     exclude_tag_requested = Signal(int, int)  # (Tag ID, Category Tag ID)
+    more_tags_requested = Signal()
 
     def __init__(
         self,
@@ -249,6 +250,7 @@ class TileList(InsetFrame):
         tag_group: TagGroup,
         tag_counts: dict[int, int] | None = None,
         total: int = 0,
+        tag_limit: int | None = None,
     ) -> None:
         """Update/Create tag data for a tag Tile.
 
@@ -257,6 +259,7 @@ class TileList(InsetFrame):
             tag_group(TagGroup): The title, tags, and category tag for this container.
             tag_counts(dict[int, int] | None): The counts shown beside tags, by tag ID.
             total(int): What the counts are out of.
+            tag_limit(int | None): The most tags to show, or all of them if `None`.
         """
         logger.info("[TileList][write_tag_tile]", index=index)
         container = self._tile(index)
@@ -269,8 +272,8 @@ class TileList(InsetFrame):
         if not isinstance(inner_widget, TagData):
             inner_widget = self._create_tag_data()
             container.set_inner_widget(inner_widget)
-        inner_widget.set_tags(tag_group.tags, tag_group.category, tag_counts, total)
-        tag_ids = inner_widget.tag_ids
+        inner_widget.set_tags(tag_group.tags[:tag_limit], tag_group.category, tag_counts, total)
+        tag_ids = [tag.id for tag in tag_group.tags]
         items = tag_and_field_counts(len(tag_ids), 0)
         if self._tiles_have_copy:
             container.set_copy_callback(
@@ -344,4 +347,5 @@ class TileList(InsetFrame):
         tag_data.add_tag_to_others_requested.connect(self.add_tag_to_others_requested.emit)
         tag_data.remove_tag_requested.connect(self.remove_tag_requested.emit)
         tag_data.exclude_tag_requested.connect(self.exclude_tag_requested.emit)
+        tag_data.more_tags_requested.connect(self.more_tags_requested.emit)
         return tag_data

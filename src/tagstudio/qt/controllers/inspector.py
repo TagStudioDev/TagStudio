@@ -7,7 +7,6 @@ from enum import IntEnum
 from functools import partial
 from pathlib import Path
 from typing import cast, override
-from warnings import catch_warnings
 
 import structlog
 from PySide6 import QtCore
@@ -23,6 +22,7 @@ from tagstudio.core.library.alchemy.fields import (
     TextField,
     TextFieldTemplate,
 )
+from tagstudio.core.library.alchemy.models import Entry
 from tagstudio.core.utils.types import unwrap
 from tagstudio.i18n.translations import Translations, field_type_name
 from tagstudio.qt.app_state import AppState
@@ -43,6 +43,17 @@ logger = structlog.get_logger(__name__)
 _STARTING_WIDTH = 276
 
 
+def _file_details(entry: Entry) -> tuple[object, ...]:
+    """The details that the preview and file info show for a file entry."""
+    return (
+        entry.path,
+        entry.file_size,
+        entry.date_added,
+        entry.date_created,
+        entry.date_modified,
+    )
+
+
 class _ItemMode(IntEnum):
     TAG = 1
     FIELD = 2
@@ -58,6 +69,7 @@ class Inspector(QWidget):
         self._app_settings = self._driver.app_settings
         self._are_tags_fields_shown = True
 
+        self._current_entry: Entry | None = None
         self._current_stats: FileAttributeData | None = None
         self._preview_height_limit: int | None = None  # Max dragged preview area height
         self._preview_outdated = False  # Preview can become outdated if the Inspector is collapsed
@@ -90,6 +102,7 @@ class Inspector(QWidget):
         # Tag Search
         self.layout().add_tag_button.clicked.connect(lambda: self._set_item_mode(_ItemMode.TAG))
         self._open_tag_search_action.activated.connect(self._open_tag_search_callback)
+        self.layout().tag_suggest_box.item_chosen.connect(self._add_tag_to_selected)
         self.layout().tag_suggest_box.done.connect(partial(self._tag_added_callback))
         self.layout().tag_suggest_box.search_for_tag.connect(self._driver.search_for_tag_callback)
         self.layout().tag_suggest_box.copy_tag_requested.connect(self._driver.copy_tag_callback)
@@ -99,6 +112,7 @@ class Inspector(QWidget):
         # Field Search
         self.layout().add_field_button.clicked.connect(lambda: self._set_item_mode(_ItemMode.FIELD))
         self._open_field_search_action.activated.connect(self._open_field_search_callback)
+        self.layout().field_suggest_box.item_chosen.connect(self._add_field_to_selected)
         self.layout().field_suggest_box.done.connect(partial(self._field_added_callback))
 
         # Previews
@@ -172,10 +186,6 @@ class Inspector(QWidget):
             self.layout().field_suggest_box.layout().search_field.setFocus()
 
     def _thumb_stats_updated_callback(self, filepath: Path, stats: FileAttributeData) -> None:
-        selected = self._driver.selection.selected
-        if len(selected) != 1:
-            return
-
         if filepath != self.layout().preview_thumb.current_file:
             return
 
@@ -189,19 +199,8 @@ class Inspector(QWidget):
         if stats.duration is not None:
             self._current_stats.duration = stats.duration
 
-        entry = self.layout().containers.cached_entry
-        if entry is None or entry.id != selected[0]:
-            return
-        self.layout().file_attrs.update_stats(filepath, self._current_stats, entry)
+        self.layout().file_attrs.update_stats(filepath, self._current_stats, self._current_entry)
         self._lay_out_info_now()
-
-    def _set_selection_callback(self) -> None:
-        with catch_warnings(record=True):
-            self.layout().field_suggest_box.item_chosen.disconnect()
-            self.layout().tag_suggest_box.item_chosen.disconnect()
-
-        self.layout().field_suggest_box.item_chosen.connect(self._add_field_to_selected)
-        self.layout().tag_suggest_box.item_chosen.connect(self._add_tag_to_selected)
 
     def _add_field_to_selected(self, template: BaseFieldTemplate) -> None:
         self.layout().containers.add_field_to_selected(template)
@@ -266,24 +265,21 @@ class Inspector(QWidget):
             if len(selected) == 0:
                 self._hide_entry_file()
                 self.layout().containers.hide_containers()
-                self.window().setWindowFilePath("")
 
             # One Item Selected
             elif len(selected) == 1:
+                grid_entry = self._driver.main_window.thumb_grid.get_cached_entry(selected[0])
                 self.layout().containers.update_from_entries(
-                    selected, on_loaded=partial(self._show_entry_file, update_preview)
+                    selected, on_loaded=partial(self._on_entry_loaded, grid_entry, update_preview)
                 )
-                self._set_selection_callback()
+                if grid_entry is not None:
+                    self._show_entry_file(grid_entry, update_preview)
 
             # Multiple Selected Items
             elif len(selected) > 1:
-                self.layout().preview_thumb.hide_preview()  # TODO: Render mixed selection
-                self._current_stats = None
+                self._hide_entry_file()  # TODO: Render mixed selection
                 self.layout().file_attrs.update_multi_selection(len(selected))
-                self.layout().file_attrs.update_dates()
                 self.layout().containers.update_from_entries(selected)
-                self.window().setWindowFilePath("")
-                self._set_selection_callback()
 
         except Exception as e:
             logger.error("[Inspector] Error updating selection", error=e)
@@ -291,40 +287,46 @@ class Inspector(QWidget):
         self._fit_preview_height()
         self._emit_can_add_tags()
 
-    def _show_entry_file(self, update_preview: bool) -> None:
-        """Show the preview and details of the selected entry's file."""
+    def _on_entry_loaded(self, grid_entry: Entry | None, update_preview: bool) -> None:
         entry = self.layout().containers.cached_entry
         if entry is None:
             self._hide_entry_file()
-        else:
-            filepath: Path = unwrap(self._lib.library_dir) / entry.path
-            # NOTE: Enables integration with Hookmark (see #448)
-            self.window().setWindowFilePath(str(filepath))
-            if filepath != self.layout().preview_thumb.current_file:
-                self._current_stats = None
-
-            if update_preview and self.width() == 0:
-                self.layout().preview_thumb.hide_preview()
-                self._preview_outdated = True
-            elif update_preview:
-                self.layout().preview_thumb.display_file(
-                    filepath, entry.id, date_modified=entry.date_modified
-                )
-                if self._current_stats is None:
-                    self._current_stats = FileAttributeData()
-                self.layout().file_attrs.update_stats(
-                    filepath, self._current_stats, entry, reserve_stat_space=True
-                )
-            self.layout().file_attrs.update_dates(entry)
+        elif grid_entry is None or _file_details(entry) != _file_details(grid_entry):
+            self._show_entry_file(entry, update_preview)
         self._lay_out_info_now()
         self._fit_preview_height()
+
+    def _show_entry_file(self, entry: Entry, update_preview: bool) -> None:
+        """Show the preview and details of the entry's file."""
+        self._current_entry = entry
+        filepath: Path = unwrap(self._lib.library_dir) / entry.path
+        # NOTE: Enables integration with Hookmark (see #448)
+        self.window().setWindowFilePath(str(filepath))
+        if filepath != self.layout().preview_thumb.current_file:
+            self._current_stats = None
+
+        if update_preview and self.width() == 0:
+            self.layout().preview_thumb.hide_preview()
+            self._preview_outdated = True
+        elif update_preview:
+            self.layout().preview_thumb.display_file(
+                filepath, entry.id, date_modified=entry.date_modified
+            )
+            if self._current_stats is None:
+                self._current_stats = FileAttributeData()
+            self.layout().file_attrs.update_stats(
+                filepath, self._current_stats, entry, reserve_stat_space=True
+            )
+        self.layout().file_attrs.update_dates(entry)
 
     def _hide_entry_file(self) -> None:
         """Hide the preview and details of the selected entry's file."""
         self.layout().preview_thumb.hide_preview()
+        self._current_entry = None
         self._current_stats = None
         self.layout().file_attrs.update_stats()
         self.layout().file_attrs.update_dates()
+        self.window().setWindowFilePath("")
 
     def _emit_can_add_tags(self) -> None:
         self.can_add_tags_changed.emit(

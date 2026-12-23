@@ -326,6 +326,10 @@ class ThumbGrid(QWidget):
         self._show_result(target)
         return True
 
+    def get_cached_entry(self, entry_id: int) -> Entry | None:
+        """Return an entry without its tags or fields, or `None` if the grid hasn't fetched it."""
+        return self._entries.get(entry_id)
+
     def jump_to_entry(self, entry_id: int) -> None:
         """Show an entry from the results, switching pages if needed."""
         navigator = self._driver.navigator
