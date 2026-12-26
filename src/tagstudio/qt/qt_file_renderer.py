@@ -164,6 +164,7 @@ class QtFileRenderer(QObject):
         is_placeholder: bool = False,
         is_thumb: bool = False,
         date_modified: float | None = None,
+        is_letterboxed: bool = True,
     ):
         filepath = Path(filepath)
         library_dir = self.renderer.lib.library_dir
@@ -216,7 +217,7 @@ class QtFileRenderer(QObject):
                         painter, QRectF(image.rect()), border_color, pixel_ratio
                     )
                     painter.end()
-        elif is_thumb and image.width() != image.height():
+        elif is_thumb and is_letterboxed and image.width() != image.height():
             image = _letterbox(image)
 
         if result.is_unlinked and border_color is None:

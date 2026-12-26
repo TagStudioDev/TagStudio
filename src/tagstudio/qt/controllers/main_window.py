@@ -144,7 +144,7 @@ class MainWindow(QMainWindow):
         self._corner_handle = SplitterCornerHandle(
             self.layout().content_splitter,
             self.inspector.preview_splitter,
-            self._corner_handle_content_widget,
+            lambda: self.inspector.preview_widget,
             central_widget,
         )
 
@@ -595,11 +595,6 @@ class MainWindow(QMainWindow):
         position = splitter.handle(1).x()
         lowest, highest = cast(tuple[int, int], splitter.getRange(1))
         set_at_limit(splitter, position <= lowest or position >= highest)
-
-    def _corner_handle_content_widget(self) -> QWidget | None:
-        if not self.inspector.is_preview_showing:
-            return None
-        return self.inspector.preview_widget
 
     @override
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:

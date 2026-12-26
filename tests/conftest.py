@@ -296,6 +296,9 @@ def qt_driver(library: Library, library_dir: Path, mock_thread_pool: Mock):
         patch("tagstudio.qt.qt_driver.QThreadPool"),
         patch("tagstudio.qt.controllers.thumb_grid.QThreadPool", return_value=mock_thread_pool),
         patch(
+            "tagstudio.qt.controllers.preview_cluster.QThreadPool", return_value=mock_thread_pool
+        ),
+        patch(
             "tagstudio.qt.controllers.tiles.entry_tile_list.QThreadPool",
             return_value=mock_thread_pool,
         ),

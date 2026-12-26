@@ -6,11 +6,12 @@ import typing
 
 import structlog
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QSplitter, QStackedLayout, QVBoxLayout, QWidget
 
 from tagstudio.i18n.translations import Translations
 from tagstudio.qt.controllers.field_suggest_box import FieldSuggestBox
 from tagstudio.qt.controllers.file_attributes import FileAttributes
+from tagstudio.qt.controllers.preview_cluster import PreviewCluster
 from tagstudio.qt.controllers.preview_thumb import PreviewThumb
 from tagstudio.qt.controllers.return_button import ReturnButton
 from tagstudio.qt.controllers.tag_suggest_box import TagSuggestBox
@@ -41,14 +42,15 @@ class InspectorView(QVBoxLayout):
         )
 
         self.preview_thumb = PreviewThumb(driver)
+        self.preview_cluster = PreviewCluster(driver)
         self.file_attrs = FileAttributes(driver.lib, driver)
         self.containers = EntryTileList(driver.lib, driver)
 
         # Visual Preview
         self.preview_section = QWidget()
-        preview_layout = QVBoxLayout(self.preview_section)
-        preview_layout.setContentsMargins(0, 0, 0, 0)
-        preview_layout.setSpacing(PAD)
+        self.preview_layout = QStackedLayout(self.preview_section)
+        self.preview_layout.setStackingMode(QStackedLayout.StackingMode.StackAll)
+        self.preview_layout.setContentsMargins(0, 0, 0, 0)
 
         # File Information
         info_section = QWidget()
@@ -84,7 +86,8 @@ class InspectorView(QVBoxLayout):
         add_buttons_layout.addWidget(self.field_suggest_box)
 
         # Finalize Layout
-        preview_layout.addWidget(self.preview_thumb)
+        self.preview_layout.addWidget(self.preview_thumb)
+        self.preview_layout.addWidget(self.preview_cluster)
         info_layout.addWidget(self.file_attrs)
         info_layout.addWidget(self.containers, stretch=1)
         info_layout.addStretch()

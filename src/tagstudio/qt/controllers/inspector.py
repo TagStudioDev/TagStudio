@@ -67,6 +67,7 @@ class Inspector(QWidget):
         self._driver = driver
         self._lib = self._driver.lib
         self._app_settings = self._driver.app_settings
+        self._are_multiple_selected = False
         self._are_tags_fields_shown = True
 
         self._current_entry: Entry | None = None
@@ -102,7 +103,9 @@ class Inspector(QWidget):
         # Tag Search
         self.layout().add_tag_button.clicked.connect(lambda: self._set_item_mode(_ItemMode.TAG))
         self._open_tag_search_action.activated.connect(self._open_tag_search_callback)
-        self.layout().tag_suggest_box.item_chosen.connect(self._add_tag_to_selected)
+        self.layout().tag_suggest_box.item_chosen.connect(
+            self.layout().containers.add_tags_to_selected
+        )
         self.layout().tag_suggest_box.done.connect(partial(self._tag_added_callback))
         self.layout().tag_suggest_box.search_for_tag.connect(self._driver.search_for_tag_callback)
         self.layout().tag_suggest_box.copy_tag_requested.connect(self._driver.copy_tag_callback)
@@ -248,9 +251,6 @@ class Inspector(QWidget):
             )
             edit_modal.show()
 
-    def _add_tag_to_selected(self, tag_id: int) -> None:
-        self.layout().containers.add_tags_to_selected(tag_id)
-
     def update_from_selection(self, update_preview: bool = True) -> None:
         """Update the panel widgets with the selected entries' newest data from the Library.
 
@@ -259,6 +259,7 @@ class Inspector(QWidget):
             (Only works with one or more items selected)
         """
         selected = self._driver.selection.selected
+        self._are_multiple_selected = len(selected) > 1
         self._set_item_mode(None)
         try:
             # No Items Selected
@@ -277,7 +278,7 @@ class Inspector(QWidget):
 
             # Multiple Selected Items
             elif len(selected) > 1:
-                self._hide_entry_file()  # TODO: Render mixed selection
+                self._hide_entry_file()
                 self.layout().file_attrs.update_multi_selection(len(selected))
                 self.layout().containers.update_from_entries(selected)
 
@@ -285,6 +286,16 @@ class Inspector(QWidget):
             logger.error("[Inspector] Error updating selection", error=e)
         self._lay_out_info_now()
         self._fit_preview_height()
+        if update_preview and self.width() == 0:
+            self._preview_outdated = True
+        elif update_preview:
+            view = self.layout()
+            if self._are_multiple_selected:
+                view.preview_layout.setCurrentWidget(view.preview_cluster)
+                view.preview_cluster.show_entries(selected)
+            else:
+                view.preview_layout.setCurrentWidget(view.preview_thumb)
+                view.preview_cluster.show_entries([])
         self._emit_can_add_tags()
 
     def _on_entry_loaded(self, grid_entry: Entry | None, update_preview: bool) -> None:
@@ -354,7 +365,11 @@ class Inspector(QWidget):
         """How tall the current preview is when it fills the preview area's width."""
         thumb = self.layout().preview_thumb
         width = self.layout().preview_splitter.width()
-        if thumb.current_file is None or width == 0:
+        if width == 0:
+            return None
+        if self._are_multiple_selected:
+            return width  # Square for preview clusters
+        if thumb.current_file is None:
             return None
         return round(width / thumb.aspect_ratio)
 
@@ -419,16 +434,9 @@ class Inspector(QWidget):
         self._emit_can_add_tags()
 
     @property
-    def is_preview_showing(self) -> bool:
-        """Whether the Inspector is showing a file preview."""
-        return self.layout().preview_thumb.current_file is not None
-
-    @property
-    def preview_section(self) -> QWidget:
-        return self.layout().preview_section
-
-    @property
     def preview_widget(self) -> QWidget | None:
+        if self._are_multiple_selected:
+            return self.layout().preview_cluster
         return self.layout().preview_thumb.preview_widget
 
     @property
