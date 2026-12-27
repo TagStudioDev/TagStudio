@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 
+import unicodedata
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -128,6 +129,21 @@ def test_path_cache_self_maintained_by_update_entry_path(library: Library):
     assert library.update_entry_path(entry_id, Path("new_location.txt"))
     assert "old_location.txt" not in cache
     assert cache.get("new_location.txt") == entry_id
+
+
+@pytest.mark.parametrize("path", ["moved/renamed.PNG", "renamed.tar.gz", "renamed", "SKÅL.md"])
+def test_update_entry_path_matches_new_entry(library: Library, path: str):
+    """An updated entry must update the path, filename, and suffix to be current."""
+    # Final paths are stored as NFD, so simulate paths in a different form just to mess with it
+    new_path = Path(unicodedata.normalize("NFC", path))
+    entry_id = library.add_entries([Entry(path=Path("original.txt"), fields=[])])[0]
+
+    assert library.update_entry_path(entry_id, new_path)
+    updated_entry = unwrap(library.get_entry(entry_id))
+    new_entry = Entry(path=new_path, fields=[])
+    assert updated_entry.path == new_entry.path
+    assert updated_entry.filename == new_entry.filename
+    assert updated_entry.suffix == new_entry.suffix
 
 
 def test_path_cache_sharp_s_and_ss_not_duplicates(library: Library):

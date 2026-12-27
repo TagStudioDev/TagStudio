@@ -231,7 +231,11 @@ class LibrarySyncEngine:
             target = unwrap(self.library.get_entry(existing_id, with_fields=True))
             source = unwrap(self.library.get_entry(entry.id, with_fields=True, with_tags=True))
             return self.library.merge_entries(source, target)
-        return self.library.update_entry_path(entry.id, Path(new_path))
+
+        if not self.library.update_entry_path(entry.id, Path(new_path)):
+            return False
+        self.paths_to_restat.append((entry.id, new_path))  # Update metadata for relinked entry
+        return True
 
     def _relink_unique_matches(
         self,

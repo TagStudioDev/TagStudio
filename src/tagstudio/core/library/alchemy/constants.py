@@ -12,7 +12,7 @@ JSON_FILENAME: str = "ts_library.json"
 
 DB_VERSION_CURRENT_KEY: str = "CURRENT"
 DB_VERSION_INITIAL_KEY: str = "INITIAL"
-DB_VERSION: int = 502
+DB_VERSION: int = 503
 
 # Interval for how often a search query will check for a cancel signal
 # NOTE: This gets used in the tests via monkey patching

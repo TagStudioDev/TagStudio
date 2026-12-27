@@ -240,9 +240,9 @@ Migration from the legacy JSON format is provided via a walkthrough when opening
 
 #### Version 501
 
-| Added in Commit | Introduced in Release | Format |
-| --------------- | --------------------- | ------ |
-| TBD             | TBD                   | SQLite |
+| Added in Commit                          | Introduced in Release | Format |
+| ---------------------------------------- | --------------------- | ------ |
+| 088f15733131962e5b123f88b1660ec72efb684e | _None_                | SQLite |
 
 - Rebuilds the `entries` table with an `AUTOINCREMENT` primary key.
 - Changes the database [page size](https://www.sqlite.org/fileformat.html#page_size) to 32 KB.
@@ -250,11 +250,19 @@ Migration from the legacy JSON format is provided via a walkthrough when opening
 
 #### Version 502
 
-| Added in Commit | Introduced in Release | Format |
-| --------------- | --------------------- | ------ |
-| TBD             | TBD                   | SQLite |
+| Added in Commit                          | Introduced in Release                                                           | Format |
+| ---------------------------------------- | ------------------------------------------------------------------------------- | ------ |
+| fe2f425af5b40b774b087c3c3565b52bc97cdaaf | [v9.7.0-pr1](https://github.com/TagStudioDev/TagStudio/releases/tag/v9.7.0-pr1) | SQLite |
 
 - Applies repairs to the `tag_entries`, `text_fields`, and `datetime_fields` tables, removing rows that reference entries that have been deleted.
 - Applies repairs to the `tag_entries` and `category_exclusions` tables, removing rows that reference tags that have been deleted.
 - Applies repairs to the `tags` table, clearing colors that have been deleted.
 - Adds the `idx_text_fields_entry_id` and `idx_datetime_fields_entry_id` indexes to the `text_fields` and `datetime_fields` tables.
+
+#### Version 503
+
+| Added in Commit | Introduced in Release | Format |
+| --------------- | --------------------- | ------ |
+| TBD             | TBD                   | SQLite |
+
+- Applies repairs to the `entries` table, updating any `filename` and `suffix` values that don't match the entry's `path`.

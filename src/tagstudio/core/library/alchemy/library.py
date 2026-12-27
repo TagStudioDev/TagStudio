@@ -99,7 +99,7 @@ from tagstudio.core.library.json.library import Library as JsonLibrary
 from tagstudio.core.library.library_settings import LibrarySettings
 from tagstudio.core.library.tag_cache import CachedTag, TagCache
 from tagstudio.core.utils.filesystem import is_fs_case_sensitive, is_network_fs
-from tagstudio.core.utils.normalization import norm_str
+from tagstudio.core.utils.normalization import norm_path, norm_str
 from tagstudio.core.utils.stat import get_date_created, get_date_modified, get_file_size
 from tagstudio.core.utils.types import unwrap
 
@@ -1284,15 +1284,14 @@ class Library:
             )
             return field_templates
 
-    def update_entry_path(self, entry_id: int | Entry, path: Path) -> bool:
-        """Set the path field of an entry.
+    def update_entry_path(self, entry_id: int, path: Path) -> bool:
+        """Set the path, filename, and suffix of an entry.
 
         Returns True if the action succeeded and False if the path already exists.
         """
+        path = norm_path(path, case_sensitive=True)  # NFD is enforced
         if self.get_entry_id_from_path(path) is not None:
             return False
-        if isinstance(entry_id, Entry):
-            entry_id = entry_id.id
 
         with Session(self.engine) as session:
             old_path = session.scalar(
@@ -1302,12 +1301,12 @@ class Library:
         with Session(self.engine) as session:
             update_stmt = (
                 update(Entry)
-                .where(
-                    and_(
-                        Entry.id == entry_id,
-                    )
+                .where(Entry.id == entry_id)
+                .values(
+                    path=path,
+                    filename=path.name,
+                    suffix=path.suffix.lstrip(".").lower(),
                 )
-                .values(path=path)
             )
 
             session.execute(update_stmt)

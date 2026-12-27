@@ -15,6 +15,7 @@ from tagstudio.core.library.alchemy.constants import (
 )
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.alchemy.models import Entry
+from tagstudio.core.utils.types import unwrap
 
 CWD = Path(__file__)
 FIXTURES = "fixtures"
@@ -288,6 +289,32 @@ def test_migration_to_502_removes_orphaned_data(
         library.close()
     with closing(sqlite3.connect(tmp_path / TS_FOLDER_NAME / SQL_FILENAME)) as connection:
         assert connection.execute(count_query).fetchone()[0] == 0
+
+
+def test_migration_to_503_repairs_filename_and_suffix(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """An updated entry must update the filename and suffix to be current with the path."""
+    # Simulate a 502 library with a malformed relinked entry with an old filename and suffix
+    entry = Entry(id=1, path=Path("sub/renamed.PNG"), fields=[])
+    entry.filename = "original.txt"
+    entry.suffix = "txt"
+    monkeypatch.setattr("tagstudio.core.library.alchemy.library.DB_VERSION", 502)
+
+    library = Library()
+    try:
+        assert library.open_library(library_dir=tmp_path).success
+        library.add_entries([entry])
+    finally:
+        library.close()
+
+    try:
+        assert library.open_library(library_dir=tmp_path).success
+        repaired_entry = unwrap(library.get_entry(1))
+        assert repaired_entry.filename == "renamed.PNG"
+        assert repaired_entry.suffix == "png"
+    finally:
+        library.close()
 
 
 @pytest.mark.parametrize(

@@ -19,6 +19,7 @@ from tagstudio.core.constants import IGNORE_NAME, TS_FOLDER_NAME
 from tagstudio.core.library.alchemy.library import Library
 from tagstudio.core.library.alchemy.models import Entry
 from tagstudio.core.library.sync import LibrarySyncEngine
+from tagstudio.core.utils.stat import get_date_created, get_date_modified, get_file_size
 from tagstudio.core.utils.types import unwrap
 
 # NOTE: Case numbers are described in the Library documentation.
@@ -448,14 +449,17 @@ def test_sync_auto_relink_moved_and_renamed_file(library: Library):
     assert original_id is not None
 
     (library_dir / "sub").mkdir()
-    (library_dir / "original_name.txt").rename(library_dir / "sub" / "renamed.txt")
+    (library_dir / "original_name.txt").rename(library_dir / "sub" / "renamed.md")
 
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     assert engine.new_paths == {}
     assert engine.relinked_entries_count == 1
     assert engine.relinked_entries[0].id == original_id
-    assert library.get_entry_id_from_path(Path("sub/renamed.txt")) == original_id
+    assert library.get_entry_id_from_path(Path("sub/renamed.md")) == original_id
     assert library.get_entry_id_from_path(Path("original_name.txt")) is None
+    entry = unwrap(library.get_entry(original_id))
+    assert entry.filename == "renamed.md"
+    assert entry.suffix == "md"
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -540,6 +544,14 @@ def test_sync_auto_relink_moved_file_modified(library: Library):
     assert library.get_entry_id_from_path(Path("sub/notmoved.txt")) == original_id
     # The original path should no longer be associated with an entry
     assert library.get_entry_id_from_path(Path("notmoved.txt")) is None
+
+    # The stat metadata should also be updated on the relinked entry
+    list(engine.sync_entry_stats())
+    file_stat = (library_dir / "sub" / "notmoved.txt").stat()
+    entry = unwrap(library.get_entry(original_id))
+    assert entry.date_created == get_date_created(file_stat)
+    assert entry.date_modified == get_date_modified(file_stat)
+    assert entry.file_size == get_file_size(file_stat)
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)
@@ -685,16 +697,19 @@ def test_sync_auto_relink_renamed_file(library: Library):
     original_id = library.get_entry_id_from_path(Path("original_name.txt"))
     assert original_id is not None
 
-    (library_dir / "original_name.txt").rename(library_dir / "renamed.txt")
+    (library_dir / "original_name.txt").rename(library_dir / "renamed.md")
 
     list(engine.sync_dir(library_dir, force_internal_scanner=True))
     assert engine.new_paths == {}
     assert engine.relinked_entries_count == 1
     assert engine.relinked_entries[0].id == original_id
-    assert "renamed.txt" not in {e.path for e in engine.unlinked_entries}
-    assert library.get_entry_id_from_path(Path("renamed.txt")) == original_id
+    assert "renamed.md" not in {e.path for e in engine.unlinked_entries}
+    assert library.get_entry_id_from_path(Path("renamed.md")) == original_id
     # The original path should no longer be associated with an entry
     assert library.get_entry_id_from_path(Path("original_name.txt")) is None
+    entry = unwrap(library.get_entry(original_id))
+    assert entry.filename == "renamed.md"
+    assert entry.suffix == "md"
 
 
 @pytest.mark.parametrize("library", [TemporaryDirectory()], indirect=True)

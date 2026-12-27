@@ -114,6 +114,7 @@ class DBMigrations:
             MigrationTo500,  # changes: entries
             MigrationTo501,  # changes: entries, indexes, page size
             MigrationTo502,  # changes: deletes orphaned data, indexes
+            MigrationTo503,  # changes: entries
         ]
         for migration in migrations:
             if self.loaded_db_version < migration.version and (
@@ -765,3 +766,25 @@ class MigrationTo502(DBMigration):
         conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_datetime_fields_entry_id ON datetime_fields (entry_id)"
         )
+
+
+class MigrationTo503(DBMigration):
+    version = 503
+
+    @override
+    @classmethod
+    def run(cls, conn: Connection, library_dir: Path, fmt_log: LoggingMethod):
+        """Migrate DB to DB_VERSION 503."""
+        # Repair filenames and suffixes that don't match their entry's path (see #1606)
+        logger.info(fmt_log("Repairing entry filenames and suffixes..."))
+        rows = conn.execute("SELECT id, path, filename, suffix FROM entries").fetchall()
+        for entry_id, path, old_filename, old_suffix in rows:
+            nfd_path = norm_path(path, case_sensitive=True)
+            filename = nfd_path.name
+            suffix = nfd_path.suffix.lstrip(".").lower()
+
+            if filename != old_filename or suffix != old_suffix:
+                conn.execute(
+                    "UPDATE entries SET filename = ?, suffix = ? WHERE id = ?",
+                    [filename, suffix, entry_id],
+                )
