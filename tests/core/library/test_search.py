@@ -64,6 +64,10 @@ def test_single_constraint(search_library: Library, query: str, count: int):
         ("orange filetype:png", 5),
         ("green path:*inherit*", 4),
         ("filetype:png orange", 5),
+        ("green && square", 2),
+        ("orange & square", 2),
+        ("circle + square", 5),
+        ("orange ^ filetype:png", 5),
     ],
 )
 def test_and(search_library: Library, query: str, count: int):
@@ -83,6 +87,9 @@ def test_and(search_library: Library, query: str, count: int):
         ("filetype:jpg or tag:orange", 11),
         ("red or filetype:png", 28),
         ("filetype:jpg or path:*comp*", 11),
+        ("orange || square", 14),
+        ("square | green", 14),
+        ("circle ~ green", 14),
     ],
 )
 def test_or(search_library: Library, query: str, count: int):
@@ -108,6 +115,13 @@ def test_or(search_library: Library, query: str, count: int):
         ("not circle and square", 6),
         ("special:untagged or not filetype:jpg", 26),
         ("not square or green", 23),
+        ("special:untagged || ! filetype:jpg", 26),
+        ("! ! path:*", 32),
+        ("- special:untagged", 29),
+        ("¬ filetype:png", 7),
+        ("! filetype:jpg", 26),
+        ("- tag_id:1011", 27),
+        ("! tag_id:1038", 21),
     ],
 )
 def test_not(search_library: Library, query: str, count: int):
@@ -123,6 +137,9 @@ def test_not(search_library: Library, query: str, count: int):
         ("((circle) and (not square))", 6),
         ("(not ((square) OR (green)))", 18),
         ("filetype:png and (tag:square or green)", 12),
+        ("((circle) && (! square))", 6),
+        ("(¬ ((square) | (green)))", 18),
+        ("filetype:png ^ (tag:square ~ green)", 12),
     ],
 )
 def test_parentheses(search_library: Library, query: str, count: int):
