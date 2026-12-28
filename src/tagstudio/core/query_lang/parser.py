@@ -14,6 +14,11 @@ from tagstudio.core.query_lang.ast import (
 from tagstudio.core.query_lang.tokenizer import Token, Tokenizer, TokenType
 from tagstudio.core.query_lang.util import ParsingError
 
+AND_ALIASES = ["AND", "&&", "&", "^", "+"]
+# no `v` to match the `^` because someone might name a tag `v`
+OR_ALIASES = ["OR", "||", "|", "~"]
+NOT_ALIASES = ["NOT", "!", "-", "¬"]
+
 
 class Parser:
     text: str
@@ -43,7 +48,10 @@ class Parser:
         return ORList(terms) if len(terms) > 1 else terms[0]
 
     def __is_next_or(self) -> bool:
-        return self.next_token.type == TokenType.ULITERAL and self.next_token.value.upper() == "OR"  # pyright: ignore
+        return (
+            self.next_token.type == TokenType.ULITERAL
+            and self.next_token.value.upper() in OR_ALIASES  # pyright: ignore
+        )
 
     def __and_list(self) -> AST:
         elements = [self.__term()]
@@ -69,7 +77,10 @@ class Parser:
                 raise self.__syntax_error("Unexpected AND")
 
     def __is_next_and(self) -> bool:
-        return self.next_token.type == TokenType.ULITERAL and self.next_token.value.upper() == "AND"  # pyright: ignore
+        return (
+            self.next_token.type == TokenType.ULITERAL
+            and self.next_token.value.upper() in AND_ALIASES  # pyright: ignore
+        )
 
     def __term(self) -> AST:
         if self.__is_next_not():
@@ -87,7 +98,10 @@ class Parser:
             return self.__constraint()
 
     def __is_next_not(self) -> bool:
-        return self.next_token.type == TokenType.ULITERAL and self.next_token.value.upper() == "NOT"  # pyright: ignore
+        return (
+            self.next_token.type == TokenType.ULITERAL
+            and self.next_token.value.upper() in NOT_ALIASES  # pyright: ignore
+        )
 
     def __constraint(self) -> Constraint:
         constraint_type = ConstraintType.Tag
